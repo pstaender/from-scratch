@@ -11,7 +11,10 @@
     "test": "vitest run",
     "test:e2e": "node e2e/smoke.mjs",
     "icons": "node scripts/icons.mjs",
-    "scratch-assets": "node scripts/scratch-assets.mjs"
+    "scratch-assets": "node scripts/scratch-assets.mjs",
+    "format": "prettier --write \"{src,tests}/**/*.{ts,tsx,css}\" vite.config.ts",
+    "format:check": "prettier --check \"{src,tests}/**/*.{ts,tsx,css}\" vite.config.ts",
+    "prepare": "husky"
   },
   "dependencies": {
     "@blockly/continuous-toolbox": "^13.5.1",
@@ -23,6 +26,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/fira-code": "^6.0.0",
     "@fontsource-variable/inter": "^6.0.1",
     "@lezer/highlight": "^1.2.5",
     "acorn": "^8.19.2",
@@ -43,9 +47,15 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,css}": "prettier --write"
   }
 }

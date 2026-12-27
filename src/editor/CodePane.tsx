@@ -46,7 +46,27 @@ const completions = (lang: Lang, isStage: boolean): Completion[] =>
     info: tb(s.text).replace(/\{#(\w+)\}/g, '$1').replace(/\{(\w+)\}/g, (_, n: string) => `[${n.toLowerCase()}]`),
   }));
 
-/** Colours for the dark theme; the light one uses CodeMirror's own. */
+/** GitHub Light. */
+const LIGHT = [
+  EditorView.theme({
+    '&': { color: '#24292f', backgroundColor: '#ffffff' },
+    '.cm-gutters': { color: '#6e7781', backgroundColor: '#ffffff', borderColor: 'transparent' },
+    '.cm-activeLine': { backgroundColor: '#eaeef266' },
+    '.cm-activeLineGutter': { color: '#24292f', backgroundColor: '#eaeef266' },
+    '.cm-cursor': { borderLeftColor: '#0969da' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: '#bbdfff' },
+    '.cm-tooltip, .cm-panels': { color: '#24292f', backgroundColor: '#ffffff', borderColor: '#d0d7de' },
+  }),
+  syntaxHighlighting(HighlightStyle.define([
+    { tag: [tags.keyword, tags.operatorKeyword, tags.operator], color: '#cf222e' },
+    { tag: [tags.string, tags.special(tags.string)], color: '#0a3069' },
+    { tag: [tags.number, tags.bool, tags.null, tags.self, tags.propertyName], color: '#0550ae' },
+    { tag: tags.comment, color: '#6e7781' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.meta], color: '#8250df' },
+    { tag: tags.definition(tags.variableName), color: '#953800' },
+  ])),
+];
+/** Colours for the dark theme. */
 const DARK = [
   EditorView.theme({
     '&': { color: '#dfe1e4', backgroundColor: '#26282b' },
@@ -158,7 +178,7 @@ export function CodePane({ lang }: { lang: Lang }) {
             },
           ],
         }),
-        theme.of(useSettings.getState().dark ? DARK : []),
+        theme.of(useSettings.getState().dark ? DARK : LIGHT),
         highlightField,
         EditorView.contentAttributes.of({ 'aria-label': translate(lang === 'js' ? 'JavaScript code' : 'Python code') }),
         EditorView.updateListener.of((u) => {
@@ -183,7 +203,7 @@ export function CodePane({ lang }: { lang: Lang }) {
     // The parent gives this component a new key per sprite and language.
   }, []);
 
-  useEffect(() => view.current?.dispatch({ effects: theme.reconfigure(dark ? DARK : []) }), [dark]);
+  useEffect(() => view.current?.dispatch({ effects: theme.reconfigure(dark ? DARK : LIGHT) }), [dark]);
 
   useEffect(() => {
     if (matching.current !== target.scripts) reprint();

@@ -1,0 +1,4 @@
+# Written by scripts/icons.mjs
+src/ui/icon-paths.ts
+dist
+public

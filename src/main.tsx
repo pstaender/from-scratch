@@ -1,3 +1,4 @@
+import '@fontsource-variable/fira-code/wght.css';
 import '@fontsource-variable/inter/wght.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -9,7 +10,8 @@ if (import.meta.env.DEV) Object.assign(window, { fromScratch: { vm, useApp } });
 createRoot(document.getElementById('root')!).render(<App />);
 // Blockly measures its text, so the font comes first. The letters fetch the parts for every alphabet we
 // need, which also puts them into the offline cache.
-void document.fonts.load('600 11px "Inter Variable"', 'aşЯї').catch(() => undefined).then(boot);
+const fonts = ['600 11px "Inter Variable"', '14px "Fira Code Variable"'];
+void Promise.allSettled(fonts.map((f) => document.fonts.load(f, 'aşЯї'))).then(boot);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('./sw.js').then(async () => {

@@ -130,7 +130,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 482px; gap: 10px; pa
 .fsRunning > .blocklyPath { filter: drop-shadow(0 0 5px #ffb300) drop-shadow(0 0 2px #ffb300); }
 
 .code-pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-inline-start: 1px solid var(--line); }
-.code-host { flex: 1; min-height: 0; & .cm-editor { height: 100%; font-size: 14px; } & .cm-scroller { font-family: 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace; } & .cm-block { background: #ff7a5922; } & .cm-focused { outline: none; } }
+.code-host { flex: 1; min-height: 0; & .cm-editor { height: 100%; font-size: 14px; } & .cm-scroller { font-family: 'Fira Code Variable', Menlo, Consolas, monospace; } & .cm-block { background: #ff7a5922; } & .cm-focused { outline: none; } }
 .code-status {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--line); color: var(--ink-soft); max-height: 30%; overflow: auto;
   &.bad { background: var(--bad); color: var(--accent-deep); }

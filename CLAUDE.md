@@ -7,6 +7,7 @@ A block programming editor in the browser, where every script can also be read a
 - `npm run dev` – dev server; `window.fromScratch` exposes the VM and the store
 - `npm test` – Vitest: code round trips, runtime, `.sb3` import (fast, no browser)
 - `npm run typecheck`
+- `npm run format` – formats all TypeScript and CSS; `npm run format:check` only reports
 - `npm run build && npm run test:e2e` – drives the built app in Chromium or an installed Chrome; screenshots go to `e2e/shots/`
 - `npm run scratch-assets` – updates `public/scratch/`, the "Scratch" collection (46 MB)
 - Pushing to `main` tests, builds and deploys to GitHub Pages (`.github/workflows/pages.yml`)
@@ -58,7 +59,8 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - TypeScript strict, `verbatimModuleSyntax`, no `any`. Modern CSS (nesting, custom properties) in the single file `src/styles.css`.
 - No network requests at run time. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
-- The interface font is Inter, bundled through Fontsource.
+- The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource.
+- TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with one accent colour (`--accent`); only blocks and the green flag are colourful.
 - Our own artwork and sounds are original. Everything from Scratch stays unchanged in `public/scratch/` under CC BY-SA 2.0 (`LICENSE.txt` there); do not use Scratch's logo or characters for the app itself.
