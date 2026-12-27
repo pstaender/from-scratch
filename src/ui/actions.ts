@@ -73,9 +73,9 @@ export const RUN: Record<Action, () => void> = {
   newProject: () => openDialog({ kind: 'new' }),
 };
 
-/** Whether somebody is moving through the editor with the keyboard, where Enter presses what has the focus. */
+/** Whether somebody is moving through the editor with the keyboard, where Enter and Space press what has the focus. */
 let byKeyboard = false;
-const enterBelongsTo = (el: EventTarget | null): boolean => {
+const pressBelongsTo = (el: EventTarget | null): boolean => {
   // In full screen it is a key of the game, like all the others.
   if (useApp.getState().stageSize === 'full') return true;
   if (!(el instanceof Element)) return false;
@@ -87,6 +87,13 @@ const enterBelongsTo = (el: EventTarget | null): boolean => {
 /** Listens for the shortcuts from the settings. Runs before anything else sees the key. */
 export function listenForShortcuts(): () => void {
   const pointer = () => (byKeyboard = false);
+  let spaceTaken = false;
+  // Some browsers press the focused button only when Space is let go.
+  const release = (e: KeyboardEvent) => {
+    if (e.key !== ' ' || !spaceTaken) return;
+    spaceTaken = false;
+    e.preventDefault();
+  };
   const key = (e: KeyboardEvent) => {
     // Arrow keys belong to the game while one is running.
     if (e.key === 'Tab' || (e.key.startsWith('Arrow') && !vm.running)) byKeyboard = true;
@@ -104,7 +111,8 @@ export function listenForShortcuts(): () => void {
     if (!hit) return;
     // Plain keys belong to the text being typed; combinations work everywhere.
     if (!/^(Mod|Alt)\+/.test(combo) && editing(e.target)) return;
-    if (combo === 'Enter' && enterBelongsTo(e.target)) return;
+    if ((combo === 'Enter' || combo === 'Space') && pressBelongsTo(e.target)) return;
+    if (combo === 'Space') spaceTaken = true;
     e.preventDefault();
     // An open dialog gets the key itself, such as the one that records shortcuts.
     if (useDialog.getState().dialog) return;
@@ -113,8 +121,10 @@ export function listenForShortcuts(): () => void {
   };
   addEventListener('pointerdown', pointer, true);
   addEventListener('keydown', key, true);
+  addEventListener('keyup', release, true);
   return () => {
     removeEventListener('pointerdown', pointer, true);
     removeEventListener('keydown', key, true);
+    removeEventListener('keyup', release, true);
   };
 }

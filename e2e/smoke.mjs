@@ -151,6 +151,8 @@ try {
     await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
   });
   await step('drags a block out of the palette', async () => {
+    // The palette has just been opened again and cannot be dragged from in the first moment.
+    await page.waitForTimeout(600);
     const box = await page.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox();
     await page.mouse.move(box.x + 12, box.y + 12);
     await page.mouse.down();
@@ -1707,15 +1709,23 @@ try {
         await until(async () => (await page.locator('.saved').innerText()).includes('Saved'), 'not saved');
         // Pictures take a while to load, as they do on slow computers.
         await page.addInitScript(() => {
-          const { get } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
-          const since = new WeakMap();
-          Object.defineProperty(HTMLImageElement.prototype, 'complete', { get() {
-            if (!since.has(this)) since.set(this, performance.now());
-            return get.call(this) && performance.now() - since.get(this) > 250;
+          const of = (name) => Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, name);
+          const [src, complete] = [of('src'), of('complete')];
+          const waiting = new WeakSet();
+          Object.defineProperty(HTMLImageElement.prototype, 'src', { ...src, set(url) {
+            waiting.add(this);
+            setTimeout(() => {
+              waiting.delete(this);
+              src.set.call(this, url);
+            }, 250);
+          } });
+          Object.defineProperty(HTMLImageElement.prototype, 'complete', { ...complete, get() {
+            return !waiting.has(this) && complete.get.call(this);
           } });
         });
         await page.reload();
         await page.locator('.blocklyFlyout .blocklyDraggable, .cm-content').first().waitFor();
+        await until(() => page.locator('.stage canvas').first().evaluate((c) => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 0 && v < 200)), 'sprite not shown');
         await page.waitForTimeout(600);
         await page.getByRole('button', { name: 'Green flag' }).click();
         const seen = await page.evaluate(async () => {
@@ -1965,6 +1975,41 @@ try {
         await page.getByRole('menuitem', { name: /My projects/ }).click();
         await dialog.getByText('back').waitFor();
         await close();
+      });
+      await step('Space can start and stop the program', async () => {
+        await page.getByRole('button', { name: 'Settings' }).click();
+        await page.getByRole('tab', { name: 'Shortcuts' }).click();
+        const button = keyButton('Start / stop the project');
+        await button.click();
+        await page.keyboard.press('Space');
+        await until(async () => (await button.innerText()) === 'Space', () => button.innerText());
+        await page.locator('dialog header .icon-button').click();
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  while (true) {\n    turnRight(1);\n  }\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        // In the code it is still a space.
+        await page.locator('.cm-content').click();
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(200);
+        expect(!(await page.locator('.halt.active').count()), 'started while typing');
+        // The button clicked last keeps the focus, which must not matter.
+        await view('Blocks');
+        await page.waitForTimeout(400);
+        await page.keyboard.press('Space');
+        await page.locator('.halt.active').waitFor();
+        await page.keyboard.press('Space');
+        await page.locator('.halt.active').waitFor({ state: 'detached' });
+        // Moving through the editor with the keyboard, it presses what has the focus.
+        await page.getByRole('button', { name: 'JavaScript', exact: true }).focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Space');
+        await page.locator('.cm-content').waitFor();
+        expect(!(await page.locator('.halt.active').count()), 'started instead of pressing the button');
+        await page.getByRole('button', { name: 'Settings' }).click();
+        await page.getByRole('tab', { name: 'Shortcuts' }).click();
+        await page.getByRole('button', { name: 'Load default shortcuts' }).click();
+        await page.locator('dialog header .icon-button').click();
       });
       await step('records shortcuts, refuses doubles and loads the defaults', async () => {
         await settings();

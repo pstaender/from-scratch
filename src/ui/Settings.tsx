@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useState, type KeyboardEvent } from 'react';
+import { useRef, useState, type KeyboardEvent } from 'react';
 import { LOCALES, type Locale, type Text } from '../i18n';
 import {
   ACTIONS,
@@ -152,6 +152,7 @@ function Keys() {
   const { shortcuts } = useSettings();
   const [recording, setRecording] = useState<Action | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const recorded = useRef(false);
   const store = (a: Action, combo: string) => {
     setRecording(null);
     setProblem(null);
@@ -163,6 +164,7 @@ function Keys() {
     e.stopPropagation();
     // Enter still held down from pressing the button is not the new shortcut.
     if (e.repeat) return;
+    recorded.current = true;
     if (e.key === 'Escape') return setRecording(null);
     if (e.key === 'Backspace' || e.key === 'Delete') return store(a, '');
     const combo = comboOf(e.nativeEvent);
@@ -194,6 +196,11 @@ function Keys() {
                 setRecording(a);
               }}
               onKeyDown={(e) => record(a, e)}
+              // Letting go of a Space just recorded must not press this button again.
+              onKeyUp={(e) => {
+                if (e.key === ' ' && recorded.current) e.preventDefault();
+                recorded.current = false;
+              }}
               onBlur={() => {
                 setRecording(null);
                 setProblem(null);

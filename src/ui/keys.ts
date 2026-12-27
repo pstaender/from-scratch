@@ -50,7 +50,6 @@ export const REDO = 'Mod+Shift+Z';
 /** Editing keys, and keys that already work the editor's buttons and lists. */
 const TAKEN = new Set([
   'Escape',
-  'Space',
   'Tab',
   'Shift+Tab',
   'Backspace',
