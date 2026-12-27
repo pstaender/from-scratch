@@ -3,3 +3,5 @@ src/ui/icon-paths.ts
 src/assets/robbi.ts
 dist
 public
+# Copied from another project, see the README there
+src/vendor

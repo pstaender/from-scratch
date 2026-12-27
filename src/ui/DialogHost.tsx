@@ -294,6 +294,23 @@ export function Dialogs() {
       return <SettingsDialog />;
     case 'color':
       return <ColorBackdropDialog />;
+    case 'busy': {
+      const cancel = () => {
+        closeDialog();
+        d.cancel();
+      };
+      return (
+        <Modal title={d.title} onClose={cancel}>
+          <progress className="busy" aria-label={d.title} />
+          <p className="hint">{t('Large pictures can take half a minute.')}</p>
+          <div className="actions">
+            <button className="secondary" onClick={cancel}>
+              {t('Cancel')}
+            </button>
+          </div>
+        </Modal>
+      );
+    }
     case 'adjust':
       return <AdjustDialog key={d.id} id={d.id} />;
     case 'projects':

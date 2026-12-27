@@ -255,7 +255,10 @@
     "Drag the picture or use the arrow keys to move it.": "Taşımak için resmi sürükle veya ok tuşlarını kullan.",
     "Fill the stage": "Sahneyi doldur",
     "Show the whole picture": "Resmin tamamını göster",
-    "Center": "Ortala"
+    "Center": "Ortala",
+    "Converting to vector…": "Vektöre dönüştürülüyor…",
+    "Large pictures can take half a minute.": "Büyük resimler yarım dakika sürebilir.",
+    "The picture could not be converted.": "Resim dönüştürülemedi."
   },
   "blocks": {
     "Motion": "Hareket",

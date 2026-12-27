@@ -72,6 +72,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - New projects start with Robbi. Its costumes are cut from `sprite.svg` by `npm run robbi`.
 - A backdrop may be larger than the stage: `width`, `height`, `cx` and `cy` say how it is scaled and which part shows (`src/paint/placing.ts`), its pixels stay as they are. The bitmap editor keeps what lies outside its board. `.sb3` files need whole pixels per stage unit, so `exportSb3File` redraws scaled ones.
 - The stage always has a backdrop: deleting the last one puts "Plain" there.
+- "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
 - Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).

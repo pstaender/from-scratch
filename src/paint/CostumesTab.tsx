@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BACKDROP, spriteCostume } from '../assets/library';
 import { uid, uniqueName } from '../model/types';
-import { addCostume, updateCostume, updateTarget, useTarget } from '../store/store';
+import { addCostume, set, updateCostume, updateTarget, useTarget } from '../store/store';
 import { AssetList } from '../ui/AssetList';
-import { openDialog } from '../ui/dialogs';
+import { closeDialog, openDialog } from '../ui/dialogs';
 import { download } from '../ui/files';
 import { AddMenu, Field, emptyCostume, uploadCostumes } from '../ui/Sprites';
 import { costumeUrl } from '../vm/images';
-import { BitmapEditor, toBitmap, toVector } from './BitmapEditor';
+import { BitmapEditor, toBitmap } from './BitmapEditor';
+import { traceBitmap } from './trace';
 import { VectorEditor } from './VectorEditor';
 
 export function CostumesTab() {
@@ -18,7 +19,17 @@ export function CostumesTab() {
   const convert = async () => {
     // Read the id now: the user may have moved on by the time decoding is done.
     const { id } = c;
-    updateCostume(t.id, id, c.format === 'svg' ? await toBitmap(c, costumeUrl(c)) : toVector(c));
+    if (c.format === 'svg') return updateCostume(t.id, id, await toBitmap(c, costumeUrl(c)));
+    const stop = new AbortController();
+    openDialog({ kind: 'busy', title: tr('Converting to vector…'), cancel: () => stop.abort() });
+    try {
+      const { format, data } = await traceBitmap(c, stop.signal);
+      updateCostume(t.id, id, { format, data });
+    } catch {
+      if (stop.signal.aborted) return;
+      set({ notice: tr('The picture could not be converted.') });
+    }
+    closeDialog();
   };
   const save = (x: typeof c) => {
     if (x.format === 'svg') return download(`${x.name}.svg`, x.data, 'image/svg+xml');

@@ -260,6 +260,69 @@ try {
         await goOffline(false);
       });
     }),
+    suite('tracing', async ({ page, step, until, shot }) => {
+      const convert = (to) => page.getByRole('button', { name: `Convert to ${to}`, exact: true });
+      const dialog = page.getByRole('dialog');
+      const saved = async () => {
+        const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.assets li.selected').getByRole('button', { name: 'Save to this computer' }).click()]);
+        return readFileSync(await file.path(), 'utf8');
+      };
+      const stage = () => page.getByRole('img', { name: 'Project output' }).evaluate((c) => [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data]);
+      // Mean difference per colour channel, only where one of the two pictures is not white.
+      const difference = (a, b) => {
+        let [sum, n] = [0, 0];
+        for (let i = 0; i < a.length; i++) if (a[i] < 250 || b[i] < 250) { sum += Math.abs(a[i] - b[i]); n++; }
+        return sum / n;
+      };
+      await step('turns a bitmap into shapes', async () => {
+        await page.getByRole('tab', { name: 'Costumes' }).click();
+        await convert('Bitmap').click();
+        await convert('Vector').waitFor();
+        await page.waitForTimeout(400);
+        const before = await stage();
+        await convert('Vector').click();
+        await convert('Bitmap').waitFor({ timeout: 20000 });
+        expect((await dialog.count()) === 0, 'dialog still open');
+        await page.waitForTimeout(400);
+        const svg = await saved();
+        const shapes = svg.match(/<path/g)?.length ?? 0;
+        expect(!svg.includes('<image') && shapes > 20 && shapes < 300, `${shapes} shapes`);
+        const off = difference(before, await stage());
+        expect(off < 12, `differs by ${off}`);
+        await shot('28-traced');
+        // The editor reads the shapes and writes them again.
+        await page.getByRole('button', { name: 'Flip left to right' }).waitFor();
+        const board = await page.locator('.paint canvas').boundingBox();
+        await page.mouse.click(board.x + board.width / 2, board.y + board.height / 2);
+        await page.keyboard.press('Delete');
+        await page.waitForTimeout(300);
+        const left = (await saved()).match(/<path/g)?.length ?? 0;
+        expect(left > 10 && left < shapes, `${left} of ${shapes} shapes left`);
+        await page.keyboard.press('ControlOrMeta+z');
+        await page.waitForTimeout(300);
+        const again = difference(before, await stage());
+        expect(again < 12, `differs by ${again} after undo`);
+      });
+      await step('a large picture can be cancelled and converted', async () => {
+        await page.locator('.stage-tile > button').click();
+        await page.locator('.assets').getByRole('button', { name: 'Choose a Backdrop' }).click();
+        await dialog.getByRole('button', { name: 'Waterfall' }).click();
+        await convert('Vector').click();
+        await dialog.getByRole('progressbar').waitFor();
+        await shot('29-converting');
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await page.waitForTimeout(500);
+        expect(await convert('Vector').isVisible(), 'converted after all');
+        const before = await stage();
+        await convert('Vector').click();
+        await convert('Bitmap').waitFor({ timeout: 40000 });
+        await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '1080×360', 'other size');
+        await page.waitForTimeout(800);
+        const off = difference(before, await stage());
+        await shot('30-traced-backdrop');
+        expect(off < 25, `differs by ${off}`);
+      });
+    }),
     suite('backdrops', async ({ page, step, until, shot }) => {
       const mod = 'ControlOrMeta';
       const menu = async (name) => {

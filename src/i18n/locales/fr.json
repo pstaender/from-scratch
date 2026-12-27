@@ -255,7 +255,10 @@
     "Drag the picture or use the arrow keys to move it.": "Fais glisser l'image ou utilise les flèches du clavier pour la déplacer.",
     "Fill the stage": "Remplir la scène",
     "Show the whole picture": "Afficher toute l'image",
-    "Center": "Centrer"
+    "Center": "Centrer",
+    "Converting to vector…": "Conversion en vectoriel…",
+    "Large pictures can take half a minute.": "Les grandes images peuvent prendre une demi-minute.",
+    "The picture could not be converted.": "L'image n'a pas pu être convertie."
   },
   "blocks": {
     "Motion": "Mouvement",

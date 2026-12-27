@@ -255,7 +255,10 @@
     "Drag the picture or use the arrow keys to move it.": "Ziehe das Bild oder nutze die Pfeiltasten, um es zu verschieben.",
     "Fill the stage": "Bühne ausfüllen",
     "Show the whole picture": "Ganzes Bild zeigen",
-    "Center": "Zentrieren"
+    "Center": "Zentrieren",
+    "Converting to vector…": "Wird in Vektorgrafik umgewandelt …",
+    "Large pictures can take half a minute.": "Große Bilder können eine halbe Minute dauern.",
+    "The picture could not be converted.": "Das Bild konnte nicht umgewandelt werden."
   },
   "blocks": {
     "Motion": "Bewegung",

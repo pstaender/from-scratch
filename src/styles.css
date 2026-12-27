@@ -1038,6 +1038,10 @@ main {
     justify-content: space-between;
   }
 }
+.busy {
+  width: 100%;
+  accent-color: var(--accent);
+}
 form > .backdrop-preview {
   display: block;
   width: 240px;

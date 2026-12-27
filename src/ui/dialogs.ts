@@ -8,6 +8,7 @@ export type Dialog =
   | { kind: 'new' }
   | { kind: 'settings' }
   | { kind: 'color' }
+  | { kind: 'busy'; title: string; cancel: () => void }
   | { kind: 'adjust'; id: string }
   | { kind: 'projects' }
   | { kind: 'library'; what: 'sprites' | 'costumes' | 'sounds' }

@@ -255,7 +255,10 @@
     "Drag the picture or use the arrow keys to move it.": "Drag the picture or use the arrow keys to move it.",
     "Fill the stage": "Fill the stage",
     "Show the whole picture": "Show the whole picture",
-    "Center": "Center"
+    "Center": "Center",
+    "Converting to vector…": "Converting to vector…",
+    "Large pictures can take half a minute.": "Large pictures can take half a minute.",
+    "The picture could not be converted.": "The picture could not be converted."
   },
   "blocks": {
     "Motion": "Motion",
