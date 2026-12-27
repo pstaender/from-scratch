@@ -23,7 +23,13 @@ async function suite(title, run) {
   let offline = false;
   page.on('pageerror', (e) => problems.push(e.stack ?? e.message));
   page.on('console', (m) => m.type() === 'error' && !offline && problems.push(m.text()));
-  page.on('dialog', (d) => d.accept());
+  const asked = [];
+  let accept = true;
+  page.on('dialog', (d) => {
+    asked.push(d.message());
+    return accept ? d.accept() : d.dismiss();
+  });
+  const answer = (yes) => (accept = yes);
   page.on('request', (r) => /^https?:/.test(r.url()) && !r.url().startsWith(URL) && outside.push(r.url()));
   const step = async (name, act) => {
     try {
@@ -59,7 +65,7 @@ async function suite(title, run) {
   });
   await page.goto(URL);
   await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
-  await run({ page, step, until, shot, view, text, type, field, goOffline });
+  await run({ asked, answer, page, step, until, shot, view, text, type, field, goOffline });
   await step('no page errors, no outside requests', async () => expect(!problems.length && !outside.length, [...problems, ...outside].slice(0, 4).join('\n')));
   await context.close();
 }
@@ -845,6 +851,107 @@ try {
         await until(async () => (await page.getByLabel('Project name').inputValue()) === 'Untitled', 'old project came back');
       });
 
+    }),
+    suite('stored projects', async ({ page, step, until, shot, asked, answer }) => {
+      /** Runs in the page: calls `use` with both stores and resolves to what its request brings. */
+      const db = (use, arg) =>
+        page.evaluate(
+          ([code, a]) =>
+            new Promise((done, fail) => {
+              const open = indexedDB.open('from-scratch');
+              open.onerror = () => fail(open.error);
+              open.onsuccess = () => {
+                const tx = open.result.transaction(['projects', 'meta'], 'readwrite');
+                const r = new Function('projects', 'meta', 'a', `return (${code})(projects, meta, a)`)(tx.objectStore('projects'), tx.objectStore('meta'), a);
+                tx.oncomplete = () => (open.result.close(), done(r?.result));
+              };
+            }),
+          [use.toString(), arg],
+        );
+      const names = async () => (await db((p) => p.getAll())).map((p) => p.name).sort();
+      const fill = async (n) => {
+        const project = (await db((p) => p.getAll()))[0];
+        const more = Array.from({ length: n }, (_, i) => ({ ...project, id: `old${i}`, name: `Old ${String(i).padStart(2, '0')}`, updatedAt: 1000 + i }));
+        await db((p, m, list) => void list.forEach((x) => p.put(x)), more);
+      };
+      const settings = () => page.locator('.top-bar > .icon-button').click();
+      const close = () => page.locator('dialog header .icon-button').click();
+      const limit = () => page.getByRole('spinbutton', { name: 'Number of stored projects' });
+      const rename = async (name) => {
+        await page.getByLabel('Project name').fill(name);
+        await page.keyboard.press('Enter');
+      };
+      const status = () => page.locator('.saved').innerText();
+      const reload = async () => {
+        await page.reload();
+        await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
+      };
+      await step('more than ten from before all stay', async () => {
+        await rename('Mine');
+        await until(async () => (await names()).includes('Mine'), 'not stored');
+        await fill(12);
+        await db((p, m) => void m.delete('limited'));
+        await reload();
+        await settings();
+        expect((await limit().inputValue()) === '13', `limit is ${await limit().inputValue()}`);
+        await shot('28-limit');
+        await close();
+        await rename('Mine 2');
+        await until(async () => (await names()).includes('Mine 2'), 'not stored');
+        await page.waitForTimeout(300);
+        expect((await names()).length === 13, `${(await names()).length} left`);
+      });
+      await step('lowering the number asks first', async () => {
+        await settings();
+        answer(false);
+        await limit().fill('3');
+        expect(!asked.length && (await names()).length === 13, 'acted while typing');
+        await limit().press('Enter');
+        await until(async () => (await limit().inputValue()) === '13', 'the number did not go back');
+        expect(asked.length === 1 && asked[0].includes('"Old 00"') && !asked[0].includes('Mine'), asked.join());
+        expect((await names()).length === 13, 'deleted anyway');
+        answer(true);
+        await limit().fill('3');
+        await limit().press('Enter');
+        await until(async () => (await names()).join() === 'Mine 2,Old 10,Old 11', async () => (await names()).join());
+        await close();
+      });
+      await step('a new project replaces the oldest one', async () => {
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: /New project/ }).click();
+        await page.getByRole('dialog').getByLabel('Project name').fill('Next');
+        await page.getByRole('dialog').getByRole('button', { name: 'Create' }).click();
+        await until(async () => (await names()).join() === 'Mine 2,Next,Old 11', async () => (await names()).join());
+      });
+      await step('with 0 nothing is stored', async () => {
+        await settings();
+        await limit().fill('0');
+        await limit().press('Enter');
+        await until(async () => !(await names()).length, async () => (await names()).join());
+        await close();
+        await until(async () => (await status()) === 'Not saved', status);
+        await rename('Secret');
+        await page.keyboard.press('ControlOrMeta+s');
+        await page.getByText('Storing projects is turned off in the settings.').waitFor();
+        await page.waitForTimeout(900);
+        expect(!(await names()).length, 'stored anyway');
+        const download = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: 'Download as .fscratch' }).click();
+        await download;
+        await until(async () => (await status()) !== 'Not saved', 'the download does not count');
+        await reload();
+        expect((await page.getByLabel('Project name').inputValue()) === 'Untitled', 'it came back');
+        expect(!(await names()).length, 'stored after the reload');
+      });
+      await step('raising it again stores what is open', async () => {
+        await rename('Back');
+        await settings();
+        await limit().fill('5');
+        await limit().press('Enter');
+        await close();
+        await until(async () => (await names()).join() === 'Back', async () => (await names()).join());
+      });
     }),
     suite('storage', async ({ page, step, until, shot, view, text, type, goOffline }) => {
   await step('opens an .sb3 file', async () => {

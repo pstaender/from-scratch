@@ -15,6 +15,7 @@ describe('settings', () => {
       theme: 'light',
       autosave: true,
       remember: true,
+      keep: 10,
       shortcuts: DEFAULT_SHORTCUTS,
     });
   });
@@ -28,6 +29,7 @@ describe('settings', () => {
     expect(s).toMatchObject({ language: 'auto', theme: 'dark', autosave: true });
     expect(s.shortcuts).toEqual({ ...DEFAULT_SHORTCUTS, save: 'Alt+S', fullscreen: '' });
     expect(cleanSettings(null).remember).toBe(true);
+    expect([0, 25, -3, 5000, 2.5, '7'].map((keep) => cleanSettings({ keep }).keep)).toEqual([0, 25, 0, 999, 10, 10]);
   });
 });
 

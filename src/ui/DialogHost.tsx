@@ -4,7 +4,16 @@ import { CATEGORIES } from '../blocks/palette';
 import { applyProc } from '../model/procs';
 import { uid, uniqueName, type ProcDef, type ProcPart, type Project } from '../model/types';
 import { deleteProject, listProjects } from '../store/db';
-import { createData, currentTarget, openProject, unsaved, updateTarget, useApp, useTarget } from '../store/store';
+import {
+  createData,
+  currentTarget,
+  openProject,
+  stores,
+  unsaved,
+  updateTarget,
+  useApp,
+  useTarget,
+} from '../store/store';
 import { closeDialog, openDialog, useDialog, type Dialog } from './dialogs';
 import { IconButton } from './Icon';
 import { startProject } from './actions';
@@ -190,7 +199,7 @@ function NewDialog() {
         onSubmit={(e) => {
           e.preventDefault();
           closeDialog();
-          void startProject(name.trim() || t('Untitled'), !risky || saveFirst);
+          void startProject(name.trim() || t('Untitled'), !risky || (saveFirst && stores()));
         }}
       >
         <label className="stacked">
@@ -200,12 +209,14 @@ function NewDialog() {
         <p className="warning">
           {risky
             ? t('The new project replaces "{{name}}", which has changes that are not saved.', { name: old })
-            : t(
-                'The new project replaces "{{name}}" in the editor. "{{name}}" stays available under File → My projects.',
-                { name: old },
-              )}
+            : stores()
+              ? t(
+                  'The new project replaces "{{name}}" in the editor. "{{name}}" stays available under File → My projects.',
+                  { name: old },
+                )
+              : t('The new project replaces "{{name}}" in the editor.', { name: old })}
         </p>
-        {risky && (
+        {risky && stores() && (
           <label className="check">
             <input type="checkbox" checked={saveFirst} onChange={(e) => setSaveFirst(e.target.checked)} />
             {t('Save "{{name}}" first', { name: old })}
@@ -224,7 +235,13 @@ function ProjectsDialog() {
   useEffect(() => void listProjects().then(setList), []);
   return (
     <Modal title={t('My projects')} wide>
-      {list?.length === 0 && <p>{t('Nothing saved yet. Projects are saved in this browser as you work.')}</p>}
+      {list?.length === 0 && (
+        <p>
+          {stores()
+            ? t('Nothing saved yet. Projects are saved in this browser as you work.')
+            : t('Storing projects is turned off in the settings. Download the project to keep it.')}
+        </p>
+      )}
       <ul className="projects">
         {list?.map((p) => (
           <li key={p.id}>

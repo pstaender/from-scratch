@@ -50,6 +50,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - A click selects one block, a double click the whole stack from there on; dragging, copying and deleting follow the selection (`src/blocks/blockly/selection.ts`).
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
 - Only edits are autosaved, never what a program changed (`commit(…, byProgram)`): neither while it runs, nor when it stops or the page closes. Edits made while it runs are saved once it stops. Saving by hand, and the next edit, store the whole project as it is then. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
+- `keep` in the settings limits how many projects are stored; `prune` in the store deletes the surplus after each save. With 0 nothing is ever written (`stores()`), and a download counts as saving.
 - Editors that hold back changes for a moment register with `onSettle`, so saving and exporting include them.
 - Keys, dropdown values and names in the tree are always English; only what is shown goes through `t` / `tb`. The variable "my variable" is shown through `dataName`. The English text is the translation key. Compiler messages are English only.
 - In Arabic Blockly runs right to left. The x of a script counts in reading direction (`toWorkspace` / `fromWorkspace`), so stored projects do not depend on the language.

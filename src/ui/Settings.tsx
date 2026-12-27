@@ -4,12 +4,14 @@ import { LOCALES, type Locale, type Text } from '../i18n';
 import {
   ACTIONS,
   DEFAULT_SHORTCUTS,
+  MAX_KEEP,
   THEMES,
   changeSettings,
   useSettings,
   type Action,
   type ThemeChoice,
 } from '../store/settings';
+import { limitProjects } from '../store/store';
 import { browserKeeps, comboOf, isUsable, showCombo } from './keys';
 import { Modal } from './Modal';
 
@@ -83,6 +85,38 @@ function General() {
         checked={s.remember}
         onChange={(remember) => changeSettings({ remember })}
       />
+      <Limit />
+    </div>
+  );
+}
+
+/** Applies once the field is left: while typing "15" it would be 1 for a moment, which deletes projects. */
+function Limit() {
+  const { t } = useTranslation();
+  const keep = useSettings((s) => s.keep);
+  const [text, setText] = useState<string | null>(null);
+  const apply = async () => {
+    const n = text?.trim() ? Math.round(Number(text)) : NaN;
+    if (n >= 0 && n !== keep) await limitProjects(Math.min(MAX_KEEP, n));
+    setText(null);
+  };
+  return (
+    <div>
+      <label className="setting">
+        {t('Number of stored projects')}
+        <input
+          type="number"
+          min={0}
+          max={MAX_KEEP}
+          value={text ?? keep}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => void apply()}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+      </label>
+      <p className="hint">
+        {t('When there are more, those edited longest ago are deleted. With 0, no project is stored in this browser.')}
+      </p>
     </div>
   );
 }

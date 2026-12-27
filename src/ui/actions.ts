@@ -1,9 +1,9 @@
 import { t } from '../i18n';
 import { newProject } from '../model/factory';
-import { openProject, saveNow, set, settle, toggleFullScreen, useApp, vm } from '../store/store';
+import { downloaded, openProject, stores, saveNow, set, settle, toggleFullScreen, useApp, vm } from '../store/store';
 import { useSettings, type Action } from '../store/settings';
 import { openDialog, useDialog } from './dialogs';
-import { exportSb3File, importProject, pickFiles } from './files';
+import { exportProject, exportSb3File, importProject, pickFiles } from './files';
 import { comboOf, editing } from './keys';
 
 const complain = (e: unknown): void => {
@@ -27,14 +27,21 @@ export async function downloadSb3(): Promise<void> {
   settle();
   try {
     await exportSb3File(useApp.getState().project);
+    downloaded();
   } catch (e) {
     complain(e);
   }
 }
 
+export function downloadProject(): void {
+  settle();
+  exportProject(useApp.getState().project);
+  downloaded();
+}
+
 /** Starts an empty project once the dialog has been confirmed. */
 export async function startProject(name: string, saveFirst: boolean): Promise<void> {
-  if (saveFirst) await saveNow();
+  if (saveFirst && stores()) await saveNow();
   await openProject(newProject(name), 'new', !saveFirst);
 }
 

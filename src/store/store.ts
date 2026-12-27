@@ -16,7 +16,7 @@ import {
 } from '../model/types';
 import { VM } from '../vm/vm';
 import * as db from './db';
-import { useSettings } from './settings';
+import { MAX_KEEP, changeSettings, useSettings } from './settings';
 
 export type Tab = 'code' | 'costumes' | 'sounds';
 /** How the code area is shown. */
@@ -70,19 +70,23 @@ let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** There are edits that are not in storage yet. What a program changes while it runs does not count. */
 let dirty = false;
 let lastSave = 0;
-const autosave = (): boolean => useSettings.getState().autosave;
+/** With a limit of 0 projects nothing is stored, and downloading is the way to keep one. */
+export const stores = (): boolean => useSettings.getState().keep > 0;
+const autosave = (): boolean => useSettings.getState().autosave && stores();
 /** Changes that would be lost now, because nobody saves them automatically. */
 export const unsaved = (): boolean => dirty && !autosave();
 
 async function flush(): Promise<boolean> {
   clearTimeout(saveTimer);
   saveTimer = undefined;
+  if (!stores()) return false;
   const { project } = get();
   dirty = false;
   try {
     await db.saveProject(project);
     await db.setMeta('current', project.id);
     lastSave = Date.now();
+    await prune();
     if (get().project === project || vm.running) set({ saved: 'saved' });
     return true;
   } catch (e) {
@@ -91,6 +95,38 @@ async function flush(): Promise<boolean> {
     set({ saved: 'error' });
     return false;
   }
+}
+/** The stored projects beyond a limit, those edited longest ago. The open one is the last to go. */
+async function surplus(keep: number): Promise<Project[]> {
+  // Projects hold all their pictures and sounds, so look at them only when there are too many.
+  if ((await db.storedIds()).length <= keep) return [];
+  const { id } = get().project;
+  const all = await db.listProjects();
+  return [...all.filter((p) => p.id === id), ...all.filter((p) => p.id !== id)].slice(keep);
+}
+async function prune(): Promise<void> {
+  for (const { id } of await surplus(useSettings.getState().keep)) {
+    await db.deleteProject(id);
+    // From now on it exists in this window only.
+    if (id === get().project.id) dirty = true;
+  }
+}
+/** Changes how many projects are stored. False when the user wants to keep those that would be deleted. */
+export async function limitProjects(keep: number): Promise<boolean> {
+  const names = (await surplus(keep)).map((p) => `"${p.name}"`);
+  const some = names.slice(0, 10).join(', ') + (names.length > 10 ? ', …' : '');
+  if (names.length && !confirm(tr('This deletes projects from this browser: {{names}}. Continue?', { names: some })))
+    return false;
+  changeSettings({ keep });
+  await prune();
+  if (dirty) scheduleSave();
+  return true;
+}
+/** Without storage, a downloaded project counts as saved. */
+export function downloaded(): void {
+  if (stores()) return;
+  dirty = false;
+  scheduleSave();
 }
 /** Saves shortly after the last edit, but never while a program is running or autosave is off. */
 function scheduleSave(): void {
@@ -140,6 +176,8 @@ export function settle(): void {
 }
 export async function saveNow(): Promise<void> {
   settle();
+  if (!stores())
+    return set({ notice: tr('Storing projects is turned off in the settings. Download the project to keep it.') });
   await flush();
   if (get().brokenCode) set({ notice: tr('Your code has errors, so the latest code changes are not saved.') });
 }
@@ -155,6 +193,12 @@ export async function boot(): Promise<void> {
   try {
     const id = useSettings.getState().remember ? await db.getMeta('current') : undefined;
     project = id ? await db.loadProject(id) : undefined;
+    // Before there was a limit, people may have stored more. Keep all of those.
+    if (!(await db.getMeta('limited'))) {
+      const { length } = await db.storedIds();
+      if (length > useSettings.getState().keep && stores()) changeSettings({ keep: Math.min(MAX_KEEP, length) });
+      await db.setMeta('limited', 'yes');
+    }
     vm.username = (await db.getMeta('username')) ?? '';
   } catch (e) {
     console.error('Storage is not available', e);
@@ -170,7 +214,9 @@ export async function boot(): Promise<void> {
   addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => document.hidden && leave());
   addEventListener('beforeunload', (e) => unsaved() && e.preventDefault());
-  useSettings.subscribe((s, before) => s.autosave !== before.autosave && dirty && scheduleSave());
+  useSettings.subscribe(
+    (s, before) => (s.autosave !== before.autosave || s.keep !== before.keep) && dirty && scheduleSave(),
+  );
 }
 
 function show(project: Project, saved: AppState['saved']): void {
@@ -212,7 +258,7 @@ export async function openProject(
   show(project, from === 'stored' ? 'saved' : 'unsaved');
   if (autosave()) await flush();
   else if (from === 'stored') await db.setMeta('current', project.id);
-  else dirty = from === 'file';
+  else dirty = from === 'file' && stores();
   return true;
 }
 

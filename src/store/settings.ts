@@ -22,13 +22,17 @@ export interface Settings {
   autosave: boolean;
   /** Open the last project again at the start. */
   remember: boolean;
+  /** How many projects this browser stores at most. With 0 none is ever written. */
+  keep: number;
   shortcuts: Shortcuts;
 }
+export const MAX_KEEP = 999;
 const DEFAULTS: Settings = {
   language: 'auto',
   theme: 'light',
   autosave: true,
   remember: true,
+  keep: 10,
   shortcuts: DEFAULT_SHORTCUTS,
 };
 
@@ -46,6 +50,7 @@ export function cleanSettings(raw: unknown): Settings {
     theme: THEMES.find((x) => x === r.theme) ?? DEFAULTS.theme,
     autosave: flag(r.autosave, DEFAULTS.autosave),
     remember: flag(r.remember, DEFAULTS.remember),
+    keep: Number.isInteger(r.keep) ? Math.min(MAX_KEEP, Math.max(0, r.keep as number)) : DEFAULTS.keep,
     shortcuts: Object.fromEntries(
       ACTIONS.map((a) => [a, typeof keys[a] === 'string' ? keys[a] : DEFAULT_SHORTCUTS[a]]),
     ) as Record<Action, string>,
@@ -85,8 +90,8 @@ export const useSettings = create<Settings & { locale: Locale; dark: boolean }>(
 }));
 
 export function changeSettings(patch: Partial<Settings>): void {
-  const { language, theme, autosave, remember, shortcuts } = { ...useSettings.getState(), ...patch };
-  const next: Settings = { language, theme, autosave, remember, shortcuts };
+  const { language, theme, autosave, remember, keep, shortcuts } = { ...useSettings.getState(), ...patch };
+  const next: Settings = { language, theme, autosave, remember, keep, shortcuts };
   try {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch (e) {

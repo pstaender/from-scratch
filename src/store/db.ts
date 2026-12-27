@@ -18,6 +18,7 @@ export const loadProject = async (id: string): Promise<Project | undefined> => (
 export const deleteProject = async (id: string): Promise<void> => (await db).delete('projects', id);
 export const listProjects = async (): Promise<Project[]> =>
   (await (await db).getAll('projects')).sort((a, b) => b.updatedAt - a.updatedAt);
+export const storedIds = async (): Promise<string[]> => (await db).getAllKeys('projects');
 export const getMeta = async (key: string): Promise<string | undefined> => (await db).get('meta', key);
 export const setMeta = async (key: string, value: string): Promise<void> =>
   void (await (await db).put('meta', value, key));

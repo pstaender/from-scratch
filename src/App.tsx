@@ -9,10 +9,9 @@ import { set, setTab, setView, update, useApp, useTarget, vm, type CodeView, typ
 import { useSettings, type Action } from './store/settings';
 import { CostumesTab } from './paint/CostumesTab';
 import { SoundsTab } from './sound/SoundsTab';
-import { RUN, listenForShortcuts, openFile } from './ui/actions';
+import { RUN, downloadProject, listenForShortcuts, openFile } from './ui/actions';
 import { Dialogs } from './ui/DialogHost';
 import { askText, openDialog } from './ui/dialogs';
-import { exportProject } from './ui/files';
 import { Icon, IconButton } from './ui/Icon';
 import { showCombo } from './ui/keys';
 import { Field, SpritesPane } from './ui/Sprites';
@@ -49,7 +48,7 @@ function FileMenu() {
     ['Open a file… (.sb3, .fscratch)', () => void openFile()],
     ['Save', RUN.save, 'save'],
     ['Download as .sb3', RUN.download, 'download'],
-    ['Download as .fscratch', () => exportProject(useApp.getState().project)],
+    ['Download as .fscratch', downloadProject],
     ['Set username…', rename],
   ];
   return (

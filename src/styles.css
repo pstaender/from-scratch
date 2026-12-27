@@ -1150,9 +1150,8 @@ main {
   align-content: start;
   & .check + .hint {
     margin-inline-start: 24px;
-    font-size: 13px;
   }
-  & > .hint {
+  & .hint {
     font-size: 13px;
   }
 }
@@ -1162,6 +1161,7 @@ main {
   justify-content: space-between;
   gap: 16px;
   & select,
+  & input,
   & .key {
     min-width: 180px;
     padding: 6px 10px;
