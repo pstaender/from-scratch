@@ -82,7 +82,12 @@ export class Renderer {
     const flip = a.rotationStyle === 'left-right' && a.direction < 0 ? -1 : 1;
     const xs: number[] = [];
     const ys: number[] = [];
-    for (const [px, py] of [[0, 0], [c.width, 0], [0, c.height], [c.width, c.height]] as const) {
+    for (const [px, py] of [
+      [0, 0],
+      [c.width, 0],
+      [0, c.height],
+      [c.width, c.height],
+    ] as const) {
       const dx = (px - c.cx) * s * flip;
       const dy = (py - c.cy) * s;
       xs.push(a.x + dx * Math.cos(angle) - dy * Math.sin(angle));
@@ -274,8 +279,8 @@ function applyEffects(img: CanvasImageSource, w: number, h: number, fx: Record<E
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      let u = ((x + 0.5) / width) * mosaic % 1;
-      let v = ((y + 0.5) / height) * mosaic % 1;
+      let u = (((x + 0.5) / width) * mosaic) % 1;
+      let v = (((y + 0.5) / height) * mosaic) % 1;
       if (pixel > 1) {
         u = clamp(((Math.floor((u * width) / pixel) + 0.5) * pixel) / width, 0, 0.999);
         v = clamp(((Math.floor((v * height) / pixel) + 0.5) * pixel) / height, 0, 0.999);
@@ -306,7 +311,10 @@ function applyEffects(img: CanvasImageSource, w: number, h: number, fx: Record<E
       if (hue) {
         const hsv = rgbToHsv(rgb);
         // Greys have no hue to turn, so give them a little colour first.
-        if (hsv[2] < 0.11) { hsv[1] = 1; hsv[2] = 0.11; } else if (hsv[1] < 0.09) hsv[1] = 0.09;
+        if (hsv[2] < 0.11) {
+          hsv[1] = 1;
+          hsv[2] = 0.11;
+        } else if (hsv[1] < 0.09) hsv[1] = 0.09;
         hsv[0] = (hsv[0] + hue) % 1;
         rgb = hsvToRgb(hsv);
       }

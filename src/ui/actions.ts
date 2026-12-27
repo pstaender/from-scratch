@@ -16,7 +16,8 @@ export async function openFile(file?: File): Promise<void> {
   if (!f) return;
   try {
     const { project, warnings } = await importProject(f);
-    if ((await openProject(project, 'file')) && warnings.length) openDialog({ kind: 'warnings', title: t('Opened, with a few gaps'), lines: warnings });
+    if ((await openProject(project, 'file')) && warnings.length)
+      openDialog({ kind: 'warnings', title: t('Opened, with a few gaps'), lines: warnings });
   } catch (e) {
     complain(e);
   }

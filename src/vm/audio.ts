@@ -9,14 +9,16 @@ const decoded = new Map<string, Promise<AudioBuffer>>();
 export function decodeSound(s: Pick<Sound, 'data'>): Promise<AudioBuffer> {
   let p = decoded.get(s.data);
   if (!p) {
-    p = fetch(s.data).then((r) => r.arrayBuffer()).then((b) => {
-      // Scratch stores many sounds as ADPCM, which most browsers cannot decode.
-      const raw = decodeAdpcm(b);
-      if (!raw) return audioContext().decodeAudioData(b);
-      const buffer = audioContext().createBuffer(1, Math.max(1, raw.samples.length), raw.rate);
-      buffer.copyToChannel(raw.samples, 0);
-      return buffer;
-    });
+    p = fetch(s.data)
+      .then((r) => r.arrayBuffer())
+      .then((b) => {
+        // Scratch stores many sounds as ADPCM, which most browsers cannot decode.
+        const raw = decodeAdpcm(b);
+        if (!raw) return audioContext().decodeAudioData(b);
+        const buffer = audioContext().createBuffer(1, Math.max(1, raw.samples.length), raw.rate);
+        buffer.copyToChannel(raw.samples, 0);
+        return buffer;
+      });
     p.catch(() => decoded.delete(s.data));
     decoded.set(s.data, p);
     if (decoded.size > 100) decoded.delete(decoded.keys().next().value!);
@@ -48,7 +50,16 @@ export class AudioEngine {
       const gain = new GainNode(ctx);
       const pan = new StereoPannerNode(ctx);
       source.connect(gain).connect(pan).connect(ctx.destination);
-      const voice: Voice = { actor, source, gain, pan, finish: () => { state.done = true; this.voices.delete(voice); } };
+      const voice: Voice = {
+        actor,
+        source,
+        gain,
+        pan,
+        finish: () => {
+          state.done = true;
+          this.voices.delete(voice);
+        },
+      };
       source.onended = voice.finish;
       this.voices.add(voice);
       this.update(actor);

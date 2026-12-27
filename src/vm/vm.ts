@@ -26,7 +26,11 @@ export class Thread {
   done = false;
   waiting = false;
   run!: Run;
-  constructor(readonly vm: VM, readonly actor: Actor, readonly blocks: readonly BlockNode[]) {}
+  constructor(
+    readonly vm: VM,
+    readonly actor: Actor,
+    readonly blocks: readonly BlockNode[],
+  ) {}
 
   value(b: BlockNode, name: string): Scalar {
     const v = b.inputs?.[name];
@@ -94,7 +98,11 @@ export class VM {
   onMonitor: (op: string, id: string, actor: Actor, show: boolean) => void = () => {};
   private timerStart = performance.now();
   private readonly edges = new Map<string, boolean>();
-  private readonly listeners: { [K in keyof VMEvents]: Set<VMEvents[K]> } = { frame: new Set(), threads: new Set(), ask: new Set() };
+  private readonly listeners: { [K in keyof VMEvents]: Set<VMEvents[K]> } = {
+    frame: new Set(),
+    threads: new Set(),
+    ask: new Set(),
+  };
   private raf = 0;
   private last = 0;
 
@@ -137,8 +145,10 @@ export class VM {
         for (const p of LIVE_PROPS) if (old[p] !== def[p]) (a as unknown as Record<string, unknown>)[p] = def[p];
       a.costume = Math.max(0, Math.min(a.costume, def.costumes.length - 1));
       const before = new Map([...old.variables, ...old.lists].map((v) => [v.id, v.value]));
-      for (const v of def.variables) if (!a.vars.has(v.id) || (!a.isClone && before.get(v.id) !== v.value)) a.vars.set(v.id, v.value);
-      for (const l of def.lists) if (!a.lists.has(l.id) || (!a.isClone && before.get(l.id) !== l.value)) a.lists.set(l.id, [...l.value]);
+      for (const v of def.variables)
+        if (!a.vars.has(v.id) || (!a.isClone && before.get(v.id) !== v.value)) a.vars.set(v.id, v.value);
+      for (const l of def.lists)
+        if (!a.lists.has(l.id) || (!a.isClone && before.get(l.id) !== l.value)) a.lists.set(l.id, [...l.value]);
     }
     this.renderer.dirty = true;
   }
@@ -318,7 +328,9 @@ export class VM {
   }
   /** Topmost visible sprite under a point, or the stage. */
   actorAt(x: number, y: number): Actor {
-    return this.actors.findLast((a) => !a.def.isStage && a.visible && this.renderer.touchingPoint(a, x, y)) ?? this.stage;
+    return (
+      this.actors.findLast((a) => !a.def.isStage && a.visible && this.renderer.touchingPoint(a, x, y)) ?? this.stage
+    );
   }
   click(actor: Actor): void {
     this.fire(actor.def.isStage ? 'event_stageclicked' : 'event_spriteclicked', undefined, actor);
@@ -345,8 +357,14 @@ export class VM {
     // Keep a sliver on stage, so sprites cannot get lost.
     const b = this.renderer.bounds(a);
     const reach = 15;
-    const nx = Math.min(Math.max(x, -240 + Math.min(reach, b.right - b.left) - (b.right - a.x)), 240 - Math.min(reach, b.right - b.left) - (b.left - a.x));
-    const ny = Math.min(Math.max(y, -180 + Math.min(reach, b.top - b.bottom) - (b.top - a.y)), 180 - Math.min(reach, b.top - b.bottom) - (b.bottom - a.y));
+    const nx = Math.min(
+      Math.max(x, -240 + Math.min(reach, b.right - b.left) - (b.right - a.x)),
+      240 - Math.min(reach, b.right - b.left) - (b.left - a.x),
+    );
+    const ny = Math.min(
+      Math.max(y, -180 + Math.min(reach, b.top - b.bottom) - (b.top - a.y)),
+      180 - Math.min(reach, b.top - b.bottom) - (b.bottom - a.y),
+    );
     if (a.pen.down) this.renderer.penLine(a, a.x, a.y, nx, ny);
     a.x = nx;
     a.y = ny;
@@ -395,7 +413,8 @@ export class VM {
       if (!a) return t;
       const patch: Partial<Target> = {};
       for (const p of LIVE_PROPS) if (a[p] !== t[p]) (patch as Record<string, unknown>)[p] = a[p];
-      if (t.variables.some((v) => a.vars.get(v.id) !== v.value)) patch.variables = t.variables.map((v) => ({ ...v, value: a.vars.get(v.id) ?? v.value }));
+      if (t.variables.some((v) => a.vars.get(v.id) !== v.value))
+        patch.variables = t.variables.map((v) => ({ ...v, value: a.vars.get(v.id) ?? v.value }));
       const listChanged = (id: string, value: Scalar[]) => {
         const live = a.lists.get(id);
         return !!live && (live.length !== value.length || live.some((x, i) => x !== value[i]));

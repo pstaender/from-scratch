@@ -19,8 +19,20 @@ const PY_WORDS =
 
 /** Block functions that wrap Scratch's "[sqrt] of" menu. */
 export const MATH_FUNCTIONS: Readonly<Record<string, string>> = {
-  abs: 'abs', floor: 'floor', ceiling: 'ceiling', sqrt: 'sqrt', sin: 'sin', cos: 'cos', tan: 'tan',
-  asin: 'asin', acos: 'acos', atan: 'atan', ln: 'ln', log: 'log', exp: 'e ^', pow10: '10 ^',
+  abs: 'abs',
+  floor: 'floor',
+  ceiling: 'ceiling',
+  sqrt: 'sqrt',
+  sin: 'sin',
+  cos: 'cos',
+  tan: 'tan',
+  asin: 'asin',
+  acos: 'acos',
+  atan: 'atan',
+  ln: 'ln',
+  log: 'log',
+  exp: 'e ^',
+  pow10: '10 ^',
 };
 
 export const snake = (camel: string): string =>
@@ -33,7 +45,10 @@ export const snake = (camel: string): string =>
 export const codeName = (code: string, lang: Lang): string => (lang === 'js' ? code : snake(code));
 
 export function toIdent(name: string): string {
-  const id = name.trim().replace(/[^\p{L}\p{N}_]+/gu, '_').replace(/^_+(?=.)|(?<=.)_+$/g, '');
+  const id = name
+    .trim()
+    .replace(/[^\p{L}\p{N}_]+/gu, '_')
+    .replace(/^_+(?=.)|(?<=.)_+$/g, '');
   if (!id || id === '_') return 'unnamed';
   return /^\p{L}|^_/u.test(id) ? id : `_${id}`;
 }
@@ -65,7 +80,10 @@ export function buildScope(project: Project, target: Target, lang: Lang): Scope 
   const scope: Scope = { lang, dataIdent: new Map(), data: new Map(), procIdent: new Map(), procs: new Map() };
   const owners = target.isStage ? [target] : [target, project.targets[0]!];
   for (const owner of owners) {
-    for (const [kind, items] of [['var', owner.variables], ['list', owner.lists]] as const) {
+    for (const [kind, items] of [
+      ['var', owner.variables],
+      ['list', owner.lists],
+    ] as const) {
       for (const item of items) {
         const id = claim(item.name);
         scope.dataIdent.set(item.id, id);

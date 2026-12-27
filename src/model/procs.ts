@@ -4,7 +4,8 @@ import { isBlock, walk, type BlockNode, type ProcDef, type Script, type Target }
 /** Custom blocks that are defined or still called somewhere. */
 export function usedProcs(scripts: readonly Script[], procs: readonly ProcDef[]): ProcDef[] {
   const used = new Set<string>();
-  for (const s of scripts) walk(s.blocks, (b) => (b.op === PROC_DEF || b.op === PROC_CALL) && used.add(b.fields?.PROC ?? ''));
+  for (const s of scripts)
+    walk(s.blocks, (b) => (b.op === PROC_DEF || b.op === PROC_CALL) && used.add(b.fields?.PROC ?? ''));
   return procs.filter((p) => used.has(p.id));
 }
 
@@ -27,7 +28,8 @@ export function applyProc(t: Target, proc: ProcDef, defineAt: { x: number; y: nu
   for (const s of scripts) {
     const inside = s.blocks[0]?.op === PROC_DEF && s.blocks[0].fields?.PROC === proc.id;
     walk(s.blocks, (b) => {
-      if (b.op === PROC_CALL && b.fields?.PROC === proc.id && b.inputs) b.inputs = Object.fromEntries(Object.entries(b.inputs).filter(([k]) => keep.has(k)));
+      if (b.op === PROC_CALL && b.fields?.PROC === proc.id && b.inputs)
+        b.inputs = Object.fromEntries(Object.entries(b.inputs).filter(([k]) => keep.has(k)));
       if (!inside) return;
       for (const [k, v] of Object.entries(b.inputs ?? {})) {
         if (!isBlock(v) || (v.op !== PROC_ARG && v.op !== PROC_ARG_BOOL)) continue;

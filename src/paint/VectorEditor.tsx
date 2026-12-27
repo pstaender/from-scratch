@@ -5,18 +5,37 @@ import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
-import { ColorPick, History, NONE, SizeField, ToolColumn, UndoButtons, usePaintStyle, useShortcuts, type EditorProps, type PaintStyle } from './shared';
+import {
+  ColorPick,
+  History,
+  NONE,
+  SizeField,
+  ToolColumn,
+  UndoButtons,
+  usePaintStyle,
+  useShortcuts,
+  type EditorProps,
+  type PaintStyle,
+} from './shared';
 
 type Tool = 'select' | 'reshape' | 'brush' | 'eraser' | 'fill' | 'text' | 'line' | 'circle' | 'rect';
 const TOOLS: [Tool, IconName, Text][] = [
-  ['select', 'select', 'Select'], ['reshape', 'reshape', 'Reshape'], ['brush', 'brush', 'Brush'], ['eraser', 'eraser', 'Eraser'],
-  ['fill', 'fill', 'Fill'], ['text', 'text', 'Text'], ['line', 'line', 'Line'], ['circle', 'circle', 'Circle'], ['rect', 'rect', 'Rectangle'],
+  ['select', 'select', 'Select'],
+  ['reshape', 'reshape', 'Reshape'],
+  ['brush', 'brush', 'Brush'],
+  ['eraser', 'eraser', 'Eraser'],
+  ['fill', 'fill', 'Fill'],
+  ['text', 'text', 'Text'],
+  ['line', 'line', 'Line'],
+  ['circle', 'circle', 'Circle'],
+  ['rect', 'rect', 'Rectangle'],
 ];
 const ACCENT = '#e4572e';
 let clipboard: string[] = [];
 
 type Leaf = paper.PathItem | paper.PointText | paper.Shape;
-const leaves = (item: paper.Item): paper.Item[] => (item instanceof paper.Group || item instanceof paper.Layer ? item.children.flatMap(leaves) : [item]);
+const leaves = (item: paper.Item): paper.Item[] =>
+  item instanceof paper.Group || item instanceof paper.Layer ? item.children.flatMap(leaves) : [item];
 
 /** The drawing surface. Works in stage units with the rotation centre at the middle of a 480×360 board. */
 class Board {
@@ -83,8 +102,15 @@ class Board {
   }
   toPicture() {
     const b = this.content.strokeBounds;
-    if (!this.content.children.length || !b.width && !b.height)
-      return { format: 'svg' as const, data: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>', width: 1, height: 1, cx: 0, cy: 0 };
+    if (!this.content.children.length || (!b.width && !b.height))
+      return {
+        format: 'svg' as const,
+        data: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>',
+        width: 1,
+        height: 1,
+        cx: 0,
+        cy: 0,
+      };
     // Half a pixel of room keeps smooth edges from being cut off.
     const box = b.expand(1);
     this.scope.project.deselectAll();
@@ -93,7 +119,11 @@ class Board {
     const n = (v: number) => Number(v.toFixed(3));
     const [w, h] = [n(box.width), n(box.height)];
     return {
-      format: 'svg' as const, width: w, height: h, cx: n(STAGE_W / 2 - box.x), cy: n(STAGE_H / 2 - box.y),
+      format: 'svg' as const,
+      width: w,
+      height: h,
+      cx: n(STAGE_W / 2 - box.x),
+      cy: n(STAGE_H / 2 - box.y),
       data: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`,
     };
   }
@@ -113,7 +143,8 @@ class Board {
     this.content.removeChildren();
     this.content.importJSON(json);
     // importJSON on a layer can nest the restored layer inside it.
-    for (const c of [...this.content.children]) if (c instanceof paper.Layer) this.content.addChildren(c.removeChildren());
+    for (const c of [...this.content.children])
+      if (c instanceof paper.Layer) this.content.addChildren(c.removeChildren());
     for (const c of [...this.content.children]) if (c instanceof paper.Layer) c.remove();
     this.select([]);
     this.reshaping = null;
@@ -142,10 +173,14 @@ class Board {
   }
   private handles(b: paper.Rectangle): { name: string; at: paper.Point; pivot: paper.Point }[] {
     return [
-      { name: 'both', at: b.topLeft, pivot: b.bottomRight }, { name: 'both', at: b.topRight, pivot: b.bottomLeft },
-      { name: 'both', at: b.bottomLeft, pivot: b.topRight }, { name: 'both', at: b.bottomRight, pivot: b.topLeft },
-      { name: 'x', at: b.leftCenter, pivot: b.rightCenter }, { name: 'x', at: b.rightCenter, pivot: b.leftCenter },
-      { name: 'y', at: b.topCenter, pivot: b.bottomCenter }, { name: 'y', at: b.bottomCenter, pivot: b.topCenter },
+      { name: 'both', at: b.topLeft, pivot: b.bottomRight },
+      { name: 'both', at: b.topRight, pivot: b.bottomLeft },
+      { name: 'both', at: b.bottomLeft, pivot: b.topRight },
+      { name: 'both', at: b.bottomRight, pivot: b.topLeft },
+      { name: 'x', at: b.leftCenter, pivot: b.rightCenter },
+      { name: 'x', at: b.rightCenter, pivot: b.leftCenter },
+      { name: 'y', at: b.topCenter, pivot: b.bottomCenter },
+      { name: 'y', at: b.bottomCenter, pivot: b.topCenter },
       { name: 'rotate', at: b.topCenter.subtract(new paper.Point(0, 22 * this.unit)), pivot: b.center },
     ];
   }
@@ -159,7 +194,13 @@ class Board {
       this.guides.activate();
       new paper.Path.Rectangle({ rectangle: b, strokeColor: ACCENT, strokeWidth: this.unit });
       for (const h of this.handles(b))
-        new paper.Path.Circle({ center: h.at, radius: 4.5 * this.unit, fillColor: h.name === 'rotate' ? ACCENT : 'white', strokeColor: ACCENT, strokeWidth: 1.5 * this.unit });
+        new paper.Path.Circle({
+          center: h.at,
+          radius: 4.5 * this.unit,
+          fillColor: h.name === 'rotate' ? ACCENT : 'white',
+          strokeColor: ACCENT,
+          strokeWidth: 1.5 * this.unit,
+        });
       this.content.activate();
     }
   }
@@ -187,13 +228,19 @@ class Board {
     this.changed = false;
     this.action = null;
     switch (this.tool) {
-      case 'select': return this.downSelect(e);
-      case 'reshape': return this.downReshape(e);
+      case 'select':
+        return this.downSelect(e);
+      case 'reshape':
+        return this.downReshape(e);
       case 'brush':
       case 'eraser':
         this.draft = new paper.Path({
-          segments: [e.point], strokeWidth: this.style.brush, strokeCap: 'round', strokeJoin: 'round',
-          strokeColor: this.tool === 'eraser' ? '#c9cfca' : this.style.fill === NONE ? this.style.stroke : this.style.fill,
+          segments: [e.point],
+          strokeWidth: this.style.brush,
+          strokeCap: 'round',
+          strokeJoin: 'round',
+          strokeColor:
+            this.tool === 'eraser' ? '#c9cfca' : this.style.fill === NONE ? this.style.stroke : this.style.fill,
         });
         return;
       case 'fill': {
@@ -220,8 +267,12 @@ class Board {
     if (old) old.content = text;
     else
       new paper.PointText({
-        point: at, content: text, fontSize: 28, fontFamily: 'sans-serif',
-        fillColor: this.style.fill === NONE ? this.style.stroke === NONE ? '#000' : this.style.stroke : this.style.fill,
+        point: at,
+        content: text,
+        fontSize: 28,
+        fontFamily: 'sans-serif',
+        fillColor:
+          this.style.fill === NONE ? (this.style.stroke === NONE ? '#000' : this.style.stroke) : this.style.fill,
       });
     this.commit();
   }
@@ -234,7 +285,10 @@ class Board {
       this.action = (ev) => {
         if (grab.name === 'rotate') {
           let by = ev.point.subtract(grab.pivot).angle - last.subtract(grab.pivot).angle;
-          if (ev.modifiers.shift) by = Math.round(ev.point.subtract(grab.pivot).angle / 15) * 15 - Math.round(last.subtract(grab.pivot).angle / 15) * 15;
+          if (ev.modifiers.shift)
+            by =
+              Math.round(ev.point.subtract(grab.pivot).angle / 15) * 15 -
+              Math.round(last.subtract(grab.pivot).angle / 15) * 15;
           for (const i of this.selected) i.rotate(by, grab.pivot);
         } else {
           const was = last.subtract(grab.pivot);
@@ -255,7 +309,8 @@ class Board {
     const found = this.hit(e.point)?.item;
     if (found) {
       const item = this.top(found);
-      if (e.modifiers.shift) this.select(this.selected.includes(item) ? this.selected.filter((i) => i !== item) : [...this.selected, item]);
+      if (e.modifiers.shift)
+        this.select(this.selected.includes(item) ? this.selected.filter((i) => i !== item) : [...this.selected, item]);
       else if (!this.selected.includes(item)) this.select([item]);
       this.action = (ev) => {
         for (const i of this.selected) i.translate(ev.delta);
@@ -268,9 +323,21 @@ class Board {
     const before = this.selected;
     this.action = (ev) => {
       const r = new paper.Rectangle(this.start, ev.point);
-      this.select([...new Set([...before, ...this.content.children.filter((c) => r.contains(c.bounds) || c.intersects(new paper.Path.Rectangle({ rectangle: r, insert: false })))])]);
+      this.select([
+        ...new Set([
+          ...before,
+          ...this.content.children.filter(
+            (c) => r.contains(c.bounds) || c.intersects(new paper.Path.Rectangle({ rectangle: r, insert: false })),
+          ),
+        ]),
+      ]);
       this.guides.activate();
-      new paper.Path.Rectangle({ rectangle: r, strokeColor: ACCENT, strokeWidth: this.unit, dashArray: [4 * this.unit, 3 * this.unit] });
+      new paper.Path.Rectangle({
+        rectangle: r,
+        strokeColor: ACCENT,
+        strokeWidth: this.unit,
+        dashArray: [4 * this.unit, 3 * this.unit],
+      });
       this.content.activate();
     };
   }
@@ -283,7 +350,8 @@ class Board {
         h.segment.remove();
         return this.commit();
       }
-      const segment = h.type === 'stroke' ? path.divideAt(h.location) && path.getNearestLocation(e.point).segment : h.segment;
+      const segment =
+        h.type === 'stroke' ? path.divideAt(h.location) && path.getNearestLocation(e.point).segment : h.segment;
       this.changed = h.type === 'stroke';
       this.action = (ev) => {
         if (h.type === 'handle-in') {
@@ -320,7 +388,11 @@ class Board {
     }
     const rectangle = new paper.Rectangle(this.start, to);
     this.draft = this.paint(
-      this.tool === 'line' ? new paper.Path.Line(this.start, to) : this.tool === 'circle' ? new paper.Path.Ellipse(rectangle) : new paper.Path.Rectangle(rectangle),
+      this.tool === 'line'
+        ? new paper.Path.Line(this.start, to)
+        : this.tool === 'circle'
+          ? new paper.Path.Ellipse(rectangle)
+          : new paper.Path.Rectangle(rectangle),
     );
     if (this.tool === 'line') {
       this.draft.fillColor = null;
@@ -362,8 +434,14 @@ class Board {
       const side = p.subtract(prev);
       if (side.length < 0.01) continue;
       const n = side.normalize(r).rotate(90, new paper.Point(0, 0));
-      const quad = new paper.Path({ segments: [prev.add(n), p.add(n), p.subtract(n), prev.subtract(n)], closed: true, insert: false });
-      shape = shape.unite(quad, { insert: false }).unite(new paper.Path.Circle({ center: p, radius: r, insert: false }), { insert: false });
+      const quad = new paper.Path({
+        segments: [prev.add(n), p.add(n), p.subtract(n), prev.subtract(n)],
+        closed: true,
+        insert: false,
+      });
+      shape = shape
+        .unite(quad, { insert: false })
+        .unite(new paper.Path.Circle({ center: p, radius: r, insert: false }), { insert: false });
       prev = p;
     }
     let hit = false;
@@ -385,7 +463,8 @@ class Board {
     if (!this.selected.length || (p.fill === undefined && p.stroke === undefined && p.width === undefined)) return;
     this.use();
     for (const item of this.selected.flatMap(leaves) as Leaf[]) {
-      if (p.fill !== undefined && !(item instanceof paper.Path && !item.closed && !item.fillColor)) item.fillColor = p.fill === NONE ? null : new paper.Color(p.fill);
+      if (p.fill !== undefined && !(item instanceof paper.Path && !item.closed && !item.fillColor))
+        item.fillColor = p.fill === NONE ? null : new paper.Color(p.fill);
       if (p.stroke !== undefined) item.strokeColor = p.stroke === NONE ? null : new paper.Color(p.stroke);
       if (p.width !== undefined) item.strokeWidth = p.width;
     }
@@ -501,8 +580,14 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
   };
   const b = () => board.current!;
   const keys = {
-    undo: () => b().travel(-1), redo: () => b().travel(1), copy: () => b().copy(),
-    paste: () => { setTool('select'); b().paste(); }, remove: () => b().remove(),
+    undo: () => b().travel(-1),
+    redo: () => b().travel(1),
+    copy: () => b().copy(),
+    paste: () => {
+      setTool('select');
+      b().paste();
+    },
+    remove: () => b().remove(),
   };
   useShortcuts(keys);
   const chosen = board.current?.selected.length ?? 0;
@@ -513,8 +598,17 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
         <UndoButtons {...keys} />
         <ColorPick label={t('Fill')} value={style.fill} onChange={(fill) => restyle({ fill })} />
         {!brushy && <ColorPick label={t('Outline')} value={style.stroke} onChange={(stroke) => restyle({ stroke })} />}
-        {!brushy && <SizeField label={t('Width')} max={100} value={style.width} onChange={(width) => restyle({ width })} />}
-        {brushy && <SizeField label={t('Size')} max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
+        {!brushy && (
+          <SizeField label={t('Width')} max={100} value={style.width} onChange={(width) => restyle({ width })} />
+        )}
+        {brushy && (
+          <SizeField
+            label={t('Size')}
+            max={100}
+            value={style.brush}
+            onChange={(brush) => setStyle({ brush: Math.max(1, brush) })}
+          />
+        )}
         <span className="divider" />
         <IconButton icon="copy" label={t('Copy')} disabled={!chosen} onClick={keys.copy} />
         <IconButton icon="paste" label={t('Paste')} onClick={keys.paste} />
@@ -528,7 +622,9 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
       </div>
       <div className="paint-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={pick} />
-        <div className="board" ref={wrap}><canvas ref={canvas} aria-label={t('Drawing area')} /></div>
+        <div className="board" ref={wrap}>
+          <canvas ref={canvas} aria-label={t('Drawing area')} />
+        </div>
       </div>
       <Zoom zoom={zoom} onChange={setZoom} />
     </>
@@ -538,10 +634,12 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
 export function Zoom({ zoom, onChange }: { zoom: number; onChange: (z: number) => void }) {
   const { t } = useTranslation();
   return (
-  <div className="zoom">
-    <IconButton icon="zoomOut" label={t('Zoom out')} disabled={zoom <= 0.5} onClick={() => onChange(zoom / 1.5)} />
-    <button type="button" onClick={() => onChange(1)}>{Math.round(zoom * 100)}%</button>
-    <IconButton icon="zoomIn" label={t('Zoom in')} disabled={zoom >= 8} onClick={() => onChange(zoom * 1.5)} />
-  </div>
+    <div className="zoom">
+      <IconButton icon="zoomOut" label={t('Zoom out')} disabled={zoom <= 0.5} onClick={() => onChange(zoom / 1.5)} />
+      <button type="button" onClick={() => onChange(1)}>
+        {Math.round(zoom * 100)}%
+      </button>
+      <IconButton icon="zoomIn" label={t('Zoom in')} disabled={zoom >= 8} onClick={() => onChange(zoom * 1.5)} />
+    </div>
   );
 }

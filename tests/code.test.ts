@@ -19,8 +19,15 @@ const load = (src: string, lang: Lang, ctx = setup()) => {
 };
 const print = (c: { project: Project; sprite: Target }, lang: Lang) => printTarget(c.project, c.sprite, lang).code;
 const shape = (t: Target) =>
-  JSON.stringify(t.scripts.map((s) => s.blocks), (k, v: unknown) =>
-    k === 'id' || (k === 'inputs' && !Object.keys(v as object).length) ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+  JSON.stringify(
+    t.scripts.map((s) => s.blocks),
+    (k, v: unknown) =>
+      k === 'id' || (k === 'inputs' && !Object.keys(v as object).length)
+        ? undefined
+        : v && typeof v === 'object' && !Array.isArray(v)
+          ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+          : v,
+  );
 const errors = (src: string, lang: Lang = 'js', ctx = setup()): string[] => {
   const r = compile(src, ctx.project, ctx.sprite, lang);
   return r.ok ? [] : r.errors.map((e) => e.message);
@@ -88,7 +95,9 @@ describe('round trips', () => {
       for (const stage of [false, true]) {
         const { project, sprite } = setup();
         const target = stage ? project.targets[0]! : sprite;
-        if (stage) target.lists.push({ id: 'l1', name: 'items', value: [] }), target.variables.push({ id: 'v1', name: 'score', value: 0 });
+        if (stage)
+          (target.lists.push({ id: 'l1', name: 'items', value: [] }),
+            target.variables.push({ id: 'v1', name: 'score', value: 0 }));
         for (const spec of SPECS) {
           if (spec.only && spec.only !== (stage ? 'stage' : 'sprite')) continue;
           const b: BlockNode = { id: uid(), op: spec.op };
@@ -112,20 +121,82 @@ describe('round trips', () => {
 
   it('survives awkward names and nested operators', () => {
     const c = setup();
-    c.sprite.variables.push({ id: 'v2', name: 'move', value: 0 }, { id: 'v3', name: '2 fast', value: 0 }, { id: 'v4', name: 'möhre', value: 0 });
-    c.sprite.procs.push({ id: 'p', warp: false, parts: [{ kind: 'label', text: 'hop' }, { kind: 'arg', id: 'a', name: 'how high', type: 'string' }, { kind: 'label', text: 'times' }] });
+    c.sprite.variables.push(
+      { id: 'v2', name: 'move', value: 0 },
+      { id: 'v3', name: '2 fast', value: 0 },
+      { id: 'v4', name: 'möhre', value: 0 },
+    );
+    c.sprite.procs.push({
+      id: 'p',
+      warp: false,
+      parts: [
+        { kind: 'label', text: 'hop' },
+        { kind: 'arg', id: 'a', name: 'how high', type: 'string' },
+        { kind: 'label', text: 'times' },
+      ],
+    });
     const read = (id: string): BlockNode => ({ id: uid(), op: 'data_variable', fields: { VARIABLE: id } });
-    const bin = (op: string, A: BlockNode | string, B: BlockNode | string): BlockNode => ({ id: uid(), op, inputs: { A, B } });
+    const bin = (op: string, A: BlockNode | string, B: BlockNode | string): BlockNode => ({
+      id: uid(),
+      op,
+      inputs: { A, B },
+    });
     c.sprite.scripts = [
-      { x: 0, y: 0, blocks: [{ id: uid(), op: PROC_DEF, fields: { PROC: 'p' } }, { id: uid(), op: 'motion_move', inputs: { STEPS: { id: uid(), op: 'argument_string', fields: { NAME: 'how high' } } } }] },
-      { x: 0, y: 200, blocks: [{ id: uid(), op: PROC_CALL, fields: { PROC: 'p' }, inputs: { a: bin('operator_subtract', read('v2'), bin('operator_subtract', read('v3'), bin('operator_mod', read('v4'), '-3'))) } }] },
-      { x: 0, y: 400, blocks: [bin('operator_equals', bin('operator_lt', '1', '2'), bin('operator_and', bin('operator_or', bin('operator_gt', '1', '2'), bin('operator_gt', '1', '2')), bin('operator_gt', '1', '2')))] },
+      {
+        x: 0,
+        y: 0,
+        blocks: [
+          { id: uid(), op: PROC_DEF, fields: { PROC: 'p' } },
+          {
+            id: uid(),
+            op: 'motion_move',
+            inputs: { STEPS: { id: uid(), op: 'argument_string', fields: { NAME: 'how high' } } },
+          },
+        ],
+      },
+      {
+        x: 0,
+        y: 200,
+        blocks: [
+          {
+            id: uid(),
+            op: PROC_CALL,
+            fields: { PROC: 'p' },
+            inputs: {
+              a: bin(
+                'operator_subtract',
+                read('v2'),
+                bin('operator_subtract', read('v3'), bin('operator_mod', read('v4'), '-3')),
+              ),
+            },
+          },
+        ],
+      },
+      {
+        x: 0,
+        y: 400,
+        blocks: [
+          bin(
+            'operator_equals',
+            bin('operator_lt', '1', '2'),
+            bin(
+              'operator_and',
+              bin('operator_or', bin('operator_gt', '1', '2'), bin('operator_gt', '1', '2')),
+              bin('operator_gt', '1', '2'),
+            ),
+          ),
+        ],
+      },
     ];
     const before = shape(c.sprite);
     for (const lang of ['js', 'py'] as const) {
       load(print(c, lang), lang, c);
       expect(shape(c.sprite)).toBe(before);
-      expect(c.sprite.procs[0]!.parts).toEqual([{ kind: 'label', text: 'hop' }, { kind: 'arg', id: 'a', name: 'how high', type: 'string' }, { kind: 'label', text: 'times' }]);
+      expect(c.sprite.procs[0]!.parts).toEqual([
+        { kind: 'label', text: 'hop' },
+        { kind: 'arg', id: 'a', name: 'how high', type: 'string' },
+        { kind: 'label', text: 'times' },
+      ]);
     }
   });
 });
@@ -140,16 +211,28 @@ describe('comments', () => {
     }
   });
   it('moves trailing and inline JavaScript comments above the statement', () => {
-    const c = load(`whenFlagClicked(() => { // go\n  move(10); // step\n  /* block\n   * two */\n  show();\n  say(/* what */ "x");\n  hide();\n  // last\n});\n`, 'js');
-    expect(print(c, 'js')).toBe(`// go\nwhenFlagClicked(() => {\n  // step\n  move(10);\n  // block\n  // two\n  show();\n  // what\n  say("x");\n  // last\n  hide();\n});\n`);
+    const c = load(
+      `whenFlagClicked(() => { // go\n  move(10); // step\n  /* block\n   * two */\n  show();\n  say(/* what */ "x");\n  hide();\n  // last\n});\n`,
+      'js',
+    );
+    expect(print(c, 'js')).toBe(
+      `// go\nwhenFlagClicked(() => {\n  // step\n  move(10);\n  // block\n  // two\n  show();\n  // what\n  say("x");\n  // last\n  hide();\n});\n`,
+    );
   });
   it('does the same in Python, including docstrings', () => {
-    const c = load(`@when_flag_clicked\ndef go():\n    """Doc"""\n    move(10)  # step\n    if mouse_down():\n        show()\n        # inner end\n    # before hide\n    hide()\n`, 'py');
-    expect(print(c, 'py')).toBe(`# Doc\n@when_flag_clicked\ndef on_flag_clicked():\n    # step\n    move(10)\n    if mouse_down():\n        # inner end\n        show()\n    # before hide\n    hide()\n`);
+    const c = load(
+      `@when_flag_clicked\ndef go():\n    """Doc"""\n    move(10)  # step\n    if mouse_down():\n        show()\n        # inner end\n    # before hide\n    hide()\n`,
+      'py',
+    );
+    expect(print(c, 'py')).toBe(
+      `# Doc\n@when_flag_clicked\ndef on_flag_clicked():\n    # step\n    move(10)\n    if mouse_down():\n        # inner end\n        show()\n    # before hide\n    hide()\n`,
+    );
   });
   it('hoists comments on nested reporters', () => {
     const c = load('say(answer());', 'js');
-    walk(c.sprite.scripts[0]!.blocks, (b) => { if (b.op === 'sensing_answer') b.comment = 'inner'; });
+    walk(c.sprite.scripts[0]!.blocks, (b) => {
+      if (b.op === 'sensing_answer') b.comment = 'inner';
+    });
     expect(print(c, 'js')).toBe('// inner\nsay(answer());\n');
   });
 });
@@ -160,7 +243,8 @@ describe('everyday code', () => {
     expect(op('"a" + 1')).toMatchObject({ op: 'operator_join' });
     expect(op('join(1, 2) + 1')).toMatchObject({ op: 'operator_join' });
     expect(op('letterOf(1, 23) + 1')).toMatchObject({ op: 'operator_add' });
-    for (const src of ['x = Number(join(1, 2)) + 1;\n', 'x += Number(join(1, 2));\n']) expect(print(load(src, 'js'), 'js')).toBe(src);
+    for (const src of ['x = Number(join(1, 2)) + 1;\n', 'x += Number(join(1, 2));\n'])
+      expect(print(load(src, 'js'), 'js')).toBe(src);
   });
   it('turns loop variables that are read into real variables', () => {
     const c = load('for i in range(3):\n    say(i)\n', 'py');
@@ -168,8 +252,12 @@ describe('everyday code', () => {
     expect(c.sprite.variables.map((v) => v.name)).toContain('i');
   });
   it('understands ranges with steps, C-style loops, <=, templates and indexes', () => {
-    expect(print(load('for k in range(10, 0, -2):\n    say(f"n {k}!")\n', 'py'), 'py')).toBe('k = 10\nwhile k > 0:\n    say(join("n ", join(k, "!")))\n    k += -2\n');
-    expect(print(load('for (let k = 1; k <= 5; k++) say(items[k]);', 'js'), 'js')).toBe('k = 1;\nwhile (!(k > 5)) {\n  say(items.item(k + 1));\n  k += 1;\n}\n');
+    expect(print(load('for k in range(10, 0, -2):\n    say(f"n {k}!")\n', 'py'), 'py')).toBe(
+      'k = 10\nwhile k > 0:\n    say(join("n ", join(k, "!")))\n    k += -2\n',
+    );
+    expect(print(load('for (let k = 1; k <= 5; k++) say(items[k]);', 'js'), 'js')).toBe(
+      'k = 1;\nwhile (!(k > 5)) {\n  say(items.item(k + 1));\n  k += 1;\n}\n',
+    );
   });
   it('creates lists', () => {
     const c = load('nums = [1, 2]\nsay(len(nums))\n', 'py');
@@ -192,7 +280,9 @@ describe('errors', () => {
   it('reports several at once and rejects sprite blocks on the stage', () => {
     expect(errors('fly(1);\nsay(nope);')).toHaveLength(2);
     const c = setup();
-    expect(errors('move(10)\n', 'py', { project: c.project, sprite: c.project.targets[0]! })[0]).toContain('only works in sprites');
+    expect(errors('move(10)\n', 'py', { project: c.project, sprite: c.project.targets[0]! })[0]).toContain(
+      'only works in sprites',
+    );
   });
   it('reports Python problems', () => {
     expect(errors('if mouse_down():\nshow()\n', 'py')[0]).toContain('indented block');

@@ -3,7 +3,17 @@ import { SPRITE_MENUS } from '../blocks/menus';
 import { SPEC_BY_OP } from '../blocks/spec';
 import { t as tr } from '../i18n';
 import { newProject } from '../model/factory';
-import { cloneBlocks, uid, uniqueName, walk, type Costume, type Monitor, type Project, type Sound, type Target } from '../model/types';
+import {
+  cloneBlocks,
+  uid,
+  uniqueName,
+  walk,
+  type Costume,
+  type Monitor,
+  type Project,
+  type Sound,
+  type Target,
+} from '../model/types';
 import { VM } from '../vm/vm';
 import * as db from './db';
 import { useSettings } from './settings';
@@ -35,13 +45,23 @@ export const vm = new VM();
 const initial = newProject();
 
 export const useApp = create<AppState>(() => ({
-  ready: false, project: initial, targetId: initial.targets[1]!.id, tab: 'code', view: 'blocks', split: false,
-  stageSize: 'large', saved: 'saved', brokenCode: false, reveal: null, notice: null,
+  ready: false,
+  project: initial,
+  targetId: initial.targets[1]!.id,
+  tab: 'code',
+  view: 'blocks',
+  split: false,
+  stageSize: 'large',
+  saved: 'saved',
+  brokenCode: false,
+  reveal: null,
+  notice: null,
 }));
 const get = useApp.getState;
 export const set = useApp.setState;
 
-export const currentTarget = (s: AppState): Target => s.project.targets.find((t) => t.id === s.targetId) ?? s.project.targets[0]!;
+export const currentTarget = (s: AppState): Target =>
+  s.project.targets.find((t) => t.id === s.targetId) ?? s.project.targets[0]!;
 export const useTarget = (): Target => useApp(currentTarget);
 
 // ---- saving ----
@@ -159,18 +179,31 @@ function show(project: Project, saved: AppState['saved']): void {
 /** False when the user decides to stay with code that has errors. */
 export function mayLeaveCode(): boolean {
   if (!get().brokenCode) return true;
-  if (!confirm(tr('Your code still has errors, so the blocks have not been updated. Leave and lose the latest code changes?'))) return false;
+  if (
+    !confirm(
+      tr('Your code still has errors, so the blocks have not been updated. Leave and lose the latest code changes?'),
+    )
+  )
+    return false;
   set({ brokenCode: false });
   return true;
 }
 
 /** Replaces the open project. False when the user decides to stay. `discard`: they already agreed to lose changes. */
-export async function openProject(project: Project, from: 'new' | 'stored' | 'file', discard = false): Promise<boolean> {
+export async function openProject(
+  project: Project,
+  from: 'new' | 'stored' | 'file',
+  discard = false,
+): Promise<boolean> {
   settle();
   if (!mayLeaveCode()) return false;
   let safe = discard || !dirty;
   if (!safe && autosave()) safe = await flush();
-  if (!safe && !confirm(tr('"{{name}}" has changes that are not saved. Continue and lose them?', { name: get().project.name }))) return false;
+  if (
+    !safe &&
+    !confirm(tr('"{{name}}" has changes that are not saved. Continue and lose them?', { name: get().project.name }))
+  )
+    return false;
   show(project, from === 'stored' ? 'saved' : 'unsaved');
   if (autosave()) await flush();
   else if (from === 'stored') await db.setMeta('current', project.id);
@@ -192,7 +225,12 @@ export const update = (patch: Partial<Project>): void => commit({ ...get().proje
 export function updateTarget(id: string, patch: Partial<Target> | ((t: Target) => Partial<Target>)): void {
   // Take running values first, so an edit never rolls them back.
   const project = vm.snapshot();
-  commit({ ...project, targets: project.targets.map((t) => (t.id === id ? { ...t, ...(typeof patch === 'function' ? patch(t) : patch) } : t)) });
+  commit({
+    ...project,
+    targets: project.targets.map((t) =>
+      t.id === id ? { ...t, ...(typeof patch === 'function' ? patch(t) : patch) } : t,
+    ),
+  });
 }
 
 export function selectTarget(id: string): void {
@@ -207,7 +245,13 @@ export function setView(view: CodeView): void {
 
 export function addSprite(sprite: Target): void {
   const project = vm.snapshot();
-  const t = { ...sprite, name: uniqueName(sprite.name, project.targets.map((x) => x.name)) };
+  const t = {
+    ...sprite,
+    name: uniqueName(
+      sprite.name,
+      project.targets.map((x) => x.name),
+    ),
+  };
   commit({ ...project, targets: [...project.targets, t] });
   selectTarget(t.id);
 }
@@ -225,7 +269,8 @@ export function duplicateSprite(id: string): void {
   copy.scripts = copy.scripts.map((s) => ({ ...s, blocks: cloneBlocks(s.blocks) }));
   for (const s of copy.scripts)
     walk(s.blocks, (b) => {
-      for (const k of ['VARIABLE', 'LIST', 'PROC']) if (b.fields?.[k]) b.fields[k] = ids.get(b.fields[k]) ?? b.fields[k];
+      for (const k of ['VARIABLE', 'LIST', 'PROC'])
+        if (b.fields?.[k]) b.fields[k] = ids.get(b.fields[k]) ?? b.fields[k];
     });
   addSprite({ ...copy, id: uid(), x: src.x + 20, y: src.y - 20 });
 }
@@ -277,19 +322,39 @@ export function reorderSprites(from: string, to: string): void {
 
 export function addCostume(targetId: string, costume: Costume): void {
   updateTarget(targetId, (t) => ({
-    costumes: [...t.costumes, { ...costume, name: uniqueName(costume.name, t.costumes.map((c) => c.name)) }],
+    costumes: [
+      ...t.costumes,
+      {
+        ...costume,
+        name: uniqueName(
+          costume.name,
+          t.costumes.map((c) => c.name),
+        ),
+      },
+    ],
     costume: t.costumes.length,
   }));
 }
 export const updateCostume = (targetId: string, id: string, patch: Partial<Costume>): void =>
   updateTarget(targetId, (t) => ({ costumes: t.costumes.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
 export const addSound = (targetId: string, sound: Sound): void =>
-  updateTarget(targetId, (t) => ({ sounds: [...t.sounds, { ...sound, name: uniqueName(sound.name, t.sounds.map((s) => s.name)) }] }));
+  updateTarget(targetId, (t) => ({
+    sounds: [
+      ...t.sounds,
+      {
+        ...sound,
+        name: uniqueName(
+          sound.name,
+          t.sounds.map((s) => s.name),
+        ),
+      },
+    ],
+  }));
 export const updateSound = (targetId: string, id: string, patch: Partial<Sound>): void =>
   updateTarget(targetId, (t) => ({ sounds: t.sounds.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
 
 /** Moves one entry of a list to another place, for drag and drop. */
-export const moveItem = <T,>(list: readonly T[], from: number, to: number): T[] => {
+export const moveItem = <T>(list: readonly T[], from: number, to: number): T[] => {
   const out = [...list];
   out.splice(to, 0, ...out.splice(from, 1));
   return out;
@@ -307,11 +372,14 @@ export function createData(kind: 'variables' | 'lists', name: string, forAll: bo
   const clean = name.trim();
   if (!clean) return tr('Give it a name.');
   const visible = forAll ? project.targets : [target, project.targets[0]!];
-  if (visible.some((t) => t[kind].some((v) => v.name === clean))) return tr('"{{name}}" already exists.', { name: clean });
+  if (visible.some((t) => t[kind].some((v) => v.name === clean)))
+    return tr('"{{name}}" already exists.', { name: clean });
   const owner = forAll ? project.targets[0]! : target;
   const id = uid();
   updateTarget(owner.id, (t) =>
-    kind === 'variables' ? { variables: [...t.variables, { id, name: clean, value: 0 }] } : { lists: [...t.lists, { id, name: clean, value: [] }] },
+    kind === 'variables'
+      ? { variables: [...t.variables, { id, name: clean, value: 0 }] }
+      : { lists: [...t.lists, { id, name: clean, value: [] }] },
   );
   setMonitor(kind === 'variables' ? 'data_variable' : 'data_list', id, owner.id, true);
   return null;
@@ -322,7 +390,12 @@ export function renameData(kind: 'variables' | 'lists', id: string, name: string
   const clean = name.trim();
   const owner = project.targets.find((t) => t[kind].some((v) => v.id === id));
   if (!owner || !clean) return tr('Give it a name.');
-  if (project.targets.some((t) => (t === owner || t.isStage || owner.isStage) && t[kind].some((v) => v.id !== id && v.name === clean))) return tr('"{{name}}" already exists.', { name: clean });
+  if (
+    project.targets.some(
+      (t) => (t === owner || t.isStage || owner.isStage) && t[kind].some((v) => v.id !== id && v.name === clean),
+    )
+  )
+    return tr('"{{name}}" already exists.', { name: clean });
   updateTarget(owner.id, (t) =>
     kind === 'variables'
       ? { variables: t.variables.map((v) => (v.id === id ? { ...v, name: clean } : v)) }
@@ -336,11 +409,19 @@ export function deleteData(id: string): void {
   type Blocks = Target['scripts'][number]['blocks'];
   const uses = (b: Blocks[number]) => b.fields?.VARIABLE === id || b.fields?.LIST === id;
   const prune = (blocks: Blocks): Blocks =>
-    blocks.filter((b) => !uses(b)).map((b) => ({
-      ...b,
-      ...(b.inputs ? { inputs: Object.fromEntries(Object.entries(b.inputs).map(([k, v]) => [k, v && typeof v === 'object' ? (prune([v])[0] ?? '') : v])) } : {}),
-      ...(b.stacks ? { stacks: Object.fromEntries(Object.entries(b.stacks).map(([k, s]) => [k, prune(s)])) } : {}),
-    }));
+    blocks
+      .filter((b) => !uses(b))
+      .map((b) => ({
+        ...b,
+        ...(b.inputs
+          ? {
+              inputs: Object.fromEntries(
+                Object.entries(b.inputs).map(([k, v]) => [k, v && typeof v === 'object' ? (prune([v])[0] ?? '') : v]),
+              ),
+            }
+          : {}),
+        ...(b.stacks ? { stacks: Object.fromEntries(Object.entries(b.stacks).map(([k, s]) => [k, prune(s)])) } : {}),
+      }));
   const project = vm.snapshot();
   commit({
     ...project,
@@ -352,7 +433,9 @@ export function deleteData(id: string): void {
         ...t,
         variables: t.variables.filter((v) => v.id !== id),
         lists: t.lists.filter((v) => v.id !== id),
-        ...(hit ? { scripts: t.scripts.map((s) => ({ ...s, blocks: prune(s.blocks) })).filter((s) => s.blocks.length) } : {}),
+        ...(hit
+          ? { scripts: t.scripts.map((s) => ({ ...s, blocks: prune(s.blocks) })).filter((s) => s.blocks.length) }
+          : {}),
       };
     }),
   });
@@ -363,23 +446,36 @@ export function deleteData(id: string): void {
 const isData = (op: string): boolean => op === 'data_variable' || op === 'data_list';
 
 export function findMonitor(project: Project, op: string, param: string, targetId: string): Monitor | undefined {
-  return project.monitors.find((m) => m.op === op && m.param === param && (isData(op) || SPEC_BY_OP.get(op)?.only !== 'sprite' || m.targetId === targetId));
+  return project.monitors.find(
+    (m) =>
+      m.op === op &&
+      m.param === param &&
+      (isData(op) || SPEC_BY_OP.get(op)?.only !== 'sprite' || m.targetId === targetId),
+  );
 }
 export function setMonitor(op: string, param: string, targetId: string, visible: boolean): void {
   const { project } = get();
   const found = findMonitor(project, op, param, targetId);
   if (!!found === visible) return;
   if (found) return update({ monitors: project.monitors.filter((m) => m !== found) });
-  const owner = isData(op) ? (project.targets.find((t) => [...t.variables, ...t.lists].some((v) => v.id === param))?.id ?? targetId) : targetId;
+  const owner = isData(op)
+    ? (project.targets.find((t) => [...t.variables, ...t.lists].some((v) => v.id === param))?.id ?? targetId)
+    : targetId;
   // First free spot down the left side.
   let y = 5;
   while (project.monitors.some((m) => m.x < 80 && Math.abs(m.y - y) < 24)) y += 27;
-  update({ monitors: [...project.monitors, { id: uid(), op, param, targetId: owner, mode: 'normal', min: 0, max: 100, x: 5, y: y > 330 ? 5 : y }] });
+  update({
+    monitors: [
+      ...project.monitors,
+      { id: uid(), op, param, targetId: owner, mode: 'normal', min: 0, max: 100, x: 5, y: y > 330 ? 5 : y },
+    ],
+  });
 }
 export const updateMonitor = (id: string, patch: Partial<Monitor>): void =>
   update({ monitors: get().project.monitors.map((m) => (m.id === id ? { ...m, ...patch } : m)) });
 
 export function setVariable(id: string, value: number): void {
   const owner = get().project.targets.find((t) => t.variables.some((v) => v.id === id));
-  if (owner) updateTarget(owner.id, (t) => ({ variables: t.variables.map((v) => (v.id === id ? { ...v, value } : v)) }));
+  if (owner)
+    updateTarget(owner.id, (t) => ({ variables: t.variables.map((v) => (v.id === id ? { ...v, value } : v)) }));
 }

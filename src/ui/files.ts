@@ -48,11 +48,13 @@ const stem = (name: string): string => name.replace(/\.[^.]+$/, '') || 'file';
 /** Removes scripts and outside references from SVG files before they are kept. */
 export function cleanSvg(source: string): string {
   const doc = new DOMParser().parseFromString(source, 'image/svg+xml');
-  if (doc.querySelector('parsererror') || doc.documentElement.localName !== 'svg') throw new Error(t('This SVG file cannot be read.'));
+  if (doc.querySelector('parsererror') || doc.documentElement.localName !== 'svg')
+    throw new Error(t('This SVG file cannot be read.'));
   for (const el of doc.querySelectorAll('script, foreignObject, iframe')) el.remove();
   for (const el of doc.querySelectorAll('*'))
     for (const a of [...el.attributes])
-      if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^(#|data:image\/)/.test(a.value.trim()))) el.removeAttributeNode(a);
+      if (/^on/i.test(a.name) || (/href$/i.test(a.name) && !/^(#|data:image\/)/.test(a.value.trim())))
+        el.removeAttributeNode(a);
   return new XMLSerializer().serializeToString(doc);
 }
 
@@ -72,7 +74,16 @@ export async function readCostume(file: File): Promise<Costume> {
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const width = canvas.width / 2;
   const height = canvas.height / 2;
-  return { id: uid(), name, format: 'png', data: canvas.toDataURL('image/png'), width, height, cx: width / 2, cy: height / 2 };
+  return {
+    id: uid(),
+    name,
+    format: 'png',
+    data: canvas.toDataURL('image/png'),
+    width,
+    height,
+    cx: width / 2,
+    cy: height / 2,
+  };
 }
 
 export async function readSound(file: File): Promise<Sound> {
@@ -81,11 +92,15 @@ export async function readSound(file: File): Promise<Sound> {
 }
 export const mono = (b: AudioBuffer): Float32Array<ArrayBuffer> => {
   const out = new Float32Array(b.length);
-  for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).forEach((v, i) => (out[i]! += v / b.numberOfChannels));
+  for (let c = 0; c < b.numberOfChannels; c++)
+    b.getChannelData(c).forEach((v, i) => (out[i]! += v / b.numberOfChannels));
   return out;
 };
 export const makeSound = async (name: string, samples: Float32Array, rate: number): Promise<Sound> => ({
-  id: uid(), name, data: await asDataUrl(new Blob([encodeWav(samples, rate)], { type: 'audio/wav' })), duration: samples.length / rate,
+  id: uid(),
+  name,
+  data: await asDataUrl(new Blob([encodeWav(samples, rate)], { type: 'audio/wav' })),
+  duration: samples.length / rate,
 });
 
 // ---- whole projects ----
@@ -93,7 +108,8 @@ export const makeSound = async (name: string, samples: Float32Array, rate: numbe
 const FORMAT = 'from-scratch-project';
 
 const fileName = (p: Project): string => p.name.replace(/[\\/:*?"<>|]/g, '_') || 'project';
-export const exportSb3File = async (p: Project): Promise<void> => download(`${fileName(p)}.sb3`, await writeSb3(p, measure), 'application/x.scratch.sb3');
+export const exportSb3File = async (p: Project): Promise<void> =>
+  download(`${fileName(p)}.sb3`, await writeSb3(p, measure), 'application/x.scratch.sb3');
 
 export function exportProject(p: Project): void {
   download(`${fileName(p)}.fscratch`, JSON.stringify({ format: FORMAT, version: 1, project: p }), 'application/json');
@@ -102,17 +118,20 @@ export function exportProject(p: Project): void {
 export async function importProject(file: File): Promise<{ project: Project; warnings: string[] }> {
   if (/\.sb3$/i.test(file.name)) {
     const result = await importSb3(new Uint8Array(await file.arrayBuffer()), stem(file.name), measure);
-    for (const t of result.project.targets) for (const c of t.costumes) if (c.format === 'svg') c.data = cleanSvg(c.data);
+    for (const t of result.project.targets)
+      for (const c of t.costumes) if (c.format === 'svg') c.data = cleanSvg(c.data);
     return result;
   }
-  if (/\.sb2?$/i.test(file.name)) throw new Error(t('Files from Scratch 1 and 2 cannot be opened. Save the project as .sb3 in Scratch 3 first.'));
+  if (/\.sb2?$/i.test(file.name))
+    throw new Error(t('Files from Scratch 1 and 2 cannot be opened. Save the project as .sb3 in Scratch 3 first.'));
   let data: { format?: string; project?: Project };
   try {
     data = JSON.parse(await file.text()) as typeof data;
   } catch {
     throw new Error(t('This file is not a From Scratch project.'));
   }
-  if (data.format !== FORMAT || !data.project?.targets?.[0]?.isStage) throw new Error(t('This file is not a From Scratch project.'));
+  if (data.format !== FORMAT || !data.project?.targets?.[0]?.isStage)
+    throw new Error(t('This file is not a From Scratch project.'));
   // A new id, so opening a file never replaces a saved project.
   return { project: { ...data.project, id: uid() }, warnings: [] };
 }

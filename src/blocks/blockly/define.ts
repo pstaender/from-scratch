@@ -5,7 +5,16 @@ import { tb } from '../../i18n';
 import type { ProcDef } from '../../model/types';
 import { BLOCK_ICONS } from '../../ui/icons';
 import { CATEGORIES, type CategoryId } from '../palette';
-import { OTHER_SCRIPTS, PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF, SPECS, type BlockSpec, type MenuId } from '../spec';
+import {
+  OTHER_SCRIPTS,
+  PROC_ARG,
+  PROC_ARG_BOOL,
+  PROC_CALL,
+  PROC_DEF,
+  SPECS,
+  type BlockSpec,
+  type MenuId,
+} from '../spec';
 import { FieldData, FieldMenu, FieldNumberText } from './fields';
 
 export const SLOT_NUM = 'slot_num';
@@ -24,8 +33,14 @@ const theme = (name: string, c: { paper: string; card: string; ink: string; bar:
     startHats: false,
     fontStyle: { family: '"Inter Variable", system-ui, "Segoe UI", sans-serif', weight: '600', size: 11 },
     componentStyles: {
-      workspaceBackgroundColour: c.paper, toolboxBackgroundColour: c.card, toolboxForegroundColour: c.ink,
-      flyoutBackgroundColour: c.card === '#ffffff' ? '#f2f2f2' : '#1f2123', flyoutForegroundColour: c.ink, flyoutOpacity: 1, scrollbarColour: c.bar, scrollbarOpacity: 0.7,
+      workspaceBackgroundColour: c.paper,
+      toolboxBackgroundColour: c.card,
+      toolboxForegroundColour: c.ink,
+      flyoutBackgroundColour: c.card === '#ffffff' ? '#f2f2f2' : '#1f2123',
+      flyoutForegroundColour: c.ink,
+      flyoutOpacity: 1,
+      scrollbarColour: c.bar,
+      scrollbarOpacity: 0.7,
     },
     blockStyles: Object.fromEntries(
       Object.entries(CATEGORIES).flatMap(([id, x]) => [
@@ -44,12 +59,15 @@ type Block = Blockly.Block;
 
 function setShape(block: Block, shape: BlockSpec['shape']): void {
   switch (shape) {
-    case 'reporter': return block.setOutput(true, VALUE_TYPES);
-    case 'boolean': return block.setOutput(true, 'Boolean');
+    case 'reporter':
+      return block.setOutput(true, VALUE_TYPES);
+    case 'boolean':
+      return block.setOutput(true, 'Boolean');
     case 'hat':
       block.hat = 'cap';
       return block.setNextStatement(true);
-    case 'cap': return block.setPreviousStatement(true);
+    case 'cap':
+      return block.setPreviousStatement(true);
     case 'stack':
       block.setPreviousStatement(true);
       block.setNextStatement(true);
@@ -83,7 +101,8 @@ function layout(block: Block, spec: BlockSpec): void {
         const arg = spec.args[name]!;
         if (arg.kind === 'stack') fill(block.appendStatementInput(name));
         else if (arg.kind === 'field') pending.push(named(new FieldMenu(arg.menu, arg.def), name));
-        else if (arg.kind === 'var' || arg.kind === 'list') pending.push(named(new FieldData(arg.kind === 'var' ? 'variables' : 'lists'), name));
+        else if (arg.kind === 'var' || arg.kind === 'list')
+          pending.push(named(new FieldData(arg.kind === 'var' ? 'variables' : 'lists'), name));
         else {
           const input = block.appendValueInput(name);
           if (arg.kind === 'bool') input.setCheck('Boolean');
@@ -108,7 +127,12 @@ class CopyOnDrag implements Blockly.IDragStrategy {
   startDrag(e?: PointerEvent | KeyboardEvent): Blockly.IDraggable {
     const at = this.block.getRelativeToSurfaceXY();
     const copy = Blockly.serialization.blocks.append(
-      { type: this.block.type, fields: { NAME: this.block.getFieldValue('NAME') as string }, x: stateX(this.block.workspace, at.x), y: at.y },
+      {
+        type: this.block.type,
+        fields: { NAME: this.block.getFieldValue('NAME') as string },
+        x: stateX(this.block.workspace, at.x),
+        y: at.y,
+      },
       this.block.workspace,
     ) as Blockly.BlockSvg;
     this.copy = copy;
@@ -117,7 +141,10 @@ class CopyOnDrag implements Blockly.IDragStrategy {
   drag(to: Blockly.utils.Coordinate, e?: PointerEvent | KeyboardEvent): void {
     this.copy?.drag(to, e);
   }
-  endDrag(e: PointerEvent | KeyboardEvent | undefined, disposition: Parameters<Blockly.IDragStrategy['endDrag']>[1]): void {
+  endDrag(
+    e: PointerEvent | KeyboardEvent | undefined,
+    disposition: Parameters<Blockly.IDragStrategy['endDrag']>[1],
+  ): void {
     this.copy?.endDrag(e, disposition);
     this.copy = null;
   }
@@ -187,8 +214,16 @@ class NoteIcon extends Blockly.icons.CommentIcon {
     const root = this.svgRoot as unknown as SVGGElement;
     root.replaceChildren();
     const { createSvgElement } = Blockly.utils.dom;
-    createSvgElement('rect', { x: 0.5, y: 0.5, width: 16, height: 16, rx: 3, fill: '#fff3b8', stroke: '#7a6420' }, root);
-    createSvgElement('path', { d: 'M4 5.5h9M4 8.5h9M4 11.5h5', stroke: '#7a6420', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, root);
+    createSvgElement(
+      'rect',
+      { x: 0.5, y: 0.5, width: 16, height: 16, rx: 3, fill: '#fff3b8', stroke: '#7a6420' },
+      root,
+    );
+    createSvgElement(
+      'path',
+      { d: 'M4 5.5h9M4 8.5h9M4 11.5h5', stroke: '#7a6420', 'stroke-width': 1.4, 'stroke-linecap': 'round' },
+      root,
+    );
     this.tip = createSvgElement<SVGTitleElement>('title', {}, root);
     this.tip.textContent = this.getText();
   }
@@ -244,9 +279,13 @@ export function defineBlocks(): void {
   slot(SLOT_TEXT, null, () => new Blockly.FieldTextInput(''));
   slot(SLOT_COLOR, null, () => new FieldColourHsvSliders('#2e7bd6'));
   for (const spec of SPECS)
-    for (const arg of Object.values(spec.args)) if (arg.kind === 'menu') slot(menuType(arg.menu), spec.cat, () => new FieldMenu(arg.menu, arg.def));
+    for (const arg of Object.values(spec.args))
+      if (arg.kind === 'menu') slot(menuType(arg.menu), spec.cat, () => new FieldMenu(arg.menu, arg.def));
 
-  for (const [op, shape] of [[PROC_ARG, 'reporter'], [PROC_ARG_BOOL, 'boolean']] as const) {
+  for (const [op, shape] of [
+    [PROC_ARG, 'reporter'],
+    [PROC_ARG_BOOL, 'boolean'],
+  ] as const) {
     Blockly.Blocks[op] = {
       init(this: Block) {
         this.setStyle('myblocks');

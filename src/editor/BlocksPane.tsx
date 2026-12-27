@@ -17,7 +17,17 @@ import { SPEC_BY_OP, isReporterOp } from '../blocks/spec';
 import { usedProcs } from '../model/procs';
 import { walk, type ProcDef, type Script, type Target } from '../model/types';
 import { useSettings } from '../store/settings';
-import { currentTarget, findMonitor, onSettle, set, setMonitor, updateTarget, useApp, useTarget, vm } from '../store/store';
+import {
+  currentTarget,
+  findMonitor,
+  onSettle,
+  set,
+  setMonitor,
+  updateTarget,
+  useApp,
+  useTarget,
+  vm,
+} from '../store/store';
 import { openDialog } from '../ui/dialogs';
 import { editing } from '../ui/keys';
 
@@ -26,14 +36,23 @@ const MESSAGES: Record<Locale, object> = { ar: Ar, de: De, en: En, es: Es, fr: F
 function registerMenus(): void {
   const registry = Blockly.ContextMenuRegistry.registry;
   if (registry.getItem('fsShowJs')) return;
-  for (const [id, view, text] of [['fsShowJs', 'js', 'Show as JavaScript'], ['fsShowPy', 'py', 'Show as Python']] as const)
+  for (const [id, view, text] of [
+    ['fsShowJs', 'js', 'Show as JavaScript'],
+    ['fsShowPy', 'py', 'Show as Python'],
+  ] as const)
     registry.register({
-      id, weight: -2, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: () => t(text),
+      id,
+      weight: -2,
+      scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+      displayText: () => t(text),
       preconditionFn: (s) => (s.block?.isInFlyout ? 'hidden' : 'enabled'),
       callback: (s) => set({ view, split: true, reveal: statementId(s.block!) }),
     });
   registry.register({
-    id: 'fsEditProc', weight: -1, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: () => t('Edit block…'),
+    id: 'fsEditProc',
+    weight: -1,
+    scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK,
+    displayText: () => t('Edit block…'),
     preconditionFn: (s) => (s.block && 'proc' in s.block ? 'enabled' : 'hidden'),
     callback: (s) => {
       const { id } = (s.block as unknown as { proc: ProcDef }).proc;
@@ -71,10 +90,17 @@ function addTickBoxes(ws: Blockly.WorkspaceSvg): void {
       ? (b.getFieldValue(b.type === 'data_variable' ? 'VARIABLE' : 'LIST') as string)
       : ((b.getFieldValue('PROPERTY') ?? b.getFieldValue('WHAT') ?? '') as string);
     const on = !!findMonitor(s.project, b.type, param, target.id);
-    const g = Blockly.utils.dom.createSvgElement('g', {
-      class: `fsTick${on ? ' on' : ''}`, transform: `translate(${ws.RTL ? 10 : -30} ${b.height / 2 - 10})`,
-      role: 'checkbox', 'aria-checked': String(on), 'aria-label': t('Show on stage'),
-    }, root);
+    const g = Blockly.utils.dom.createSvgElement(
+      'g',
+      {
+        class: `fsTick${on ? ' on' : ''}`,
+        transform: `translate(${ws.RTL ? 10 : -30} ${b.height / 2 - 10})`,
+        role: 'checkbox',
+        'aria-checked': String(on),
+        'aria-label': t('Show on stage'),
+      },
+      root,
+    );
     Blockly.utils.dom.createSvgElement('rect', { width: 20, height: 20, rx: 5 }, g);
     Blockly.utils.dom.createSvgElement('path', { d: 'M5 10.5L8.5 14L15 6.500' }, g);
     g.addEventListener('pointerdown', (e) => {
@@ -108,11 +134,25 @@ export function BlocksPane() {
       renderer: 'zelos',
       media: './blockly-media/',
       toolbox: buildPalette(s.project, currentTarget(s)),
-      plugins: { flyoutsVerticalToolbox: 'FixedScaleFlyout', metricsManager: 'ContinuousMetrics', toolbox: 'ContinuousToolbox' },
-      zoom: { controls: true, wheel: false, pinch: true, startScale: BLOCK_SCALE, minScale: 0.3, maxScale: 2, scaleSpeed: ZOOM_STEP },
+      plugins: {
+        flyoutsVerticalToolbox: 'FixedScaleFlyout',
+        metricsManager: 'ContinuousMetrics',
+        toolbox: 'ContinuousToolbox',
+      },
+      zoom: {
+        controls: true,
+        wheel: false,
+        pinch: true,
+        startScale: BLOCK_SCALE,
+        minScale: 0.3,
+        maxScale: 2,
+        scaleSpeed: ZOOM_STEP,
+      },
       grid: { spacing: 32, length: 2, colour: '#dddddd', snap: false },
       move: { scrollbars: true, drag: true, wheel: true },
-      comments: true, trashcan: false, sounds: false,
+      comments: true,
+      trashcan: false,
+      sounds: false,
     });
     wsRef.current = ws;
     ws.registerButtonCallback(BUTTONS.variable, () => openDialog({ kind: 'data', what: 'variables' }));
@@ -221,9 +261,17 @@ export function BlocksPane() {
 
   // Rebuild the palette only when something in it changed.
   const palette = JSON.stringify([
-    target.id, target.isStage, project.extensions, target.costumes.map((c) => c.name), target.sounds.map((s) => s.name), target.procs,
-    project.targets.map((t) => (t.isStage || t.id === target.id ? [t.variables, t.lists].map((l) => l.map((v) => [v.id, v.name])) : 0)),
-    project.targets[0]!.costumes.map((c) => c.name), project.monitors.map((m) => m.op + m.param + m.targetId),
+    target.id,
+    target.isStage,
+    project.extensions,
+    target.costumes.map((c) => c.name),
+    target.sounds.map((s) => s.name),
+    target.procs,
+    project.targets.map((t) =>
+      t.isStage || t.id === target.id ? [t.variables, t.lists].map((l) => l.map((v) => [v.id, v.name])) : 0,
+    ),
+    project.targets[0]!.costumes.map((c) => c.name),
+    project.monitors.map((m) => m.op + m.param + m.targetId),
   ]);
   const firstPalette = useRef(palette);
   useEffect(() => {
@@ -263,7 +311,8 @@ function listenForPinch(host: HTMLElement, ws: Blockly.WorkspaceSvg): () => void
     ws.zoom(at.x, at.y, Math.log(factor) / Math.log(ZOOM_STEP));
   };
   // Browsers report a pinch as a wheel with Ctrl; a real wheel with Ctrl comes in far larger steps.
-  const wheel = (e: WheelEvent) => (e.ctrlKey || e.metaKey) && zoom(e, Math.exp(-Math.max(-20, Math.min(20, e.deltaY)) / 100));
+  const wheel = (e: WheelEvent) =>
+    (e.ctrlKey || e.metaKey) && zoom(e, Math.exp(-Math.max(-20, Math.min(20, e.deltaY)) / 100));
   // Safari has events of its own, with the scale since the start.
   let last = 1;
   const start = (e: Event) => {
@@ -303,7 +352,8 @@ function PanWithSpace({ ws: ref }: { ws: { current: Blockly.WorkspaceSvg | null 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const ws = ref.current;
-      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || !ws || ws.isDragging() || editing(e.target)) return;
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || !ws || ws.isDragging() || editing(e.target))
+        return;
       // Only with the pointer over the blocks; full screen and dialogs cover them.
       if (!ws.getInjectionDiv().parentElement!.parentElement!.matches(':hover')) return;
       e.preventDefault();
@@ -327,7 +377,11 @@ function PanWithSpace({ ws: ref }: { ws: { current: Blockly.WorkspaceSvg | null 
   return (
     <div
       className="pan-layer"
-      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); at.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at.current = { x: e.clientX, y: e.clientY };
+      }}
       onPointerUp={() => (at.current = null)}
       onPointerMove={(e) => {
         const ws = ref.current;
@@ -347,7 +401,10 @@ function adopt(t: Target, scripts: Script[], procs: Map<string, ProcDef>): Parti
   const lists = [...t.lists];
   for (const s of scripts)
     walk(s.blocks, (b) => {
-      for (const [field, from, to] of [['VARIABLE', 'variables', variables], ['LIST', 'lists', lists]] as const) {
+      for (const [field, from, to] of [
+        ['VARIABLE', 'variables', variables],
+        ['LIST', 'lists', lists],
+      ] as const) {
         const id = b.fields?.[field];
         if (!id || known.has(id)) continue;
         const source = project.targets.flatMap((x): { id: string; name: string }[] => x[from]).find((v) => v.id === id);

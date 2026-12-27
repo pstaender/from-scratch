@@ -8,11 +8,33 @@ export const Icon = ({ name, size = 20 }: { name: IconName; size?: number }) => 
   </svg>
 );
 
-export function IconButton({ icon, label, onClick, active, disabled, className = '', text }: {
-  icon: IconName; label: string; onClick: () => void; active?: boolean; disabled?: boolean; className?: string; text?: boolean;
+export function IconButton({
+  icon,
+  label,
+  onClick,
+  active,
+  disabled,
+  className = '',
+  text,
+}: {
+  icon: IconName;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+  disabled?: boolean;
+  className?: string;
+  text?: boolean;
 }) {
   return (
-    <button type="button" className={`icon-button ${text ? 'with-text' : ''} ${className}`} title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick}>
+    <button
+      type="button"
+      className={`icon-button ${text ? 'with-text' : ''} ${className}`}
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+    >
       <Icon name={icon} />
       {text && <span>{label}</span>}
     </button>

@@ -7,7 +7,17 @@ import { paletteCall, paletteState } from './convert';
 
 type Item = Blockly.utils.toolbox.FlyoutItemInfo;
 
-const ORDER: CategoryId[] = ['motion', 'looks', 'sound', 'events', 'control', 'sensing', 'operators', 'variables', 'myblocks'];
+const ORDER: CategoryId[] = [
+  'motion',
+  'looks',
+  'sound',
+  'events',
+  'control',
+  'sensing',
+  'operators',
+  'variables',
+  'myblocks',
+];
 
 export const BUTTONS = { variable: 'newVariable', list: 'newList', proc: 'newProc' } as const;
 
@@ -17,7 +27,8 @@ export function buildPalette(project: Project, target: Target): Blockly.utils.to
   const owners = target.isStage ? [target] : [target, project.targets[0]!];
   const vars = owners.flatMap((o) => o.variables);
   const lists = owners.flatMap((o) => o.lists);
-  const block = (op: string, fields?: Record<string, string>): Item => ({ kind: 'block', ...paletteState(op, fields) }) as Item;
+  const block = (op: string, fields?: Record<string, string>): Item =>
+    ({ kind: 'block', ...paletteState(op, fields) }) as Item;
   const button = (text: string, key: string): Item => ({ kind: 'button', text, callbackkey: key }) as Item;
   const plain = (cat: CategoryId, fields?: Record<string, string>): Item[] =>
     SPECS.filter((s) => s.cat === cat && !s.hidden && (!s.only || s.only === kind)).map((s) => block(s.op, fields));
@@ -33,12 +44,20 @@ export function buildPalette(project: Project, target: Target): Blockly.utils.to
         ...(lists[0] ? plain('lists', { LIST: lists[0].id }) : []),
       ];
     if (cat === 'myblocks')
-      return [button(t('Make a Block'), BUTTONS.proc), ...target.procs.map((p) => ({ kind: 'block', ...paletteCall(p) }) as Item)];
+      return [
+        button(t('Make a Block'), BUTTONS.proc),
+        ...target.procs.map((p) => ({ kind: 'block', ...paletteCall(p) }) as Item),
+      ];
     return plain(cat);
   };
   const cats = [...ORDER, ...(project.extensions.includes('pen') ? (['pen'] as const) : [])];
   return {
     kind: 'categoryToolbox',
-    contents: cats.map((cat) => ({ kind: 'category', name: tb(CATEGORIES[cat].name), categorystyle: cat, contents: contents(cat) })),
+    contents: cats.map((cat) => ({
+      kind: 'category',
+      name: tb(CATEGORIES[cat].name),
+      categorystyle: cat,
+      contents: contents(cat),
+    })),
   } as Blockly.utils.toolbox.ToolboxInfo;
 }

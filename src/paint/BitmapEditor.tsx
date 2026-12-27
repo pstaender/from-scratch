@@ -5,23 +5,52 @@ import { STAGE_H, STAGE_W } from '../model/types';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
 import { parseColor } from '../vm/values';
-import { BITMAP_SCALE, ColorPick, History, NONE, SizeField, ToolColumn, UndoButtons, usePaintStyle, useShortcuts, type EditorProps, type Picture } from './shared';
+import {
+  BITMAP_SCALE,
+  ColorPick,
+  History,
+  NONE,
+  SizeField,
+  ToolColumn,
+  UndoButtons,
+  usePaintStyle,
+  useShortcuts,
+  type EditorProps,
+  type Picture,
+} from './shared';
 import { Zoom } from './VectorEditor';
 
 type Tool = 'brush' | 'line' | 'circle' | 'rect' | 'text' | 'fill' | 'eraser' | 'marquee';
 const TOOLS: [Tool, IconName, Text][] = [
-  ['brush', 'brush', 'Brush'], ['line', 'line', 'Line'], ['circle', 'circle', 'Circle'], ['rect', 'rect', 'Rectangle'],
-  ['text', 'text', 'Text'], ['fill', 'fill', 'Fill'], ['eraser', 'eraser', 'Eraser'], ['marquee', 'marquee', 'Select'],
+  ['brush', 'brush', 'Brush'],
+  ['line', 'line', 'Line'],
+  ['circle', 'circle', 'Circle'],
+  ['rect', 'rect', 'Rectangle'],
+  ['text', 'text', 'Text'],
+  ['fill', 'fill', 'Fill'],
+  ['eraser', 'eraser', 'Eraser'],
+  ['marquee', 'marquee', 'Select'],
 ];
 const W = STAGE_W * BITMAP_SCALE;
 const H = STAGE_H * BITMAP_SCALE;
 const EMPTY: Picture = {
-  format: 'png', width: 1, height: 1, cx: 0, cy: 0,
+  format: 'png',
+  width: 1,
+  height: 1,
+  cx: 0,
+  cy: 0,
   data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
 };
-interface Box { x: number; y: number; w: number; h: number }
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 /** A cut-out piece that floats above the picture until it is put down. */
-interface Floating extends Box { image: HTMLCanvasElement }
+interface Floating extends Box {
+  image: HTMLCanvasElement;
+}
 
 const sheet = (w: number, h: number): CanvasRenderingContext2D => {
   const c = document.createElement('canvas');
@@ -47,7 +76,14 @@ export function cropToPicture(ctx: CanvasRenderingContext2D): Picture {
   const out = sheet(w, h);
   out.drawImage(ctx.canvas, -x0, -y0);
   const s = BITMAP_SCALE;
-  return { format: 'png', data: out.canvas.toDataURL('image/png'), width: w / s, height: h / s, cx: (W / 2 - x0) / s, cy: (H / 2 - y0) / s };
+  return {
+    format: 'png',
+    data: out.canvas.toDataURL('image/png'),
+    width: w / s,
+    height: h / s,
+    cx: (W / 2 - x0) / s,
+    cy: (H / 2 - y0) / s,
+  };
 }
 
 function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
@@ -62,7 +98,13 @@ function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: strin
   // A little tolerance swallows the soft pixels along smooth edges.
   const same = (i: number) => {
     const c = px[i]!;
-    return c === from || (Math.abs((c & 255) - base[0]!) < 40 && Math.abs(((c >> 8) & 255) - base[1]!) < 40 && Math.abs(((c >> 16) & 255) - base[2]!) < 40 && Math.abs((c >>> 24) - base[3]!) < 40);
+    return (
+      c === from ||
+      (Math.abs((c & 255) - base[0]!) < 40 &&
+        Math.abs(((c >> 8) & 255) - base[1]!) < 40 &&
+        Math.abs(((c >> 16) & 255) - base[2]!) < 40 &&
+        Math.abs((c >>> 24) - base[3]!) < 40)
+    );
   };
   const seen = new Uint8Array(W * H);
   const todo = [y * W + x];
@@ -89,7 +131,14 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const history = useRef(new History<ImageData>(25));
   const known = useRef('');
   const floating = useRef<Floating | null>(null);
-  const stroke = useRef<{ x: number; y: number; px: number; py: number; mode: 'draw' | 'move' | 'mark'; before: Floating | null } | null>(null);
+  const stroke = useRef<{
+    x: number;
+    y: number;
+    px: number;
+    py: number;
+    mode: 'draw' | 'move' | 'mark';
+    before: Floating | null;
+  } | null>(null);
   const [tool, setTool] = useState<Tool>('brush');
   const [style, setStyle] = usePaintStyle();
   const [filled, setFilled] = useState(true);
@@ -153,7 +202,12 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const ink = style.fill === NONE ? (style.stroke === NONE ? '#000000' : style.stroke) : style.fill;
   const size = style.brush * BITMAP_SCALE;
 
-  const shape = (c: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, square: boolean) => {
+  const shape = (
+    c: CanvasRenderingContext2D,
+    a: { x: number; y: number },
+    b: { x: number; y: number },
+    square: boolean,
+  ) => {
     let [dx, dy] = [b.x - a.x, b.y - a.y];
     if (square && tool !== 'line') {
       const m = Math.max(Math.abs(dx), Math.abs(dy));
@@ -210,7 +264,13 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     e.currentTarget.setPointerCapture(e.pointerId);
     const inside = f && p.x >= f.x && p.y >= f.y && p.x <= f.x + f.w && p.y <= f.y + f.h;
     if (tool === 'marquee' && !inside) putDown();
-    stroke.current = { ...p, px: p.x, py: p.y, mode: tool === 'marquee' ? (inside ? 'move' : 'mark') : 'draw', before: f ? { ...f } : null };
+    stroke.current = {
+      ...p,
+      px: p.x,
+      py: p.y,
+      mode: tool === 'marquee' ? (inside ? 'move' : 'mark') : 'draw',
+      before: f ? { ...f } : null,
+    };
     if (tool === 'brush' || tool === 'eraser') segment(p.x, p.y, p.x, p.y);
   };
   const move = (e: ReactPointerEvent) => {
@@ -284,7 +344,9 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const keys = {
     undo: () => travel(-1),
     redo: () => travel(1),
-    copy: () => { if (floating.current) clipboard = { ...floating.current }; },
+    copy: () => {
+      if (floating.current) clipboard = { ...floating.current };
+    },
     paste: () => {
       if (!clipboard) return;
       putDown();
@@ -309,8 +371,20 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
       <div className="paint-bar">
         <UndoButtons {...keys} />
         <ColorPick label={t('Color')} value={style.fill} onChange={(fill) => setStyle({ fill })} />
-        {tool !== 'fill' && tool !== 'marquee' && <SizeField label={t('Size')} max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
-        {(tool === 'circle' || tool === 'rect') && <label className="check"><input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />{t('Filled')}</label>}
+        {tool !== 'fill' && tool !== 'marquee' && (
+          <SizeField
+            label={t('Size')}
+            max={100}
+            value={style.brush}
+            onChange={(brush) => setStyle({ brush: Math.max(1, brush) })}
+          />
+        )}
+        {(tool === 'circle' || tool === 'rect') && (
+          <label className="check">
+            <input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />
+            {t('Filled')}
+          </label>
+        )}
         <span className="divider" />
         <IconButton icon="copy" label={t('Copy')} onClick={keys.copy} />
         <IconButton icon="paste" label={t('Paste')} onClick={keys.paste} />
@@ -319,9 +393,26 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
         <IconButton icon="flip" className="quarter" label={t('Flip top to bottom')} onClick={() => flip(1, -1)} />
       </div>
       <div className="paint-body">
-        <ToolColumn tools={TOOLS} tool={tool} onPick={(t) => { if (t !== 'marquee') putDown(); setTool(t); }} />
+        <ToolColumn
+          tools={TOOLS}
+          tool={tool}
+          onPick={(t) => {
+            if (t !== 'marquee') putDown();
+            setTool(t);
+          }}
+        />
         <div className="board scroll">
-          <canvas ref={view} width={W} height={H} style={{ width: `${zoom * 100}%` }} className="bitmap" aria-label={t('Drawing area')} onPointerDown={down} onPointerMove={move} onPointerUp={up} />
+          <canvas
+            ref={view}
+            width={W}
+            height={H}
+            style={{ width: `${zoom * 100}%` }}
+            className="bitmap"
+            aria-label={t('Drawing area')}
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+          />
         </div>
       </div>
       <Zoom zoom={zoom} onChange={setZoom} />
@@ -340,6 +431,7 @@ export async function toBitmap(c: Picture, url: string): Promise<Picture> {
   return cropToPicture(ctx);
 }
 export const toVector = (c: Picture): Picture => ({
-  ...c, format: 'svg',
+  ...c,
+  format: 'svg',
   data: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image width="${c.width}" height="${c.height}" xlink:href="${c.data}"/></svg>`,
 });

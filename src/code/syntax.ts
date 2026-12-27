@@ -8,7 +8,11 @@ export interface Range {
 }
 
 export class CodeError extends Error {
-  constructor(message: string, readonly from: number, readonly to: number) {
+  constructor(
+    message: string,
+    readonly from: number,
+    readonly to: number,
+  ) {
     super(message);
   }
 }
@@ -31,7 +35,8 @@ export type Expr = Range &
     | { t: 'concat'; parts: Expr[] }
   );
 
-export type BinOp = '+' | '-' | '*' | '/' | '//' | '%' | '<' | '>' | '<=' | '>=' | '==' | '!=' | '&&' | '||' | 'in' | 'not in';
+export type BinOp =
+  '+' | '-' | '*' | '/' | '//' | '%' | '<' | '>' | '<=' | '>=' | '==' | '!=' | '&&' | '||' | 'in' | 'not in';
 
 export interface Param extends Range {
   name: string;

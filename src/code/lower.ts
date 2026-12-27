@@ -1,8 +1,27 @@
 import { closedMenu } from '../blocks/menus';
 import {
-  PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF, SPECS, isBooleanOp, isCapNode, type Arg, type BlockSpec,
+  PROC_ARG,
+  PROC_ARG_BOOL,
+  PROC_CALL,
+  PROC_DEF,
+  SPECS,
+  isBooleanOp,
+  isCapNode,
+  type Arg,
+  type BlockSpec,
 } from '../blocks/spec';
-import { isBlock, uid, type BlockNode, type ListVar, type ProcDef, type ProcPart, type Project, type Target, type Value, type Variable } from '../model/types';
+import {
+  isBlock,
+  uid,
+  type BlockNode,
+  type ListVar,
+  type ProcDef,
+  type ProcPart,
+  type Project,
+  type Target,
+  type Value,
+  type Variable,
+} from '../model/types';
 import { MATH_FUNCTIONS, buildScope, codeName, paramIdents, reserved, toIdent, type Scope } from './names';
 import { CodeError, isPlainNumber, type Expr, type Lang, type Program, type Range, type Stmt } from './syntax';
 
@@ -17,20 +36,38 @@ export interface Lowered {
 }
 
 const SPEC_BY_NAME: Record<Lang, Map<string, BlockSpec>> = { js: new Map(), py: new Map() };
-for (const spec of SPECS) if (spec.code) for (const lang of ['js', 'py'] as const) SPEC_BY_NAME[lang].set(codeName(spec.code, lang), spec);
+for (const spec of SPECS)
+  if (spec.code) for (const lang of ['js', 'py'] as const) SPEC_BY_NAME[lang].set(codeName(spec.code, lang), spec);
 
 /** Everyday spellings that mean the same as one of our functions (JavaScript-style names). */
 const ALIASES: Record<string, string> = {
-  'Math.abs': 'abs', 'Math.floor': 'floor', 'Math.ceil': 'ceiling', 'Math.sqrt': 'sqrt', 'Math.exp': 'exp',
-  'Math.log': 'ln', 'Math.log10': 'log', 'Math.round': 'round', 'console.log': 'say',
-  'math.fabs': 'abs', 'math.floor': 'floor', 'math.ceil': 'ceiling', 'math.sqrt': 'sqrt', 'math.exp': 'exp',
-  'math.log': 'ln', 'math.log10': 'log', 'random.randint': 'pick_random', 'time.sleep': 'wait', print: 'say',
+  'Math.abs': 'abs',
+  'Math.floor': 'floor',
+  'Math.ceil': 'ceiling',
+  'Math.sqrt': 'sqrt',
+  'Math.exp': 'exp',
+  'Math.log': 'ln',
+  'Math.log10': 'log',
+  'Math.round': 'round',
+  'console.log': 'say',
+  'math.fabs': 'abs',
+  'math.floor': 'floor',
+  'math.ceil': 'ceiling',
+  'math.sqrt': 'sqrt',
+  'math.exp': 'exp',
+  'math.log': 'ln',
+  'math.log10': 'log',
+  'random.randint': 'pick_random',
+  'time.sleep': 'wait',
+  print: 'say',
 };
 const PASS_THROUGH = new Set(['String', 'Number', 'str', 'float']);
 
 /** Does `+` join here instead of adding? `Number(…)` / `float(…)` ask for adding. */
 const isText = (e: Expr, v: Value): boolean =>
-  e.t === 'str' || e.t === 'concat' || (isBlock(v) && v.op === 'operator_join' && !(e.t === 'call' && (e.fn === 'Number' || e.fn === 'float')));
+  e.t === 'str' ||
+  e.t === 'concat' ||
+  (isBlock(v) && v.op === 'operator_join' && !(e.t === 'call' && (e.fn === 'Number' || e.fn === 'float')));
 const node = (op: string, extra: Partial<BlockNode> = {}): BlockNode => ({ id: uid(), op, ...extra });
 
 class Lowerer {
@@ -42,7 +79,11 @@ class Lowerer {
   private readonly fnProcs = new Map<Stmt, ProcDef>();
   private params = new Map<string, { name: string; bool: boolean }>();
 
-  constructor(project: Project, private readonly target: Target, private readonly lang: Lang) {
+  constructor(
+    project: Project,
+    private readonly target: Target,
+    private readonly lang: Lang,
+  ) {
     this.scope = buildScope(project, target, lang);
     this.variables = [...target.variables];
     this.lists = [...target.lists];
@@ -92,7 +133,8 @@ class Lowerer {
   /** Names assigned anywhere become variables, so order in the file does not matter. */
   private collectNames(list: Stmt[], params: ReadonlySet<string>): void {
     const add = (name: string, r: Range, isList: boolean): void => {
-      if (params.has(name)) return this.attempt(() => this.fail(`"${name}" is an input of this block and cannot be changed.`, r));
+      if (params.has(name))
+        return this.attempt(() => this.fail(`"${name}" is an input of this block and cannot be changed.`, r));
       if (this.scope.data.has(name)) return;
       if (this.scope.procs.has(name) || reserved(this.lang).has(name))
         return this.attempt(() => this.fail(`"${name}" is already the name of a block. Pick another name.`, r));
@@ -104,7 +146,9 @@ class Lowerer {
     };
     for (const s of list) {
       switch (s.t) {
-        case 'assign': add(s.name, s, s.value.t === 'list'); break;
+        case 'assign':
+          add(s.name, s, s.value.t === 'list');
+          break;
         case 'if':
           this.collectNames(s.then, params);
           if (s.else) this.collectNames(s.else, params);
@@ -113,19 +157,28 @@ class Lowerer {
           if (!this.isPlainRepeat(s)) add(s.name, s, false);
           this.collectNames(s.body, params);
           break;
-        case 'for': this.collectNames([...s.init, ...s.update, ...s.body], params); break;
-        case 'while': case 'hat': this.collectNames(s.body, params); break;
-        case 'func': this.collectNames(s.body, new Set(s.params.map((p) => p.name))); break;
+        case 'for':
+          this.collectNames([...s.init, ...s.update, ...s.body], params);
+          break;
+        case 'while':
+        case 'hat':
+          this.collectNames(s.body, params);
+          break;
+        case 'func':
+          this.collectNames(s.body, new Set(s.params.map((p) => p.name)));
+          break;
         default:
       }
     }
   }
 
   private declareProc(s: Stmt & { t: 'func' }): void {
-    if (this.lang === 'js' ? SPEC_BY_NAME.js.has(s.name) : reserved('py').has(s.name)) this.fail(`"${s.name}" is already the name of a block. Pick another name.`, s);
+    if (this.lang === 'js' ? SPEC_BY_NAME.js.has(s.name) : reserved('py').has(s.name))
+      this.fail(`"${s.name}" is already the name of a block. Pick another name.`, s);
     if (this.scope.data.has(s.name)) this.fail(`"${s.name}" is already the name of a variable.`, s);
     const known = this.scope.procs.get(s.name);
-    if (known && [...this.fnProcs.values()].some((p) => p.id === known.id)) this.fail(`"${s.name}" is defined twice.`, s);
+    if (known && [...this.fnProcs.values()].some((p) => p.id === known.id))
+      this.fail(`"${s.name}" is defined twice.`, s);
     const oldArgs = known?.parts.filter((p) => p.kind === 'arg') ?? [];
     const oldIdents = known ? paramIdents(known, this.scope) : [];
     const args = s.params.map((p, i) => ({
@@ -181,7 +234,8 @@ class Lowerer {
       }
       this.attempt(() => {
         const last = out.at(-1);
-        if (last && isCapNode(last.op, last.fields)) this.fail('This can never run: nothing can follow the block above it.', s);
+        if (last && isCapNode(last.op, last.fields))
+          this.fail('This can never run: nothing can follow the block above it.', s);
         const made = this.stmt(s);
         if (carried !== undefined && made[0]) {
           made[0].comment = made[0].comment ? `${carried}\n${made[0].comment}` : carried;
@@ -209,7 +263,12 @@ class Lowerer {
         return this.assign(s);
       case 'setIndex': {
         const LIST = this.listId(s.obj);
-        return [node('data_replace', { fields: { LIST }, inputs: { INDEX: this.fromZero(s.index), ITEM: this.value(s.value) } })];
+        return [
+          node('data_replace', {
+            fields: { LIST },
+            inputs: { INDEX: this.fromZero(s.index), ITEM: this.value(s.value) },
+          }),
+        ];
       }
       case 'if':
         return [
@@ -250,7 +309,8 @@ class Lowerer {
     const from = s.start && !(s.start.t === 'num' && s.start.v === '0') ? s.start : null;
     const times = (): Value =>
       from ? node('operator_subtract', { inputs: { A: this.value(s.end), B: this.value(from) } }) : this.value(s.end);
-    if (this.isPlainRepeat(s)) return [node('control_repeat', { inputs: { TIMES: times() }, stacks: { SUBSTACK: body() } })];
+    if (this.isPlainRepeat(s))
+      return [node('control_repeat', { inputs: { TIMES: times() }, stacks: { SUBSTACK: body() } })];
 
     // The loop variable is read, so it has to become a real variable.
     const VARIABLE = this.scope.data.get(s.name)!.id;
@@ -261,15 +321,24 @@ class Lowerer {
     const SUBSTACK = [...body(), change];
     if (step === '1') return [set, node('control_repeat', { inputs: { TIMES: times() }, stacks: { SUBSTACK } })];
     if (typeof step !== 'string') this.fail('The step of a range must be a plain number.', s.step!);
-    const more = node(Number(step) < 0 ? 'operator_gt' : 'operator_lt', { inputs: { A: read(), B: this.value(s.end) } });
-    return [set, node('control_repeatuntil', { inputs: { CONDITION: node('operator_not', { inputs: { A: more } }) }, stacks: { SUBSTACK } })];
+    const more = node(Number(step) < 0 ? 'operator_gt' : 'operator_lt', {
+      inputs: { A: read(), B: this.value(s.end) },
+    });
+    return [
+      set,
+      node('control_repeatuntil', {
+        inputs: { CONDITION: node('operator_not', { inputs: { A: more } }) },
+        stacks: { SUBSTACK },
+      }),
+    ];
   }
 
   private assign(s: Stmt & { t: 'assign' }): BlockNode[] {
     const data = this.scope.data.get(s.name);
     if (!data) return [];
     if (data.kind === 'list') {
-      if (s.value.t !== 'list' || s.op !== '=') this.fail(`"${s.name}" is a list. Use ${s.name}.${this.lang === 'js' ? 'push' : 'append'}(…) to add to it.`, s);
+      if (s.value.t !== 'list' || s.op !== '=')
+        this.fail(`"${s.name}" is a list. Use ${s.name}.${this.lang === 'js' ? 'push' : 'append'}(…) to add to it.`, s);
       const fields = { LIST: data.id };
       return [
         node('data_deleteall', { fields: { ...fields } }),
@@ -282,9 +351,24 @@ class Lowerer {
     if (s.op === '=') return [node('data_set', { fields, inputs: { VALUE } })];
     const text = isText(s.value, VALUE);
     const read = node('data_variable', { fields: { ...fields } });
-    if (s.op === '+=') return [text ? node('data_set', { fields, inputs: { VALUE: node('operator_join', { inputs: { A: read, B: VALUE } }) } }) : node('data_change', { fields, inputs: { VALUE } })];
+    if (s.op === '+=')
+      return [
+        text
+          ? node('data_set', { fields, inputs: { VALUE: node('operator_join', { inputs: { A: read, B: VALUE } }) } })
+          : node('data_change', { fields, inputs: { VALUE } }),
+      ];
     if (s.op === '-=')
-      return [node('data_change', { fields, inputs: { VALUE: typeof VALUE === 'string' && isPlainNumber(VALUE) ? negate(VALUE) : node('operator_subtract', { inputs: { A: '0', B: VALUE } }) } })];
+      return [
+        node('data_change', {
+          fields,
+          inputs: {
+            VALUE:
+              typeof VALUE === 'string' && isPlainNumber(VALUE)
+                ? negate(VALUE)
+                : node('operator_subtract', { inputs: { A: '0', B: VALUE } }),
+          },
+        }),
+      ];
     const op = { '*=': 'operator_multiply', '/=': 'operator_divide', '%=': 'operator_mod' }[s.op];
     return [node('data_set', { fields, inputs: { VALUE: node(op, { inputs: { A: read, B: VALUE } }) } })];
   }
@@ -296,13 +380,23 @@ class Lowerer {
     const proc = this.scope.procs.get(e.fn);
     if (proc) {
       const args = proc.parts.filter((p) => p.kind === 'arg');
-      if (args.length !== e.args.length) this.fail(`${e.fn}() needs ${args.length} input${args.length === 1 ? '' : 's'}, but got ${e.args.length}.`, e);
-      const inputs = Object.fromEntries(args.map((a, i) => [a.id, a.type === 'boolean' ? this.cond(e.args[i]!) : this.value(e.args[i]!)]));
+      if (args.length !== e.args.length)
+        this.fail(`${e.fn}() needs ${args.length} input${args.length === 1 ? '' : 's'}, but got ${e.args.length}.`, e);
+      const inputs = Object.fromEntries(
+        args.map((a, i) => [a.id, a.type === 'boolean' ? this.cond(e.args[i]!) : this.value(e.args[i]!)]),
+      );
       return node(PROC_CALL, { fields: { PROC: proc.id }, inputs });
     }
     const spec = this.spec(e);
-    if (spec.shape === 'hat') this.fail(this.lang === 'js' ? `Write it as ${e.fn}(() => { … }).` : `Write it as a decorator: @${e.fn} above a function.`, e);
-    if (spec.shape === 'reporter' || spec.shape === 'boolean') this.fail('This value is not used by anything. Put it inside a block such as say(…).', e);
+    if (spec.shape === 'hat')
+      this.fail(
+        this.lang === 'js'
+          ? `Write it as ${e.fn}(() => { … }).`
+          : `Write it as a decorator: @${e.fn} above a function.`,
+        e,
+      );
+    if (spec.shape === 'reporter' || spec.shape === 'boolean')
+      this.fail('This value is not used by anything. Put it inside a block such as say(…).', e);
     return this.fromSpec(spec, e.args, e);
   }
 
@@ -332,10 +426,18 @@ class Lowerer {
 
   private fromSpec(spec: BlockSpec, args: Expr[], r: Range): BlockNode {
     if (spec.only && spec.only !== (this.target.isStage ? 'stage' : 'sprite'))
-      this.fail(spec.only === 'sprite' ? 'The stage cannot use this block; it only works in sprites.' : 'Only the stage can use this block.', r);
+      this.fail(
+        spec.only === 'sprite'
+          ? 'The stage cannot use this block; it only works in sprites.'
+          : 'Only the stage can use this block.',
+        r,
+      );
     const slots = Object.entries(spec.args).filter(([, a]) => a.kind !== 'stack');
     if (slots.length !== args.length)
-      this.fail(`${codeName(spec.code, this.lang)}() needs ${slots.length} input${slots.length === 1 ? '' : 's'}, but got ${args.length}.`, r);
+      this.fail(
+        `${codeName(spec.code, this.lang)}() needs ${slots.length} input${slots.length === 1 ? '' : 's'}, but got ${args.length}.`,
+        r,
+      );
     const out = node(spec.op);
     slots.forEach(([name, arg], i) => {
       const e = args[i]!;
@@ -349,14 +451,21 @@ class Lowerer {
   private field(arg: Arg, e: Expr): string | null {
     if (arg.kind === 'var' || arg.kind === 'list') {
       const data = e.t === 'name' ? this.scope.data.get(e.v) : undefined;
-      if (data?.kind !== arg.kind) this.fail(`Expected the name of a ${arg.kind === 'var' ? 'variable' : 'list'} here.`, e);
+      if (data?.kind !== arg.kind)
+        this.fail(`Expected the name of a ${arg.kind === 'var' ? 'variable' : 'list'} here.`, e);
       return data.id;
     }
     if (arg.kind !== 'field') return null;
     if (e.t !== 'str' && e.t !== 'num') this.fail('This is a dropdown, so it needs plain text in quotes.', e);
     const allowed = closedMenu(arg.menu);
     if (allowed && !allowed.includes(e.v)) {
-      const shown = allowed.length > 14 ? `${allowed.slice(0, 7).map((x) => `"${x}"`).join(', ')}, a–z or 0–9` : allowed.map((x) => `"${x}"`).join(', ');
+      const shown =
+        allowed.length > 14
+          ? `${allowed
+              .slice(0, 7)
+              .map((x) => `"${x}"`)
+              .join(', ')}, a–z or 0–9`
+          : allowed.map((x) => `"${x}"`).join(', ');
       this.fail(`"${e.v}" is not a choice here. Use ${shown}.`, e);
     }
     return e.v;
@@ -381,15 +490,27 @@ class Lowerer {
   private listCommand(e: Expr & { t: 'method' }): BlockNode {
     const LIST = this.listId(e.obj);
     const table: Record<string, [string, string[]]> = {
-      push: ['data_add', ['ITEM']], append: ['data_add', ['ITEM']], clear: ['data_deleteall', []],
-      deleteItem: ['data_delete', ['INDEX']], delete_item: ['data_delete', ['INDEX']],
-      insertItem: ['data_insert', ['INDEX', 'ITEM']], insert_item: ['data_insert', ['INDEX', 'ITEM']],
-      replaceItem: ['data_replace', ['INDEX', 'ITEM']], replace_item: ['data_replace', ['INDEX', 'ITEM']],
+      push: ['data_add', ['ITEM']],
+      append: ['data_add', ['ITEM']],
+      clear: ['data_deleteall', []],
+      deleteItem: ['data_delete', ['INDEX']],
+      delete_item: ['data_delete', ['INDEX']],
+      insertItem: ['data_insert', ['INDEX', 'ITEM']],
+      insert_item: ['data_insert', ['INDEX', 'ITEM']],
+      replaceItem: ['data_replace', ['INDEX', 'ITEM']],
+      replace_item: ['data_replace', ['INDEX', 'ITEM']],
     };
     const hit = Object.hasOwn(table, e.name) ? table[e.name] : undefined;
     if (!hit) this.fail(`Lists have no "${e.name}" command here.`, e);
-    if (hit[1].length !== e.args.length) this.fail(`${e.name}() needs ${hit[1].length} input${hit[1].length === 1 ? '' : 's'}, but got ${e.args.length}.`, e);
-    return node(hit[0], { fields: { LIST }, inputs: Object.fromEntries(hit[1].map((n, i) => [n, this.value(e.args[i]!)])) });
+    if (hit[1].length !== e.args.length)
+      this.fail(
+        `${e.name}() needs ${hit[1].length} input${hit[1].length === 1 ? '' : 's'}, but got ${e.args.length}.`,
+        e,
+      );
+    return node(hit[0], {
+      fields: { LIST },
+      inputs: Object.fromEntries(hit[1].map((n, i) => [n, this.value(e.args[i]!)])),
+    });
   }
 
   private cond(e: Expr): Value {
@@ -408,14 +529,17 @@ class Lowerer {
         return String(e.v);
       case 'neg': {
         const v = this.value(e.a);
-        return typeof v === 'string' && isPlainNumber(v) ? negate(v) : node('operator_subtract', { inputs: { A: '0', B: v } });
+        return typeof v === 'string' && isPlainNumber(v)
+          ? negate(v)
+          : node('operator_subtract', { inputs: { A: '0', B: v } });
       }
       case 'not':
         return node('operator_not', { inputs: { A: this.cond(e.a) } });
       case 'concat': {
         const parts = e.parts.map((p) => this.value(p));
         if (!parts.length) return '';
-        if (parts.length === 1) return isBlock(parts[0]) ? node('operator_join', { inputs: { A: parts[0], B: '' } }) : parts[0]!;
+        if (parts.length === 1)
+          return isBlock(parts[0]) ? node('operator_join', { inputs: { A: parts[0], B: '' } }) : parts[0]!;
         return parts.reduceRight((B, A) => node('operator_join', { inputs: { A, B } }));
       }
       case 'list':
@@ -424,8 +548,11 @@ class Lowerer {
         const param = this.params.get(e.v);
         if (param) return node(param.bool ? PROC_ARG_BOOL : PROC_ARG, { fields: { NAME: param.name } });
         const data = this.scope.data.get(e.v);
-        if (!data) return this.fail(`"${e.v}" does not exist yet. Create it with ${e.v} = 0, or put quotes around text.`, e);
-        return data.kind === 'var' ? node('data_variable', { fields: { VARIABLE: data.id } }) : node('data_list', { fields: { LIST: data.id } });
+        if (!data)
+          return this.fail(`"${e.v}" does not exist yet. Create it with ${e.v} = 0, or put quotes around text.`, e);
+        return data.kind === 'var'
+          ? node('data_variable', { fields: { VARIABLE: data.id } })
+          : node('data_list', { fields: { LIST: data.id } });
       }
       case 'index':
         return node('data_item', { fields: { LIST: this.listId(e.obj) }, inputs: { INDEX: this.fromZero(e.index) } });
@@ -456,11 +583,15 @@ class Lowerer {
     const [arg, extra] = e.args;
     if (arg && !extra) {
       if (e.name === 'includes') return this.contains(e.obj, arg);
-      if (e.name === 'item') return node('data_item', { fields: { LIST: this.listId(e.obj) }, inputs: { INDEX: this.value(arg) } });
+      if (e.name === 'item')
+        return node('data_item', { fields: { LIST: this.listId(e.obj) }, inputs: { INDEX: this.value(arg) } });
       if (e.name === 'itemNumber' || e.name === 'item_number')
         return node('data_indexof', { fields: { LIST: this.listId(e.obj) }, inputs: { ITEM: this.value(arg) } });
     }
-    return this.fail(`There is no value block for ".${e.name}()" with ${e.args.length} input${e.args.length === 1 ? '' : 's'}.`, e);
+    return this.fail(
+      `There is no value block for ".${e.name}()" with ${e.args.length} input${e.args.length === 1 ? '' : 's'}.`,
+      e,
+    );
   }
 
   private binary(e: Expr & { t: 'bin' }): BlockNode {
@@ -474,18 +605,32 @@ class Lowerer {
       case '+': {
         return node(isText(e.a, inputs.A) || isText(e.b, inputs.B) ? 'operator_join' : 'operator_add', { inputs });
       }
-      case '-': return node('operator_subtract', { inputs });
-      case '*': return node('operator_multiply', { inputs });
-      case '/': return node('operator_divide', { inputs });
-      case '//': return node('operator_mathop', { fields: { OPERATOR: 'floor' }, inputs: { NUM: node('operator_divide', { inputs }) } });
-      case '%': return node('operator_mod', { inputs });
-      case '<': return node('operator_lt', { inputs });
-      case '>': return node('operator_gt', { inputs });
-      case '==': return node('operator_equals', { inputs });
+      case '-':
+        return node('operator_subtract', { inputs });
+      case '*':
+        return node('operator_multiply', { inputs });
+      case '/':
+        return node('operator_divide', { inputs });
+      case '//':
+        return node('operator_mathop', {
+          fields: { OPERATOR: 'floor' },
+          inputs: { NUM: node('operator_divide', { inputs }) },
+        });
+      case '%':
+        return node('operator_mod', { inputs });
+      case '<':
+        return node('operator_lt', { inputs });
+      case '>':
+        return node('operator_gt', { inputs });
+      case '==':
+        return node('operator_equals', { inputs });
       // Scratch has no ≤, ≥ or ≠ block, so they are built from the opposite test.
-      case '!=': return not(node('operator_equals', { inputs }));
-      case '<=': return not(node('operator_gt', { inputs }));
-      case '>=': return not(node('operator_lt', { inputs }));
+      case '!=':
+        return not(node('operator_equals', { inputs }));
+      case '<=':
+        return not(node('operator_gt', { inputs }));
+      case '>=':
+        return not(node('operator_lt', { inputs }));
     }
   }
 
@@ -495,12 +640,19 @@ class Lowerer {
     if (e.args.length === 1 && first) {
       if (PASS_THROUGH.has(fn)) return this.value(first);
       if (fn === 'len') return this.length(first);
-      if (Object.hasOwn(MATH_FUNCTIONS, fn)) return node('operator_mathop', { fields: { OPERATOR: MATH_FUNCTIONS[fn]! }, inputs: { NUM: this.value(first) } });
+      if (Object.hasOwn(MATH_FUNCTIONS, fn))
+        return node('operator_mathop', {
+          fields: { OPERATOR: MATH_FUNCTIONS[fn]! },
+          inputs: { NUM: this.value(first) },
+        });
     }
-    if (/^Math\.a?(sin|cos|tan)$|^math\.a?(sin|cos|tan)$/.test(fn)) this.fail(`Use ${fn.slice(5)}(…) instead. It works in degrees.`, e);
-    if (this.scope.procs.has(e.fn)) this.fail('Custom blocks do not give back a value. Store the result in a variable instead.', e);
+    if (/^Math\.a?(sin|cos|tan)$|^math\.a?(sin|cos|tan)$/.test(fn))
+      this.fail(`Use ${fn.slice(5)}(…) instead. It works in degrees.`, e);
+    if (this.scope.procs.has(e.fn))
+      this.fail('Custom blocks do not give back a value. Store the result in a variable instead.', e);
     const spec = this.spec(e);
-    if (spec.shape !== 'reporter' && spec.shape !== 'boolean') this.fail(`${e.fn}() is a command and does not give back a value.`, e);
+    if (spec.shape !== 'reporter' && spec.shape !== 'boolean')
+      this.fail(`${e.fn}() is a command and does not give back a value.`, e);
     return this.fromSpec(spec, e.args, e);
   }
 }
@@ -522,4 +674,3 @@ export function lower(program: Program, project: Project, target: Target, lang: 
   const scripts = l.run(program);
   return { scripts, notes: program.notes, variables: l.variables, lists: l.lists, procs: l.procs, errors: l.errors };
 }
-

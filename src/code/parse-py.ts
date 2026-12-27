@@ -1,6 +1,13 @@
 import {
-  CodeError, NO_REFRESH, addComment, numberText,
-  type BinOp, type Expr, type Param, type Program, type Stmt,
+  CodeError,
+  NO_REFRESH,
+  addComment,
+  numberText,
+  type BinOp,
+  type Expr,
+  type Param,
+  type Program,
+  type Stmt,
 } from './syntax';
 
 type Kind = 'name' | 'num' | 'str' | 'fstr' | 'op' | 'newline' | 'indent' | 'dedent' | 'comment' | 'eof';
@@ -38,11 +45,23 @@ function tokenize(src: string, base = 0): Token[] {
       let col = 0;
       for (; src[i] === ' ' || src[i] === '\t'; i++) col += src[i] === '\t' ? 4 : 1;
       if (src[i] === '\r') i++;
-      if (src[i] === '\n') { i++; continue; }
+      if (src[i] === '\n') {
+        i++;
+        continue;
+      }
       if (i >= src.length) break;
       if (src[i] === '#') {
         const end = src.indexOf('\n', i) < 0 ? src.length : src.indexOf('\n', i);
-        push('comment', src.slice(i + 1, end).replace(/^ /, '').trimEnd(), i, end, { col });
+        push(
+          'comment',
+          src
+            .slice(i + 1, end)
+            .replace(/^ /, '')
+            .trimEnd(),
+          i,
+          end,
+          { col },
+        );
         i = Math.min(end + 1, src.length);
         continue;
       }
@@ -53,7 +72,8 @@ function tokenize(src: string, base = 0): Token[] {
       while (col < indents.at(-1)!) {
         indents.pop();
         push('dedent', '', i, i);
-        if (col > indents.at(-1)!) throw new CodeError('This line is not lined up with the ones above.', i + base, i + base + 1);
+        if (col > indents.at(-1)!)
+          throw new CodeError('This line is not lined up with the ones above.', i + base, i + base + 1);
       }
       lineStart = false;
     }
@@ -68,7 +88,16 @@ function tokenize(src: string, base = 0): Token[] {
     else if (ch === '\\' && /\r?\n/y.test(src.slice(i + 1, i + 3))) i = src.indexOf('\n', i) + 1;
     else if (ch === '#') {
       const end = src.indexOf('\n', i) < 0 ? src.length : src.indexOf('\n', i);
-      push('comment', src.slice(i + 1, end).replace(/^ /, '').trimEnd(), i, end, { trailing: true });
+      push(
+        'comment',
+        src
+          .slice(i + 1, end)
+          .replace(/^ /, '')
+          .trimEnd(),
+        i,
+        end,
+        { trailing: true },
+      );
       i = end;
     } else {
       const str = /([fFrRbBuU]{0,2})("""|'''|"|')/y;
@@ -84,7 +113,8 @@ function tokenize(src: string, base = 0): Token[] {
           if (quote.length === 1 && src[i] === '\n') break;
           i += src[i] === '\\' ? 2 : 1;
         }
-        if (!src.startsWith(quote, i)) throw new CodeError('This text is missing its closing quote.', from + base, i + base);
+        if (!src.startsWith(quote, i))
+          throw new CodeError('This text is missing its closing quote.', from + base, i + base);
         const raw = src.slice(start, i);
         i += quote.length;
         if (prefix.includes('f')) push('fstr', raw, from, i, { col: start + base });
@@ -125,7 +155,10 @@ class Parser {
   /** Own-line comments waiting for the next statement. */
   private pending: Token[] = [];
 
-  constructor(private readonly tokens: Token[], private readonly source: string) {}
+  constructor(
+    private readonly tokens: Token[],
+    private readonly source: string,
+  ) {}
 
   private get tok(): Token {
     return this.tokens[this.i]!;
@@ -172,8 +205,16 @@ class Parser {
     let cut = 0;
     this.pending.forEach((c, i) => {
       const next = this.pending[i + 1]?.from ?? before;
-      if (/\n[ \t\r]*\n/.test(this.source.slice(c.to, next)) || (i === this.pending.length - 1 && before === this.source.length)) {
-        this.notes.push(this.pending.slice(cut, i + 1).map((x) => x.v).join('\n'));
+      if (
+        /\n[ \t\r]*\n/.test(this.source.slice(c.to, next)) ||
+        (i === this.pending.length - 1 && before === this.source.length)
+      ) {
+        this.notes.push(
+          this.pending
+            .slice(cut, i + 1)
+            .map((x) => x.v)
+            .join('\n'),
+        );
         cut = i + 1;
       }
     });
@@ -232,7 +273,9 @@ class Parser {
     // Comments can come before the first indented line.
     while (this.tok.k === 'comment') this.pending.push(this.tokens[this.i++]!);
     if ((this.tok.k as Kind) !== 'indent') this.fail('Expected an indented block. Use "pass" to leave it empty.');
-    const col = this.source.slice(this.source.lastIndexOf('\n', this.tok.to - 1) + 1, this.tok.to).replaceAll('\t', '    ').length;
+    const col = this.source
+      .slice(this.source.lastIndexOf('\n', this.tok.to - 1) + 1, this.tok.to)
+      .replaceAll('\t', '    ').length;
     this.i++;
     const body = this.block(col);
     if ((this.tok.k as Kind) === 'dedent') this.i++;
@@ -262,9 +305,17 @@ class Parser {
       const name = this.name().v;
       this.expect('in');
       const range = this.expr();
-      if (range.t !== 'call' || range.fn !== 'range' || !range.args.length) this.fail('Only "for … in range(…)" has a matching block.', range);
+      if (range.t !== 'call' || range.fn !== 'range' || !range.args.length)
+        this.fail('Only "for … in range(…)" has a matching block.', range);
       const [a, b, c] = range.args;
-      return done({ t: 'count' as const, name, start: b ? a! : null, end: b ?? a!, step: c ?? null, body: this.suite() });
+      return done({
+        t: 'count' as const,
+        name,
+        start: b ? a! : null,
+        end: b ?? a!,
+        step: c ?? null,
+        body: this.suite(),
+      });
     }
     for (const word of ['break', 'continue'])
       if (this.is(word)) this.fail(`There is no block for "${word}". Put the condition in the loop instead.`);
@@ -384,7 +435,8 @@ class Parser {
     let all: Expr | null = null;
     for (;;) {
       let op: BinOp;
-      if ((this.tok.k === 'op' || this.tok.k === 'name') && COMPARE.has(this.tok.v)) op = this.tokens[this.i++]!.v as BinOp;
+      if ((this.tok.k === 'op' || this.tok.k === 'name') && COMPARE.has(this.tok.v))
+        op = this.tokens[this.i++]!.v as BinOp;
       else if (this.is('not') && this.tokens[this.i + 1]?.v === 'in') {
         this.i += 2;
         op = 'not in';
@@ -403,7 +455,8 @@ class Parser {
   }
   private term(): Expr {
     let a = this.unary();
-    while (this.is('*') || this.is('/') || this.is('//') || this.is('%')) a = this.bin(this.tokens[this.i++]!.v as BinOp, a, this.unary());
+    while (this.is('*') || this.is('/') || this.is('//') || this.is('%'))
+      a = this.bin(this.tokens[this.i++]!.v as BinOp, a, this.unary());
     return a;
   }
   private unary(): Expr {
@@ -434,9 +487,10 @@ class Parser {
         const range = () => ({ from: e.from, to: this.last });
         if (this.eat('(')) {
           const args = this.args(')');
-          e = e.t === 'name' && NAMESPACES.has(e.v)
-            ? { t: 'call', fn: `${e.v}.${name}`, args, ...range() }
-            : { t: 'method', obj: e, name, args, ...range() };
+          e =
+            e.t === 'name' && NAMESPACES.has(e.v)
+              ? { t: 'call', fn: `${e.v}.${name}`, args, ...range() }
+              : { t: 'method', obj: e, name, args, ...range() };
         } else e = { t: 'prop', obj: e, name, ...range() };
       } else if (this.is('(')) {
         if (e.t !== 'name') this.fail('This cannot be called.', e);
@@ -483,7 +537,9 @@ class Parser {
         break;
       default:
     }
-    return this.fail(t.k === 'newline' || t.k === 'eof' ? 'Something is missing at the end of this line.' : 'Expected a value here.');
+    return this.fail(
+      t.k === 'newline' || t.k === 'eof' ? 'Something is missing at the end of this line.' : 'Expected a value here.',
+    );
   }
 
   private fstring(t: Token): Expr[] {
@@ -506,7 +562,8 @@ class Parser {
         const inner = tokenize(t.v.slice(i + 1, end), t.col! + i + 1);
         const p = new Parser(inner, this.source);
         parts.push(p.expr());
-        if (p.tok.k !== 'newline' && p.tok.k !== 'eof') this.fail('Format options in f-strings have no matching block.', t);
+        if (p.tok.k !== 'newline' && p.tok.k !== 'eof')
+          this.fail('Format options in f-strings have no matching block.', t);
         i = end;
       } else text += t.v[i];
     }

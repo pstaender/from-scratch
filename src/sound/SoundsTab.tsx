@@ -46,7 +46,9 @@ export function SoundsTab() {
       rec.onstop = () => {
         stream.getTracks().forEach((x) => x.stop());
         setRecording(null);
-        void readSound(new File(chunks, 'recording1')).then((s) => addSound(t.id, s)).catch(() => set({ notice: translate('Nothing was recorded.') }));
+        void readSound(new File(chunks, 'recording1'))
+          .then((s) => addSound(t.id, s))
+          .catch(() => set({ notice: translate('Nothing was recorded.') }));
       };
       rec.start();
       setRecording(rec);
@@ -57,25 +59,65 @@ export function SoundsTab() {
   return (
     <div className="asset-tab">
       <AssetList
-        label={tr('Sounds')} items={t.sounds} index={at} preview={() => <Icon name="sound" size={34} />} detail={(x) => tr('{{n}} s', { n: x.duration.toFixed(2) })}
+        label={tr('Sounds')}
+        items={t.sounds}
+        index={at}
+        preview={() => <Icon name="sound" size={34} />}
+        detail={(x) => tr('{{n}} s', { n: x.duration.toFixed(2) })}
         onSelect={setIndex}
-        onReorder={(sounds, i) => { updateTarget(t.id, { sounds }); setIndex(i); }}
+        onReorder={(sounds, i) => {
+          updateTarget(t.id, { sounds });
+          setIndex(i);
+        }}
         onCopy={(x) => addSound(t.id, { ...x, id: uid() })}
-        onSave={(x) => void fetch(x.data).then((r) => r.blob()).then((b) => download(`${x.name}.wav`, b, b.type))}
-        onDelete={(i) => { updateTarget(t.id, { sounds: t.sounds.filter((_, j) => j !== i) }); setIndex(Math.max(0, i - 1)); }}
+        onSave={(x) =>
+          void fetch(x.data)
+            .then((r) => r.blob())
+            .then((b) => download(`${x.name}.wav`, b, b.type))
+        }
+        onDelete={(i) => {
+          updateTarget(t.id, { sounds: t.sounds.filter((_, j) => j !== i) });
+          setIndex(Math.max(0, i - 1));
+        }}
         add={
           <AddMenu
             label={tr('Sound')}
             items={[
-              { icon: 'shapes', label: tr('Choose a Sound'), run: () => openDialog({ kind: 'library', what: 'sounds' }) },
+              {
+                icon: 'shapes',
+                label: tr('Choose a Sound'),
+                run: () => openDialog({ kind: 'library', what: 'sounds' }),
+              },
               { icon: 'mic', label: tr('Record'), run: () => void record() },
               { icon: 'upload', label: tr('Upload a sound'), run: () => void upload() },
             ]}
           />
         }
       />
-      {sound ? <SoundEditor key={sound.id} targetId={t.id} sound={sound} names={t.sounds.filter((s) => s.id !== sound.id).map((s) => s.name)} /> : <div className="empty"><p>{tr('{{name}} has no sounds. Choose, record or upload one.', { name: t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite') })}</p><OtherSounds id={t.id} /></div>}
-      {recording && <div className="notice recording" role="alert"><Icon name="mic" />{tr('Recording…')}<button onClick={() => recording.stop()}>{tr('Stop and keep')}</button></div>}
+      {sound ? (
+        <SoundEditor
+          key={sound.id}
+          targetId={t.id}
+          sound={sound}
+          names={t.sounds.filter((s) => s.id !== sound.id).map((s) => s.name)}
+        />
+      ) : (
+        <div className="empty">
+          <p>
+            {tr('{{name}} has no sounds. Choose, record or upload one.', {
+              name: t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite'),
+            })}
+          </p>
+          <OtherSounds id={t.id} />
+        </div>
+      )}
+      {recording && (
+        <div className="notice recording" role="alert">
+          <Icon name="mic" />
+          {tr('Recording…')}
+          <button onClick={() => recording.stop()}>{tr('Stop and keep')}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -91,7 +133,12 @@ function OtherSounds({ id }: { id: string }) {
       <h3>{tr('Sounds in this project')}</h3>
       <ul>
         {others.map((t) => (
-          <li key={t.id}><button onClick={() => selectTarget(t.id)}><strong>{t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite')}</strong><span>{t.sounds.map((s) => s.name).join(', ')}</span></button></li>
+          <li key={t.id}>
+            <button onClick={() => selectTarget(t.id)}>
+              <strong>{t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite')}</strong>
+              <span>{t.sounds.map((s) => s.name).join(', ')}</span>
+            </button>
+          </li>
         ))}
       </ul>
     </section>
@@ -137,7 +184,8 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
       const step = audio.samples.length / w;
       for (let x = 0; x < w; x += 3) {
         let peak = 0;
-        for (let i = Math.floor(x * step); i < (x + 3) * step && i < audio.samples.length; i++) peak = Math.max(peak, Math.abs(audio.samples[i]!));
+        for (let i = Math.floor(x * step); i < (x + 3) * step && i < audio.samples.length; i++)
+          peak = Math.max(peak, Math.abs(audio.samples[i]!));
         const bar = Math.max(2, peak * h * 0.92);
         ctx.fillRect(x, (h - bar) / 2, 2, bar);
       }
@@ -149,7 +197,12 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
   }, [audio, dark]);
   useEffect(() => () => playing?.stop(), [playing]);
 
-  const range = (): [number, number] => (audio ? (sel ? [Math.round(sel[0] * audio.samples.length), Math.round(sel[1] * audio.samples.length)] : [0, audio.samples.length]) : [0, 0]);
+  const range = (): [number, number] =>
+    audio
+      ? sel
+        ? [Math.round(sel[0] * audio.samples.length), Math.round(sel[1] * audio.samples.length)]
+        : [0, audio.samples.length]
+      : [0, 0];
 
   const store = (samples: Samples, rate: number) => {
     playing?.stop();
@@ -230,25 +283,65 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
   return (
     <div className="sound-editor">
       <div className="paint-head">
-        <Field label={t('Sound')} value={sound.name} onCommit={(v) => v.trim() && updateSound(targetId, sound.id, { name: uniqueName(v.trim(), names) })} />
+        <Field
+          label={t('Sound')}
+          value={sound.name}
+          onCommit={(v) => v.trim() && updateSound(targetId, sound.id, { name: uniqueName(v.trim(), names) })}
+        />
         <IconButton icon="undo" label={t('Undo')} disabled={!undo.current.length} onClick={() => travel(undo, redo)} />
         <IconButton icon="redo" label={t('Redo')} disabled={!redo.current.length} onClick={() => travel(redo, undo)} />
         <span className="divider" />
-        <IconButton icon="copy" text label={t('Copy')} disabled={!audio} onClick={() => { if (audio) clipboard = { samples: slice(audio.samples, a, b), rate: audio.rate }; }} />
-        <IconButton icon="paste" text label={t('Paste')} disabled={!audio} onClick={() => audio && clipboard && change(splice(audio.samples, sel ? a : b, b, clipboard.samples))} />
-        <IconButton icon="crop" text label={t('Keep selection')} disabled={!sel} onClick={() => audio && change(slice(audio.samples, a, b))} />
-        <IconButton icon="trash" text label={t('Delete')} disabled={!sel} onClick={() => audio && change(splice(audio.samples, a, b))} />
+        <IconButton
+          icon="copy"
+          text
+          label={t('Copy')}
+          disabled={!audio}
+          onClick={() => {
+            if (audio) clipboard = { samples: slice(audio.samples, a, b), rate: audio.rate };
+          }}
+        />
+        <IconButton
+          icon="paste"
+          text
+          label={t('Paste')}
+          disabled={!audio}
+          onClick={() => audio && clipboard && change(splice(audio.samples, sel ? a : b, b, clipboard.samples))}
+        />
+        <IconButton
+          icon="crop"
+          text
+          label={t('Keep selection')}
+          disabled={!sel}
+          onClick={() => audio && change(slice(audio.samples, a, b))}
+        />
+        <IconButton
+          icon="trash"
+          text
+          label={t('Delete')}
+          disabled={!sel}
+          onClick={() => audio && change(splice(audio.samples, a, b))}
+        />
       </div>
       <div className="wave" dir="ltr" onPointerDown={mark}>
         <canvas ref={canvas} role="img" aria-label={t('Waveform. Drag to select a part.')} />
-        {sel && <div className="selection" style={{ left: `${sel[0] * 100}%`, width: `${(sel[1] - sel[0]) * 100}%` }} />}
+        {sel && (
+          <div className="selection" style={{ left: `${sel[0] * 100}%`, width: `${(sel[1] - sel[0]) * 100}%` }} />
+        )}
         {playing && <div className="playhead" ref={head} />}
       </div>
       <div className="effects">
-        <button className="play" aria-label={playing ? t('Stop') : t('Play')} onClick={play}><Icon name={playing ? 'stop' : 'play'} size={28} /></button>
-        {(Object.keys(EFFECTS) as EffectName[]).map((name) => <button key={name} className="secondary" disabled={!audio} onClick={() => effect(name)}>{t(name)}</button>)}
+        <button className="play" aria-label={playing ? t('Stop') : t('Play')} onClick={play}>
+          <Icon name={playing ? 'stop' : 'play'} size={28} />
+        </button>
+        {(Object.keys(EFFECTS) as EffectName[]).map((name) => (
+          <button key={name} className="secondary" disabled={!audio} onClick={() => effect(name)}>
+            {t(name)}
+          </button>
+        ))}
       </div>
-      <p className="hint">{sel ? t('Changes apply to the selected part.') : t('Drag across the wave to change just a part of it.')}</p>
+      <p className="hint">
+        {sel ? t('Changes apply to the selected part.') : t('Drag across the wave to change just a part of it.')}
+      </p>
       <OtherSounds id={targetId} />
     </div>
   );

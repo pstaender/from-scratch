@@ -48,12 +48,19 @@ export class FieldData extends OpenDropdown {
       const s = useApp.getState();
       const target = currentTarget(s);
       const owners = target.isStage ? [target] : [target, s.project.targets[0]!];
-      const items = owners.flatMap((o): { id: string; name: string }[] => o[dataKind]).map((v): Blockly.MenuOption => [v.name || ' ', v.id]);
+      const items = owners
+        .flatMap((o): { id: string; name: string }[] => o[dataKind])
+        .map((v): Blockly.MenuOption => [v.name || ' ', v.id]);
       const now = this.getValue?.();
       if (now && !items.some((i) => i[1] === now)) items.unshift([t('(missing)'), now]);
       if (!items.length) return [[' ', '']];
       const isList = dataKind === 'lists';
-      return [...items, 'separator', [t(isList ? 'Rename list…' : 'Rename variable…'), RENAME], [t(isList ? 'Delete list' : 'Delete variable'), DELETE]];
+      return [
+        ...items,
+        'separator',
+        [t(isList ? 'Rename list…' : 'Rename variable…'), RENAME],
+        [t(isList ? 'Delete list' : 'Delete variable'), DELETE],
+      ];
     });
     this.setValidator((v) => {
       const id = this.getValue() ?? '';

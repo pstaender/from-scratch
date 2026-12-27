@@ -17,7 +17,8 @@ const resample = (s: Samples, speed: number): Samples =>
     const a = s[k] ?? 0;
     return a + ((s[k + 1] ?? a) - a) * (at - k);
   });
-const gain = (s: Samples, f: (i: number, n: number) => number): Samples => s.map((x, i) => Math.max(-1, Math.min(1, x * f(i, s.length))));
+const gain = (s: Samples, f: (i: number, n: number) => number): Samples =>
+  s.map((x, i) => Math.max(-1, Math.min(1, x * f(i, s.length))));
 
 export const EFFECTS = {
   Faster: (s: Samples) => resample(s, 1.25),

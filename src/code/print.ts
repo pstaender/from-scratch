@@ -37,9 +37,12 @@ class Printer {
   private params = new Map<string, string>();
   private counter: string;
 
-  constructor(private readonly scope: Scope, private readonly procs: readonly ProcDef[]) {
+  constructor(
+    private readonly scope: Scope,
+    private readonly procs: readonly ProcDef[],
+  ) {
     const taken = new Set(scope.data.keys());
-    this.counter = scope.lang === 'py' ? '_' : ['i', 'n', 'k', 'counter'].find((x) => !taken.has(x)) ?? '$i';
+    this.counter = scope.lang === 'py' ? '_' : (['i', 'n', 'k', 'counter'].find((x) => !taken.has(x)) ?? '$i');
   }
 
   private get js(): boolean {
@@ -105,7 +108,10 @@ class Printer {
   }
 
   private method(b: BlockNode, js: string, py: string, ...args: string[]): Text {
-    return this.call(`${this.data(b)}.${this.js ? js : py}`, args.map((a) => this.value(b, a).s));
+    return this.call(
+      `${this.data(b)}.${this.js ? js : py}`,
+      args.map((a) => this.value(b, a).s),
+    );
   }
 
   expr(b: BlockNode): Text {

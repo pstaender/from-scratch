@@ -30,7 +30,9 @@ const highlightField = StateField.define<DecorationSet>({
     for (const e of tr.effects)
       if (e.is(highlight)) {
         const lines = [];
-        if (e.value) for (let n = e.value.from; n <= Math.min(e.value.to, tr.state.doc.lines); n++) lines.push(Decoration.line({ class: 'cm-block' }).range(tr.state.doc.line(n).from));
+        if (e.value)
+          for (let n = e.value.from; n <= Math.min(e.value.to, tr.state.doc.lines); n++)
+            lines.push(Decoration.line({ class: 'cm-block' }).range(tr.state.doc.line(n).from));
         next = Decoration.set(lines);
       }
     return next;
@@ -43,7 +45,9 @@ const completions = (lang: Lang, isStage: boolean): Completion[] =>
     label: codeName(s.code, lang),
     type: 'function',
     detail: tb(CATEGORIES[s.cat].name),
-    info: tb(s.text).replace(/\{#(\w+)\}/g, '$1').replace(/\{(\w+)\}/g, (_, n: string) => `[${n.toLowerCase()}]`),
+    info: tb(s.text)
+      .replace(/\{#(\w+)\}/g, '$1')
+      .replace(/\{(\w+)\}/g, (_, n: string) => `[${n.toLowerCase()}]`),
   }));
 
 /** GitHub Light. */
@@ -54,46 +58,66 @@ const LIGHT = [
     '.cm-activeLine': { backgroundColor: '#eaeef266' },
     '.cm-activeLineGutter': { color: '#24292f', backgroundColor: '#eaeef266' },
     '.cm-cursor': { borderLeftColor: '#0969da' },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: '#bbdfff' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
+      backgroundColor: '#bbdfff',
+    },
     '.cm-tooltip, .cm-panels': { color: '#24292f', backgroundColor: '#ffffff', borderColor: '#d0d7de' },
   }),
-  syntaxHighlighting(HighlightStyle.define([
-    { tag: [tags.keyword, tags.operatorKeyword, tags.operator], color: '#cf222e' },
-    { tag: [tags.string, tags.special(tags.string)], color: '#0a3069' },
-    { tag: [tags.number, tags.bool, tags.null, tags.self, tags.propertyName], color: '#0550ae' },
-    { tag: tags.comment, color: '#6e7781' },
-    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.meta], color: '#8250df' },
-    { tag: tags.definition(tags.variableName), color: '#953800' },
-  ])),
+  syntaxHighlighting(
+    HighlightStyle.define([
+      { tag: [tags.keyword, tags.operatorKeyword, tags.operator], color: '#cf222e' },
+      { tag: [tags.string, tags.special(tags.string)], color: '#0a3069' },
+      { tag: [tags.number, tags.bool, tags.null, tags.self, tags.propertyName], color: '#0550ae' },
+      { tag: tags.comment, color: '#6e7781' },
+      { tag: [tags.function(tags.variableName), tags.function(tags.propertyName), tags.meta], color: '#8250df' },
+      { tag: tags.definition(tags.variableName), color: '#953800' },
+    ]),
+  ),
 ];
 /** Colours for the dark theme. */
 const DARK = [
-  EditorView.theme({
-    '&': { color: '#dfe1e4', backgroundColor: '#26282b' },
-    '.cm-gutters': { color: '#85898f', backgroundColor: '#2d2f33', borderColor: '#404347' },
-    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#ffffff0d' },
-    '.cm-cursor': { borderLeftColor: '#ffffff' },
-    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: '#4d5966' },
-    '.cm-tooltip, .cm-panels': { color: '#dfe1e4', backgroundColor: '#35383c', borderColor: '#4a4d52' },
-  }, { dark: true }),
-  syntaxHighlighting(HighlightStyle.define([
-    { tag: [tags.keyword, tags.operatorKeyword, tags.self], color: '#d7a4f2' },
-    { tag: [tags.string, tags.special(tags.string)], color: '#a5d6a0' },
-    { tag: [tags.number, tags.bool, tags.null], color: '#f5b07a' },
-    { tag: tags.comment, color: '#949aa1', fontStyle: 'italic' },
-    { tag: [tags.function(tags.variableName), tags.meta], color: '#8fc3f5' },
-    { tag: [tags.definition(tags.variableName), tags.propertyName], color: '#8bd3d8' },
-  ])),
+  EditorView.theme(
+    {
+      '&': { color: '#dfe1e4', backgroundColor: '#26282b' },
+      '.cm-gutters': { color: '#85898f', backgroundColor: '#2d2f33', borderColor: '#404347' },
+      '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#ffffff0d' },
+      '.cm-cursor': { borderLeftColor: '#ffffff' },
+      '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
+        backgroundColor: '#4d5966',
+      },
+      '.cm-tooltip, .cm-panels': { color: '#dfe1e4', backgroundColor: '#35383c', borderColor: '#4a4d52' },
+    },
+    { dark: true },
+  ),
+  syntaxHighlighting(
+    HighlightStyle.define([
+      { tag: [tags.keyword, tags.operatorKeyword, tags.self], color: '#d7a4f2' },
+      { tag: [tags.string, tags.special(tags.string)], color: '#a5d6a0' },
+      { tag: [tags.number, tags.bool, tags.null], color: '#f5b07a' },
+      { tag: tags.comment, color: '#949aa1', fontStyle: 'italic' },
+      { tag: [tags.function(tags.variableName), tags.meta], color: '#8fc3f5' },
+      { tag: [tags.definition(tags.variableName), tags.propertyName], color: '#8bd3d8' },
+    ]),
+  ),
 ];
 const theme = new Compartment();
 
 /** Things typed names created along the way ("s", "sc", "sco"…) should not pile up. */
-function tidy(patch: Pick<Target, 'scripts' | 'variables' | 'lists' | 'procs' | 'notes'>, before: ReadonlySet<string>, now: Target): Partial<Target> {
+function tidy(
+  patch: Pick<Target, 'scripts' | 'variables' | 'lists' | 'procs' | 'notes'>,
+  before: ReadonlySet<string>,
+  now: Target,
+): Partial<Target> {
   const used = new Set<string>();
   for (const s of patch.scripts) walk(s.blocks, (b) => used.add(b.fields?.VARIABLE ?? b.fields?.LIST ?? ''));
   const keep = <T extends { id: string }>(list: T[], live: T[]): T[] =>
     list.filter((v) => before.has(v.id) || used.has(v.id)).map((v) => live.find((x) => x.id === v.id) ?? v);
-  return { ...patch, variables: keep(patch.variables, now.variables), lists: keep(patch.lists, now.lists), procs: usedProcs(patch.scripts, patch.procs) };
+  return {
+    ...patch,
+    variables: keep(patch.variables, now.variables),
+    lists: keep(patch.lists, now.lists),
+    procs: usedProcs(patch.scripts, patch.procs),
+  };
 }
 
 export function CodePane({ lang }: { lang: Lang }) {
@@ -118,7 +142,10 @@ export function CodePane({ lang }: { lang: Lang }) {
     printed.current = printTarget(s.project, t, lang);
     matching.current = t.scripts;
     if (ed.state.doc.toString() !== printed.current.code)
-      ed.dispatch({ changes: { from: 0, to: ed.state.doc.length, insert: printed.current.code }, annotations: FromBlocks.of(true) });
+      ed.dispatch({
+        changes: { from: 0, to: ed.state.doc.length, insert: printed.current.code },
+        annotations: FromBlocks.of(true),
+      });
     ed.dispatch(setDiagnostics(ed.state, []));
     setErrors([]);
     set({ brokenCode: false });
@@ -173,7 +200,9 @@ export function CodePane({ lang }: { lang: Lang }) {
               const word = ctx.matchBefore(/[\w$]+/);
               if (!word && !ctx.explicit) return null;
               const t = currentTarget(useApp.getState());
-              const names = [...t.variables, ...t.lists].map((v): Completion => ({ label: v.name, type: 'variable' })).filter((v) => /^[\w$]+$/.test(v.label));
+              const names = [...t.variables, ...t.lists]
+                .map((v): Completion => ({ label: v.name, type: 'variable' }))
+                .filter((v) => /^[\w$]+$/.test(v.label));
               return { from: word?.from ?? ctx.pos, options: [...words, ...names], validFor: /^[\w$]*$/ };
             },
           ],
@@ -223,7 +252,9 @@ export function CodePane({ lang }: { lang: Lang }) {
     ed.dispatch({
       effects: [
         highlight.of(at ?? null),
-        ...(at && at.from <= ed.state.doc.lines ? [EditorView.scrollIntoView(ed.state.doc.line(at.from).from, { y: 'center' })] : []),
+        ...(at && at.from <= ed.state.doc.lines
+          ? [EditorView.scrollIntoView(ed.state.doc.line(at.from).from, { y: 'center' })]
+          : []),
       ],
     });
   }, [reveal, target.scripts]);
@@ -239,7 +270,10 @@ export function CodePane({ lang }: { lang: Lang }) {
                 <button
                   onClick={() => {
                     const ed = view.current!;
-                    ed.dispatch({ selection: { anchor: ed.state.doc.line(Math.min(e.line, ed.state.doc.lines)).from }, scrollIntoView: true });
+                    ed.dispatch({
+                      selection: { anchor: ed.state.doc.line(Math.min(e.line, ed.state.doc.lines)).from },
+                      scrollIntoView: true,
+                    });
                     ed.focus();
                   }}
                 >
@@ -252,7 +286,13 @@ export function CodePane({ lang }: { lang: Lang }) {
         ) : (
           <span>{pending ? t('Updating blocks…') : t('Code and blocks match')}</span>
         )}
-        <button className="quiet" onClick={reprint} title={errors.length ? t('Go back to the code that matches the blocks') : t('Rewrite the code in standard form')}>
+        <button
+          className="quiet"
+          onClick={reprint}
+          title={
+            errors.length ? t('Go back to the code that matches the blocks') : t('Rewrite the code in standard form')
+          }
+        >
           {errors.length ? t('Undo to last working code') : t('Tidy up')}
         </button>
       </footer>

@@ -1,6 +1,15 @@
 import * as Blockly from 'blockly/core';
 import { tb } from '../../i18n';
-import { isBlock, uid, type BlockNode, type Note, type ProcDef, type Script, type Target, type Value } from '../../model/types';
+import {
+  isBlock,
+  uid,
+  type BlockNode,
+  type Note,
+  type ProcDef,
+  type Script,
+  type Target,
+  type Value,
+} from '../../model/types';
 import { PROC_CALL, PROC_DEF, SPEC_BY_OP, type Arg } from '../spec';
 import { stateX, SLOT_COLOR, SLOT_FIELD, SLOT_NUM, SLOT_TEXT, menuType } from './define';
 import { firstOption } from './fields';
@@ -11,11 +20,16 @@ type State = Blockly.serialization.blocks.State;
 
 function shadow(arg: Arg, value: string): State | undefined {
   switch (arg.kind) {
-    case 'num': return { type: SLOT_NUM, fields: { [SLOT_FIELD]: value } };
-    case 'str': return { type: SLOT_TEXT, fields: { [SLOT_FIELD]: value } };
-    case 'color': return { type: SLOT_COLOR, fields: { [SLOT_FIELD]: value } };
-    case 'menu': return { type: menuType(arg.menu), fields: { [SLOT_FIELD]: value } };
-    default: return undefined;
+    case 'num':
+      return { type: SLOT_NUM, fields: { [SLOT_FIELD]: value } };
+    case 'str':
+      return { type: SLOT_TEXT, fields: { [SLOT_FIELD]: value } };
+    case 'color':
+      return { type: SLOT_COLOR, fields: { [SLOT_FIELD]: value } };
+    case 'menu':
+      return { type: menuType(arg.menu), fields: { [SLOT_FIELD]: value } };
+    default:
+      return undefined;
   }
 }
 
@@ -43,7 +57,8 @@ function blockState(b: BlockNode, procs: readonly ProcDef[]): State {
     if (proc) state.extraState = structuredClone(proc);
     if (b.op === PROC_CALL)
       for (const p of proc?.parts ?? [])
-        if (p.kind === 'arg') add(p.id, p.type === 'boolean' ? { kind: 'bool' } : { kind: 'str', def: '' }, b.inputs?.[p.id]);
+        if (p.kind === 'arg')
+          add(p.id, p.type === 'boolean' ? { kind: 'bool' } : { kind: 'str', def: '' }, b.inputs?.[p.id]);
   } else {
     if (b.fields) state.fields = { ...b.fields };
     for (const [name, arg] of Object.entries(SPEC_BY_OP.get(b.op)?.args ?? {})) {
@@ -58,7 +73,10 @@ function blockState(b: BlockNode, procs: readonly ProcDef[]): State {
 }
 
 export function stackState(blocks: readonly BlockNode[], procs: readonly ProcDef[]): State | null {
-  return blocks.reduceRight<State | null>((next, b) => ({ ...blockState(b, procs), ...(next ? { next: { block: next } } : {}) }), null);
+  return blocks.reduceRight<State | null>(
+    (next, b) => ({ ...blockState(b, procs), ...(next ? { next: { block: next } } : {}) }),
+    null,
+  );
 }
 
 /**
@@ -90,7 +108,8 @@ export function paletteState(op: string, fields?: Record<string, string>): State
   }
   return withoutId(blockState(node, []));
 }
-export const paletteCall = (proc: ProcDef): State => withoutId(blockState({ id: '', op: PROC_CALL, fields: { PROC: proc.id } }, [proc]));
+export const paletteCall = (proc: ProcDef): State =>
+  withoutId(blockState({ id: '', op: PROC_CALL, fields: { PROC: proc.id } }, [proc]));
 
 // ---- Blockly → our tree ----
 
@@ -106,13 +125,18 @@ export function readBlock(b: Blockly.Block, procs: Map<string, ProcDef>): BlockN
     if (b.type === PROC_DEF) return node;
   }
   for (const inp of b.inputList) {
-    for (const f of inp.fieldRow) if (f.name && f.SERIALIZABLE) (node.fields ??= {})[f.name] = String(f.getValue() ?? '');
+    for (const f of inp.fieldRow)
+      if (f.name && f.SERIALIZABLE) (node.fields ??= {})[f.name] = String(f.getValue() ?? '');
     if (!inp.connection) continue;
     const child = inp.connection.targetBlock();
     if (inp.type === Blockly.inputs.inputTypes.STATEMENT) (node.stacks ??= {})[inp.name] = readStack(child, procs);
     else
       (node.inputs ??= {})[inp.name] =
-        !child || child.isInsertionMarker() ? null : child.isShadow() ? String(child.getFieldValue(SLOT_FIELD) ?? '') : readBlock(child, procs);
+        !child || child.isInsertionMarker()
+          ? null
+          : child.isShadow()
+            ? String(child.getFieldValue(SLOT_FIELD) ?? '')
+            : readBlock(child, procs);
   }
   return node;
 }
@@ -123,7 +147,11 @@ export function readStack(first: Blockly.Block | null, procs: Map<string, ProcDe
   return out;
 }
 
-export function fromWorkspace(ws: Blockly.WorkspaceSvg): { scripts: Script[]; notes: Note[]; procs: Map<string, ProcDef> } {
+export function fromWorkspace(ws: Blockly.WorkspaceSvg): {
+  scripts: Script[];
+  notes: Note[];
+  procs: Map<string, ProcDef>;
+} {
   const procs = new Map<string, ProcDef>();
   const ours = (x: number): number => Math.round(ws.RTL ? -x : x) || 0;
   const scripts = ws
@@ -136,7 +164,14 @@ export function fromWorkspace(ws: Blockly.WorkspaceSvg): { scripts: Script[]; no
   const notes = ws.getTopComments().map((c): Note => {
     const { x, y } = c.getRelativeToSurfaceXY();
     const { width, height } = c.getSize();
-    return { id: c.id, x: ours(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), text: c.getText() };
+    return {
+      id: c.id,
+      x: ours(x),
+      y: Math.round(y),
+      width: Math.round(width),
+      height: Math.round(height),
+      text: c.getText(),
+    };
   });
   return { scripts, notes, procs };
 }

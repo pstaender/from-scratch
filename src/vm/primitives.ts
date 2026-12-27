@@ -1,7 +1,19 @@
 import { OTHER_SCRIPTS, PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type BlockNode, type RotationStyle, type Scalar } from '../model/types';
 import type { EffectName } from './actor';
-import { clamp, compare, listIndex, mathop, parseColor, pickRandom, rgbToHsv, toBool, toNum, toStr, wrapDirection } from './values';
+import {
+  clamp,
+  compare,
+  listIndex,
+  mathop,
+  parseColor,
+  pickRandom,
+  rgbToHsv,
+  toBool,
+  toNum,
+  toStr,
+  wrapDirection,
+} from './values';
 import { StopProcedure, StopThread, type Run, type Thread } from './vm';
 
 /** What each block does. Commands that take time are generators; the rest just act. */
@@ -22,7 +34,7 @@ function* glide(t: Thread, secs: number, to: { x: number; y: number } | null): R
   const { x, y } = t.actor;
   const [tx, ty] = [to.x, to.y];
   const start = t.vm.now();
-  for (let f = 0; f < 1; ) {
+  for (let f = 0; f < 1;) {
     f = secs > 0 ? Math.min(1, (t.vm.now() - start) / (secs * 1000)) : 1;
     t.vm.moveTo(t.actor, x + (tx - x) * f, y + (ty - y) * f);
     if (f < 1) yield 'wait';
@@ -58,7 +70,8 @@ function switchBackdrop(t: Thread, v: Scalar): Thread[] {
   if (!names.includes(toStr(v))) {
     if (v === 'next backdrop') i = stage.costume + 1;
     if (v === 'previous backdrop') i = stage.costume - 1;
-    if (v === 'random backdrop') i = (stage.costume + 1 + Math.floor(Math.random() * Math.max(1, names.length - 1))) % names.length;
+    if (v === 'random backdrop')
+      i = (stage.costume + 1 + Math.floor(Math.random() * Math.max(1, names.length - 1))) % names.length;
   }
   return i === null ? [] : t.vm.setBackdrop(i);
 }
@@ -94,7 +107,9 @@ function playSound(t: Thread, b: BlockNode): { done: boolean } | null {
   const sounds = t.actor.def.sounds;
   const v = t.value(b, 'SOUND');
   const n = toNum(v);
-  const sound = sounds.find((s) => s.name === toStr(v)) ?? (n ? sounds[(((n - 1) % sounds.length) + sounds.length) % sounds.length] : undefined);
+  const sound =
+    sounds.find((s) => s.name === toStr(v)) ??
+    (n ? sounds[(((n - 1) % sounds.length) + sounds.length) % sounds.length] : undefined);
   return sound ? t.vm.audio.play(t.actor, sound) : null;
 }
 
@@ -136,7 +151,11 @@ export const COMMANDS: Record<string, Command> = {
     const name = t.str(b, 'TOWARDS');
     const p = spot(t, name);
     if (!p) return;
-    t.actor.direction = wrapDirection(name === 'random position' ? Math.round(Math.random() * 360) : 90 - Math.atan2(p.y - t.actor.y, p.x - t.actor.x) / RAD);
+    t.actor.direction = wrapDirection(
+      name === 'random position'
+        ? Math.round(Math.random() * 360)
+        : 90 - Math.atan2(p.y - t.actor.y, p.x - t.actor.x) / RAD,
+    );
     t.vm.redraw();
   },
   motion_changex: (t, b) => t.vm.moveTo(t.actor, t.actor.x + t.num(b, 'DX'), t.actor.y),
@@ -161,7 +180,8 @@ export const COMMANDS: Record<string, Command> = {
     if (hit.y) dy = hit.y * Math.max(0.2, Math.abs(dy));
     a.direction = wrapDirection(90 - Math.atan2(dy, dx) / RAD);
     const b = t.vm.renderer.bounds(a);
-    const fix = (lo: number, hi: number, edge: number) => (hi - lo > edge * 2 ? 0 : Math.max(0, -edge - lo) - Math.max(0, hi - edge));
+    const fix = (lo: number, hi: number, edge: number) =>
+      hi - lo > edge * 2 ? 0 : Math.max(0, -edge - lo) - Math.max(0, hi - edge);
     t.vm.moveTo(a, a.x + fix(b.left, b.right, STAGE_W / 2), a.y + fix(b.bottom, b.top, STAGE_H / 2));
   },
   motion_rotationstyle: (t, b) => {
@@ -175,7 +195,10 @@ export const COMMANDS: Record<string, Command> = {
   looks_sayfor: (t, b) => speakFor(t, b, false),
   looks_thinkfor: (t, b) => speakFor(t, b, true),
   looks_switchcostume: (t, b) => {
-    const i = pickCostume(t.actor.def.costumes.map((c) => c.name), t.value(b, 'COSTUME'));
+    const i = pickCostume(
+      t.actor.def.costumes.map((c) => c.name),
+      t.value(b, 'COSTUME'),
+    );
     if (i !== null) t.vm.setCostume(t.actor, i);
   },
   looks_nextcostume: (t) => t.vm.setCostume(t.actor, t.actor.costume + 1),
@@ -203,7 +226,10 @@ export const COMMANDS: Record<string, Command> = {
   },
   looks_gotofrontback: (t, b) => t.vm.setLayer(t.actor, t.field(b, 'LAYER') === 'front' ? Infinity : 1),
   looks_golayers: (t, b) =>
-    t.vm.setLayer(t.actor, t.vm.actors.indexOf(t.actor) + (t.field(b, 'DIRECTION') === 'forward' ? 1 : -1) * Math.round(t.num(b, 'NUM'))),
+    t.vm.setLayer(
+      t.actor,
+      t.vm.actors.indexOf(t.actor) + (t.field(b, 'DIRECTION') === 'forward' ? 1 : -1) * Math.round(t.num(b, 'NUM')),
+    ),
 
   // Sound
   sound_play: (t, b) => void playSound(t, b),
@@ -355,7 +381,8 @@ export const COMMANDS: Record<string, Command> = {
     const script = t.actor.def.scripts.find((s) => s.blocks[0]?.op === PROC_DEF && s.blocks[0].fields?.PROC === id);
     if (!proc || !script) return;
     const params: Record<string, Scalar> = {};
-    for (const p of proc.parts) if (p.kind === 'arg') params[p.name] = p.type === 'boolean' ? t.bool(b, p.id) : t.value(b, p.id);
+    for (const p of proc.parts)
+      if (p.kind === 'arg') params[p.name] = p.type === 'boolean' ? t.bool(b, p.id) : t.value(b, p.id);
     const outer = t.params;
     const warp = proc.warp || t.warp > 0;
     t.params = params;
@@ -375,9 +402,16 @@ export const COMMANDS: Record<string, Command> = {
   },
 };
 
-const num = (f: (a: number, b: number) => number): Reporter => (t, b) => f(t.num(b, 'A'), t.num(b, 'B'));
-const cmp = (f: (c: number) => boolean): Reporter => (t, b) => f(compare(t.value(b, 'A'), t.value(b, 'B')));
-const numberName = (index: number, name: string | undefined, prop: string): Scalar => (prop === 'number' ? index + 1 : (name ?? ''));
+const num =
+  (f: (a: number, b: number) => number): Reporter =>
+  (t, b) =>
+    f(t.num(b, 'A'), t.num(b, 'B'));
+const cmp =
+  (f: (c: number) => boolean): Reporter =>
+  (t, b) =>
+    f(compare(t.value(b, 'A'), t.value(b, 'B')));
+const numberName = (index: number, name: string | undefined, prop: string): Scalar =>
+  prop === 'number' ? index + 1 : (name ?? '');
 
 export const REPORTERS: Record<string, Reporter> = {
   motion_x: (t) => t.actor.x,
@@ -400,7 +434,12 @@ export const REPORTERS: Record<string, Reporter> = {
   },
   sensing_touchingcolor: (t, b) => t.vm.renderer.touchingColor(t.actor, t.vm.actors, parseColor(t.value(b, 'COLOR'))),
   sensing_coloristouching: (t, b) =>
-    t.vm.renderer.touchingColor(t.actor, t.vm.actors, parseColor(t.value(b, 'COLOR2')), parseColor(t.value(b, 'COLOR'))),
+    t.vm.renderer.touchingColor(
+      t.actor,
+      t.vm.actors,
+      parseColor(t.value(b, 'COLOR2')),
+      parseColor(t.value(b, 'COLOR')),
+    ),
   sensing_distance: (t, b) => {
     const p = spot(t, t.str(b, 'OBJECT'));
     return p ? Math.hypot(p.x - t.actor.x, p.y - t.actor.y) : 10000;
@@ -420,13 +459,22 @@ export const REPORTERS: Record<string, Reporter> = {
     if (!a) return 0;
     const prop = t.field(b, 'PROPERTY');
     switch (prop) {
-      case 'x position': return a.x;
-      case 'y position': return a.y;
-      case 'direction': return a.direction;
-      case 'costume #': case 'backdrop #': return a.costume + 1;
-      case 'costume name': case 'backdrop name': return a.currentCostume?.name ?? '';
-      case 'size': return Math.round(a.size);
-      case 'volume': return a.volume;
+      case 'x position':
+        return a.x;
+      case 'y position':
+        return a.y;
+      case 'direction':
+        return a.direction;
+      case 'costume #':
+      case 'backdrop #':
+        return a.costume + 1;
+      case 'costume name':
+      case 'backdrop name':
+        return a.currentCostume?.name ?? '';
+      case 'size':
+        return Math.round(a.size);
+      case 'volume':
+        return a.volume;
       default: {
         const v = a.def.variables.find((x) => x.name === prop);
         return v ? (a.vars.get(v.id) ?? 0) : 0;
@@ -436,13 +484,20 @@ export const REPORTERS: Record<string, Reporter> = {
   sensing_current: (t, b) => {
     const d = new Date();
     switch (t.field(b, 'WHAT')) {
-      case 'year': return d.getFullYear();
-      case 'month': return d.getMonth() + 1;
-      case 'date': return d.getDate();
-      case 'day of week': return d.getDay() + 1;
-      case 'hour': return d.getHours();
-      case 'minute': return d.getMinutes();
-      default: return d.getSeconds();
+      case 'year':
+        return d.getFullYear();
+      case 'month':
+        return d.getMonth() + 1;
+      case 'date':
+        return d.getDate();
+      case 'day of week':
+        return d.getDay() + 1;
+      case 'hour':
+        return d.getHours();
+      case 'minute':
+        return d.getMinutes();
+      default:
+        return d.getSeconds();
     }
   },
   sensing_dayssince: () => (Date.now() - new Date(2000, 0, 1).getTime()) / 86_400_000,

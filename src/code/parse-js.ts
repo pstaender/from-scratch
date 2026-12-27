@@ -1,7 +1,14 @@
 import { parse, type AnyNode, type Comment, type Expression, type Pattern, type Statement, type Node } from 'acorn';
 import {
-  CodeError, NO_REFRESH, addComment, numberText,
-  type BinOp, type Expr, type Param, type Program, type Stmt,
+  CodeError,
+  NO_REFRESH,
+  addComment,
+  numberText,
+  type BinOp,
+  type Expr,
+  type Param,
+  type Program,
+  type Stmt,
 } from './syntax';
 
 const fail = (message: string, n: { start: number; end: number }): never => {
@@ -10,8 +17,21 @@ const fail = (message: string, n: { start: number; end: number }): never => {
 const at = (n: Node) => ({ from: n.start, to: n.end });
 
 const BIN: Record<string, BinOp> = {
-  '+': '+', '-': '-', '*': '*', '/': '/', '%': '%', '<': '<', '>': '>', '<=': '<=', '>=': '>=',
-  '==': '==', '===': '==', '!=': '!=', '!==': '!=', '&&': '&&', '||': '||',
+  '+': '+',
+  '-': '-',
+  '*': '*',
+  '/': '/',
+  '%': '%',
+  '<': '<',
+  '>': '>',
+  '<=': '<=',
+  '>=': '>=',
+  '==': '==',
+  '===': '==',
+  '!=': '!=',
+  '!==': '!=',
+  '&&': '&&',
+  '||': '||',
 };
 
 function dotted(n: AnyNode): string | null {
@@ -49,8 +69,11 @@ function expr(n: Expression | AnyNode): Expr {
     }
     case 'ArrayExpression':
       return {
-        ...r, t: 'list',
-        items: n.elements.map((e) => (!e || e.type === 'SpreadElement' ? fail('Only plain values can go in a list.', e ?? n) : expr(e))),
+        ...r,
+        t: 'list',
+        items: n.elements.map((e) =>
+          !e || e.type === 'SpreadElement' ? fail('Only plain values can go in a list.', e ?? n) : expr(e),
+        ),
       };
     case 'UnaryExpression':
       if (n.operator === '!') return { ...r, t: 'not', a: expr(n.argument) };
@@ -68,9 +91,12 @@ function expr(n: Expression | AnyNode): Expr {
       if (n.property.type === 'Identifier') return { ...r, t: 'prop', obj: expr(n.object), name: n.property.name };
       break;
     case 'CallExpression': {
-      const args = n.arguments.map((a) => (a.type === 'SpreadElement' ? fail('Spread (...) has no matching block.', a) : a));
+      const args = n.arguments.map((a) =>
+        a.type === 'SpreadElement' ? fail('Spread (...) has no matching block.', a) : a,
+      );
       const name = dotted(n.callee);
-      if (name && (n.callee.type === 'Identifier' || NAMESPACES.test(name))) return { ...r, t: 'call', fn: name, args: args.map(expr) };
+      if (name && (n.callee.type === 'Identifier' || NAMESPACES.test(name)))
+        return { ...r, t: 'call', fn: name, args: args.map(expr) };
       if (n.callee.type === 'MemberExpression' && !n.callee.computed && n.callee.property.type === 'Identifier')
         return { ...r, t: 'method', obj: expr(n.callee.object), name: n.callee.property.name, args: args.map(expr) };
       break;
@@ -90,7 +116,14 @@ const body = (n: Statement): Stmt[] => (n.type === 'BlockStatement' ? n.body.fla
 function assign(n: AnyNode): Stmt {
   const r = at(n);
   if (n.type === 'UpdateExpression' && n.argument.type === 'Identifier')
-    return { ...r, t: 'assign', name: n.argument.name, op: n.operator === '++' ? '+=' : '-=', value: { ...r, t: 'num', v: '1' }, declare: false };
+    return {
+      ...r,
+      t: 'assign',
+      name: n.argument.name,
+      op: n.operator === '++' ? '+=' : '-=',
+      value: { ...r, t: 'num', v: '1' },
+      declare: false,
+    };
   if (n.type === 'AssignmentExpression') {
     if (n.left.type === 'MemberExpression' && n.left.computed && n.operator === '=')
       return { ...r, t: 'setIndex', obj: expr(n.left.object), index: expr(n.left.property), value: expr(n.right) };
@@ -105,7 +138,11 @@ function declarations(n: AnyNode): Stmt[] {
   return n.declarations.map((d) => {
     if (d.id.type !== 'Identifier') return fail('Declare one variable at a time.', d);
     return {
-      ...at(d), t: 'assign', name: d.id.name, op: '=', declare: true,
+      ...at(d),
+      t: 'assign',
+      name: d.id.name,
+      op: '=',
+      declare: true,
       value: d.init ? expr(d.init) : { ...at(d), t: 'num', v: '0' },
     } satisfies Stmt;
   });
@@ -134,9 +171,14 @@ function statement(n: AnyNode): Stmt[] {
       return [{ ...r, t: 'return' }];
     case 'BreakStatement':
     case 'ContinueStatement':
-      return fail(`There is no block for "${n.type === 'BreakStatement' ? 'break' : 'continue'}". Put the condition in the loop instead.`, n);
+      return fail(
+        `There is no block for "${n.type === 'BreakStatement' ? 'break' : 'continue'}". Put the condition in the loop instead.`,
+        n,
+      );
     case 'IfStatement':
-      return [{ ...r, t: 'if', test: expr(n.test), then: body(n.consequent), else: n.alternate ? body(n.alternate) : null }];
+      return [
+        { ...r, t: 'if', test: expr(n.test), then: body(n.consequent), else: n.alternate ? body(n.alternate) : null },
+      ];
     case 'WhileStatement':
       return [{ ...r, t: 'while', test: expr(n.test), body: body(n.body) }];
     case 'ForStatement': {
@@ -146,9 +188,19 @@ function statement(n: AnyNode): Stmt[] {
       const first = init[0];
       const step = update[0];
       if (
-        init.length === 1 && first?.t === 'assign' && first.value.t === 'num' && first.value.v === '0' &&
-        test.t === 'bin' && test.op === '<' && test.a.t === 'name' && test.a.v === first.name &&
-        step?.t === 'assign' && step.name === first.name && step.op === '+=' && step.value.t === 'num' && step.value.v === '1'
+        init.length === 1 &&
+        first?.t === 'assign' &&
+        first.value.t === 'num' &&
+        first.value.v === '0' &&
+        test.t === 'bin' &&
+        test.op === '<' &&
+        test.a.t === 'name' &&
+        test.a.v === first.name &&
+        step?.t === 'assign' &&
+        step.name === first.name &&
+        step.op === '+=' &&
+        step.value.t === 'num' &&
+        step.value.v === '1'
       )
         return [{ ...r, t: 'count', name: first.name, start: null, end: test.b, step: null, body: body(n.body) }];
       return [{ ...r, t: 'for', init, test, update, body: body(n.body) }];
@@ -156,19 +208,31 @@ function statement(n: AnyNode): Stmt[] {
     case 'FunctionDeclaration': {
       const warp = n.body.body.some((s) => s.type === 'ExpressionStatement' && s.directive === NO_REFRESH.js);
       const inner = n.body.body.filter((s) => !(s.type === 'ExpressionStatement' && s.directive));
-      return [{ ...r, t: 'func', name: n.id?.name ?? '', params: params(n.params), warp, body: inner.flatMap(statement) }];
+      return [
+        { ...r, t: 'func', name: n.id?.name ?? '', params: params(n.params), warp, body: inner.flatMap(statement) },
+      ];
     }
     case 'ExpressionStatement': {
       let e: AnyNode = n.expression;
-      while (e.type === 'AwaitExpression' || e.type === 'ParenthesizedExpression') e = e.type === 'AwaitExpression' ? e.argument : e.expression;
+      while (e.type === 'AwaitExpression' || e.type === 'ParenthesizedExpression')
+        e = e.type === 'AwaitExpression' ? e.argument : e.expression;
       if (e.type === 'AssignmentExpression' || e.type === 'UpdateExpression') return [{ ...assign(e), ...r }];
       const last = e.type === 'CallExpression' ? e.arguments.at(-1) : undefined;
-      if (e.type === 'CallExpression' && e.callee.type === 'Identifier' && (last?.type === 'ArrowFunctionExpression' || last?.type === 'FunctionExpression')) {
+      if (
+        e.type === 'CallExpression' &&
+        e.callee.type === 'Identifier' &&
+        (last?.type === 'ArrowFunctionExpression' || last?.type === 'FunctionExpression')
+      ) {
         const b = last.body;
-        return [{
-          ...r, t: 'hat', fn: e.callee.name, args: e.arguments.slice(0, -1).map(expr),
-          body: b.type === 'BlockStatement' ? b.body.flatMap(statement) : [{ ...at(b), t: 'expr', e: expr(b) }],
-        }];
+        return [
+          {
+            ...r,
+            t: 'hat',
+            fn: e.callee.name,
+            args: e.arguments.slice(0, -1).map(expr),
+            body: b.type === 'BlockStatement' ? b.body.flatMap(statement) : [{ ...at(b), t: 'expr', e: expr(b) }],
+          },
+        ];
       }
       return [{ ...r, t: 'expr', e: expr(e) }];
     }
@@ -180,13 +244,24 @@ function statement(n: AnyNode): Stmt[] {
 const commentText = (c: Comment): string =>
   c.type === 'Line'
     ? c.value.replace(/^ /, '').trimEnd()
-    : c.value.split('\n').map((l) => l.replace(/^\s*\*? ?/, '').trimEnd()).join('\n').trim();
+    : c.value
+        .split('\n')
+        .map((l) => l.replace(/^\s*\*? ?/, '').trimEnd())
+        .join('\n')
+        .trim();
 
 const bodies = (s: Stmt): Stmt[][] => {
   switch (s.t) {
-    case 'if': return s.else ? [s.then, s.else] : [s.then];
-    case 'while': case 'count': case 'for': case 'func': case 'hat': return [s.body];
-    default: return [];
+    case 'if':
+      return s.else ? [s.then, s.else] : [s.then];
+    case 'while':
+    case 'count':
+    case 'for':
+    case 'func':
+    case 'hat':
+      return [s.body];
+    default:
+      return [];
   }
 };
 
@@ -196,7 +271,10 @@ export function parseJs(source: string): Program {
   let ast;
   try {
     ast = parse(source, {
-      ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true,
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      allowAwaitOutsideFunction: true,
+      allowReturnOutsideFunction: true,
       onComment: comments,
     });
   } catch (e) {
@@ -211,8 +289,13 @@ export function parseJs(source: string): Program {
   for (const c of comments) {
     const prev = groups.at(-1);
     const ownLine = !source.slice(source.lastIndexOf('\n', c.start - 1) + 1, c.start).trim();
-    if (prev && ownLine && !source.slice(prev.to, c.start).trim() && newlines(prev.to, c.start) === 1 &&
-        !source.slice(source.lastIndexOf('\n', prev.from - 1) + 1, prev.from).trim()) {
+    if (
+      prev &&
+      ownLine &&
+      !source.slice(prev.to, c.start).trim() &&
+      newlines(prev.to, c.start) === 1 &&
+      !source.slice(source.lastIndexOf('\n', prev.from - 1) + 1, prev.from).trim()
+    ) {
       prev.to = c.end;
       prev.text += `\n${commentText(c)}`;
     } else groups.push({ from: c.start, to: c.end, text: commentText(c) });
@@ -223,11 +306,13 @@ export function parseJs(source: string): Program {
     if (inside) {
       const inner = bodies(inside);
       // Pick the branch that has a statement next to the comment.
-      const branch = inner.findLast((b) => b.length && b[0]!.from <= c.from) ?? inner.find((b) => b.length && c.to <= b[0]!.from);
+      const branch =
+        inner.findLast((b) => b.length && b[0]!.from <= c.from) ?? inner.find((b) => b.length && c.to <= b[0]!.from);
       if (!branch) return addComment(inside, c.text);
       const between = c.to <= branch[0]!.from ? source.slice(c.to, branch[0]!.from) : '';
       // Before the opening brace, or on its line: it describes the whole statement.
-      if (between.includes('{') || (between && !newlines(source.lastIndexOf('{', c.from), c.from))) return addComment(inside, c.text);
+      if (between.includes('{') || (between && !newlines(source.lastIndexOf('{', c.from), c.from)))
+        return addComment(inside, c.text);
       return place(c, branch, inside);
     }
     const prev = list.findLast((s) => s.to <= c.from);

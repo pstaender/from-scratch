@@ -3,29 +3,69 @@ import { useTranslation } from 'react-i18next';
 import { t as translate } from '../i18n';
 import { newTarget } from '../model/factory';
 import { uid, type Costume, type RotationStyle, type Target } from '../model/types';
-import { addCostume, addSprite, deleteSprite, duplicateSprite, renameSprite, reorderSprites, selectTarget, set, setTab, updateTarget, useApp, useTarget } from '../store/store';
+import {
+  addCostume,
+  addSprite,
+  deleteSprite,
+  duplicateSprite,
+  renameSprite,
+  reorderSprites,
+  selectTarget,
+  set,
+  setTab,
+  updateTarget,
+  useApp,
+  useTarget,
+} from '../store/store';
 import { costumeUrl } from '../vm/images';
 import { openDialog } from './dialogs';
 import { pickFiles, readCostume } from './files';
 import { Icon, IconButton } from './Icon';
 
 export const emptyCostume = (name: string): Costume => ({
-  id: uid(), name, format: 'svg', data: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>', width: 1, height: 1, cx: 0, cy: 0,
+  id: uid(),
+  name,
+  format: 'svg',
+  data: '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" viewBox="0 0 1 1"/>',
+  width: 1,
+  height: 1,
+  cx: 0,
+  cy: 0,
 });
 
 /** Text box that commits on Enter or when left. */
-export function Field({ label, value, onCommit, number, disabled }: { label: string; value: string; onCommit: (v: string) => void; number?: boolean; disabled?: boolean }) {
+export function Field({
+  label,
+  value,
+  onCommit,
+  number,
+  disabled,
+}: {
+  label: string;
+  value: string;
+  onCommit: (v: string) => void;
+  number?: boolean;
+  disabled?: boolean;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
-    if (draft !== null && draft !== value && (!number || (draft.trim() && Number.isFinite(Number(draft))))) onCommit(draft);
+    if (draft !== null && draft !== value && (!number || (draft.trim() && Number.isFinite(Number(draft)))))
+      onCommit(draft);
     setDraft(null);
   };
   return (
     <label className={number ? 'field number' : 'field'}>
       <span>{label}</span>
       <input
-        value={draft ?? value} disabled={disabled} inputMode={number ? 'decimal' : undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setDraft(null); }}
+        value={draft ?? value}
+        disabled={disabled}
+        inputMode={number ? 'decimal' : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if (e.key === 'Escape') setDraft(null);
+        }}
       />
     </label>
   );
@@ -34,7 +74,11 @@ export function Field({ label, value, onCommit, number, disabled }: { label: str
 function SpriteInfo({ t }: { t: Target }) {
   const { t: tr } = useTranslation();
   const change = (patch: Partial<Target>) => updateTarget(t.id, patch);
-  const styles: [RotationStyle, string][] = [['all around', tr('All around')], ['left-right', tr('Left / right')], ["don't rotate", tr("Don't rotate")]];
+  const styles: [RotationStyle, string][] = [
+    ['all around', tr('All around')],
+    ['left-right', tr('Left / right')],
+    ["don't rotate", tr("Don't rotate")],
+  ];
   return (
     <div className="sprite-info">
       <Field label={tr('Sprite')} value={t.name} onCommit={(v) => renameSprite(t.id, v)} />
@@ -42,24 +86,57 @@ function SpriteInfo({ t }: { t: Target }) {
       <Field label="y" number value={String(Math.round(t.y))} onCommit={(v) => change({ y: Number(v) })} />
       <div className="show" role="group" aria-label={tr('Show')}>
         <IconButton icon="eye" label={tr('Show sprite')} active={t.visible} onClick={() => change({ visible: true })} />
-        <IconButton icon="hide" label={tr('Hide sprite')} active={!t.visible} onClick={() => change({ visible: false })} />
+        <IconButton
+          icon="hide"
+          label={tr('Hide sprite')}
+          active={!t.visible}
+          onClick={() => change({ visible: false })}
+        />
       </div>
-      <Field label={tr('Size')} number value={String(Math.round(t.size))} onCommit={(v) => change({ size: Math.max(1, Number(v)) })} />
-      <Field label={tr('Direction')} number value={String(Math.round(t.direction))} onCommit={(v) => change({ direction: ((((Number(v) + 179) % 360) + 360) % 360) - 179 })} />
-      <label className="field"><span>{tr('Turning')}</span>
+      <Field
+        label={tr('Size')}
+        number
+        value={String(Math.round(t.size))}
+        onCommit={(v) => change({ size: Math.max(1, Number(v)) })}
+      />
+      <Field
+        label={tr('Direction')}
+        number
+        value={String(Math.round(t.direction))}
+        onCommit={(v) => change({ direction: ((((Number(v) + 179) % 360) + 360) % 360) - 179 })}
+      />
+      <label className="field">
+        <span>{tr('Turning')}</span>
         <select value={t.rotationStyle} onChange={(e) => change({ rotationStyle: e.target.value as RotationStyle })}>
-          {styles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {styles.map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
         </select>
       </label>
     </div>
   );
 }
 
-export function AddMenu({ label, items }: { label: string; items: { icon: Parameters<typeof Icon>[0]['name']; label: string; run: () => void }[] }) {
+export function AddMenu({
+  label,
+  items,
+}: {
+  label: string;
+  items: { icon: Parameters<typeof Icon>[0]['name']; label: string; run: () => void }[];
+}) {
   return (
     <div className="add-menu">
-      <div className="more">{items.slice(1).map((i) => <IconButton key={i.label} icon={i.icon} label={i.label} onClick={i.run} />)}</div>
-      <button className="add" title={items[0]!.label} aria-label={items[0]!.label} onClick={items[0]!.run}><Icon name="plus" size={22} /><span>{label}</span></button>
+      <div className="more">
+        {items.slice(1).map((i) => (
+          <IconButton key={i.label} icon={i.icon} label={i.label} onClick={i.run} />
+        ))}
+      </div>
+      <button className="add" title={items[0]!.label} aria-label={items[0]!.label} onClick={items[0]!.run}>
+        <Icon name="plus" size={22} />
+        <span>{label}</span>
+      </button>
     </div>
   );
 }
@@ -103,12 +180,22 @@ export function SpritesPane() {
   return (
     <section className="sprites-pane" aria-label={tr('Sprites')}>
       <div className="sprites">
-        {target.isStage ? <p className="sprite-info hint">{tr('The stage is selected. It has backdrops instead of costumes, and no motion blocks.')}</p> : <SpriteInfo t={target} />}
+        {target.isStage ? (
+          <p className="sprite-info hint">
+            {tr('The stage is selected. It has backdrops instead of costumes, and no motion blocks.')}
+          </p>
+        ) : (
+          <SpriteInfo t={target} />
+        )}
         <ul className="sprite-list">
           {targets.slice(1).map((t) => (
             <li
-              key={t.id} draggable className={t.id === target.id ? 'selected' : ''}
-              onDragStart={() => setDragging(t.id)} onDragOver={(e) => dragging && e.preventDefault()} onDrop={() => dragging && reorderSprites(dragging, t.id)}
+              key={t.id}
+              draggable
+              className={t.id === target.id ? 'selected' : ''}
+              onDragStart={() => setDragging(t.id)}
+              onDragOver={(e) => dragging && e.preventDefault()}
+              onDrop={() => dragging && reorderSprites(dragging, t.id)}
             >
               <button className="tile" aria-pressed={t.id === target.id} onClick={() => selectTarget(t.id)}>
                 <img src={costumeUrl(t.costumes[t.costume] ?? t.costumes[0]!)} alt="" draggable={false} />
@@ -116,8 +203,16 @@ export function SpritesPane() {
               </button>
               {t.id === target.id && (
                 <span className="tile-actions">
-                  <IconButton icon="copy" label={tr('Duplicate {{name}}', { name: t.name })} onClick={() => duplicateSprite(t.id)} />
-                  <IconButton icon="trash" label={tr('Delete {{name}}', { name: t.name })} onClick={() => confirm(tr('Delete "{{name}}"?', { name: t.name })) && deleteSprite(t.id)} />
+                  <IconButton
+                    icon="copy"
+                    label={tr('Duplicate {{name}}', { name: t.name })}
+                    onClick={() => duplicateSprite(t.id)}
+                  />
+                  <IconButton
+                    icon="trash"
+                    label={tr('Delete {{name}}', { name: t.name })}
+                    onClick={() => confirm(tr('Delete "{{name}}"?', { name: t.name })) && deleteSprite(t.id)}
+                  />
                 </span>
               )}
             </li>
@@ -126,7 +221,11 @@ export function SpritesPane() {
         <AddMenu
           label={tr('Sprite')}
           items={[
-            { icon: 'shapes', label: tr('Choose a Sprite'), run: () => openDialog({ kind: 'library', what: 'sprites' }) },
+            {
+              icon: 'shapes',
+              label: tr('Choose a Sprite'),
+              run: () => openDialog({ kind: 'library', what: 'sprites' }),
+            },
             { icon: 'brush', label: tr('Paint a sprite'), run: paintSprite },
             { icon: 'upload', label: tr('Upload a sprite picture'), run: () => void uploadSprite() },
           ]}
@@ -142,8 +241,23 @@ export function SpritesPane() {
         <AddMenu
           label={tr('Backdrop')}
           items={[
-            { icon: 'shapes', label: tr('Choose a Backdrop'), run: () => { selectTarget(stage.id); openDialog({ kind: 'library', what: 'costumes' }); } },
-            { icon: 'brush', label: tr('Paint a backdrop'), run: () => { selectTarget(stage.id); addCostume(stage.id, emptyCostume('backdrop1')); setTab('costumes'); } },
+            {
+              icon: 'shapes',
+              label: tr('Choose a Backdrop'),
+              run: () => {
+                selectTarget(stage.id);
+                openDialog({ kind: 'library', what: 'costumes' });
+              },
+            },
+            {
+              icon: 'brush',
+              label: tr('Paint a backdrop'),
+              run: () => {
+                selectTarget(stage.id);
+                addCostume(stage.id, emptyCostume('backdrop1'));
+                setTab('costumes');
+              },
+            },
             { icon: 'upload', label: tr('Upload a backdrop'), run: () => void uploadCostumes(stage.id) },
           ]}
         />

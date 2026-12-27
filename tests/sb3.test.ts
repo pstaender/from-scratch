@@ -10,7 +10,14 @@ describe('.sb3 import', () => {
   it('reads sprites, scripts, custom blocks, comments and data', async () => {
     const { project, warnings } = await load();
     const walker = project.targets[1]!;
-    expect(walker).toMatchObject({ name: 'Walker', x: 12, y: -8, size: 80, direction: 45, rotationStyle: 'left-right' });
+    expect(walker).toMatchObject({
+      name: 'Walker',
+      x: 12,
+      y: -8,
+      size: 80,
+      direction: 45,
+      rotationStyle: 'left-right',
+    });
     expect(walker.lists[0]).toMatchObject({ name: 'bag', value: ['a', 2] });
     expect(project.monitors[0]).toMatchObject({ op: 'data_variable', param: 'v1' });
     expect(warnings).toEqual(['Blocks that could not be imported (1): music_playDrumForBeats.']);
@@ -38,9 +45,12 @@ total_points;
   it('produces code that compiles again', async () => {
     const { project } = await load();
     const walker = project.targets[1]!;
-    for (const lang of ['js', 'py'] as const) expect(compile(printTarget(project, walker, lang).code, project, walker, lang)).toMatchObject({ ok: true });
+    for (const lang of ['js', 'py'] as const)
+      expect(compile(printTarget(project, walker, lang).code, project, walker, lang)).toMatchObject({ ok: true });
   });
   it('explains files it cannot read', async () => {
-    await expect(importSb3(new Uint8Array([1, 2, 3]), 'x', () => Promise.reject(new Error()))).rejects.toThrow('not a readable .sb3');
+    await expect(importSb3(new Uint8Array([1, 2, 3]), 'x', () => Promise.reject(new Error()))).rejects.toThrow(
+      'not a readable .sb3',
+    );
   });
 });

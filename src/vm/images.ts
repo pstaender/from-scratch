@@ -4,7 +4,8 @@ import type { Costume } from '../model/types';
 const cache = new Map<string, HTMLImageElement>();
 
 export const svgUrl = (svg: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-export const costumeUrl = (c: Pick<Costume, 'format' | 'data'>): string => (c.format === 'svg' ? svgUrl(c.data) : c.data);
+export const costumeUrl = (c: Pick<Costume, 'format' | 'data'>): string =>
+  c.format === 'svg' ? svgUrl(c.data) : c.data;
 
 /** The image if it has been decoded; otherwise starts decoding and returns null. */
 export function costumeImage(c: Costume, onReady?: () => void): HTMLImageElement | null {

@@ -2,7 +2,13 @@ import type { Costume, Project, RotationStyle, Scalar, Target } from '../model/t
 
 export type EffectName = 'color' | 'fisheye' | 'whirl' | 'pixelate' | 'mosaic' | 'brightness' | 'ghost';
 export const noEffects = (): Record<EffectName, number> => ({
-  color: 0, fisheye: 0, whirl: 0, pixelate: 0, mosaic: 0, brightness: 0, ghost: 0,
+  color: 0,
+  fisheye: 0,
+  whirl: 0,
+  pixelate: 0,
+  mosaic: 0,
+  brightness: 0,
+  ghost: 0,
 });
 
 export interface Pen {
@@ -16,7 +22,17 @@ export interface Pen {
 }
 
 /** The properties that are written back to the project while it runs. */
-export const LIVE_PROPS = ['x', 'y', 'size', 'direction', 'visible', 'draggable', 'rotationStyle', 'costume', 'volume'] as const;
+export const LIVE_PROPS = [
+  'x',
+  'y',
+  'size',
+  'direction',
+  'visible',
+  'draggable',
+  'rotationStyle',
+  'costume',
+  'volume',
+] as const;
 export type LiveProp = (typeof LIVE_PROPS)[number];
 
 /** A sprite, the stage, or a clone, while the project is open. */
@@ -38,7 +54,10 @@ export class Actor {
   lists = new Map<string, Scalar[]>();
   dead = false;
 
-  constructor(public def: Target, readonly isClone = false) {
+  constructor(
+    public def: Target,
+    readonly isClone = false,
+  ) {
     this.x = def.x;
     this.y = def.y;
     this.size = def.size;

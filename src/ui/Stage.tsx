@@ -11,7 +11,12 @@ import { Icon, IconButton } from './Icon';
 import { editing } from './keys';
 
 const KEY_NAMES: Record<string, string> = {
-  ' ': 'space', ArrowUp: 'up arrow', ArrowDown: 'down arrow', ArrowLeft: 'left arrow', ArrowRight: 'right arrow', Enter: 'enter',
+  ' ': 'space',
+  ArrowUp: 'up arrow',
+  ArrowDown: 'down arrow',
+  ArrowLeft: 'left arrow',
+  ArrowRight: 'right arrow',
+  Enter: 'enter',
 };
 
 export function StagePane() {
@@ -31,7 +36,13 @@ export function StagePane() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const full = useApp.getState().stageSize === 'full';
-      if (e.type === 'keydown' && e.key === 'Escape' && full && !(e.target instanceof HTMLElement && e.target.closest('dialog'))) toggleFullScreen();
+      if (
+        e.type === 'keydown' &&
+        e.key === 'Escape' &&
+        full &&
+        !(e.target instanceof HTMLElement && e.target.closest('dialog'))
+      )
+        toggleFullScreen();
       const name = KEY_NAMES[e.key] ?? (e.key.length === 1 ? e.key.toLowerCase() : null);
       if (!name) return;
       if (e.type === 'keyup') return vm.key(name, false);
@@ -58,18 +69,57 @@ export function StagePane() {
   return (
     <section className={`stage-pane ${size}`} aria-label={t('Stage')}>
       {/* After a mouse click the buttons let go of the focus, so Space goes to the project. */}
-      <div className="stage-controls" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
-        <button className={`go ${running ? 'active' : ''}`} title={t('Go')} aria-label={t('Green flag')} onClick={() => vm.greenFlag()}><Icon name="flag" size={24} /></button>
-        <button className={`halt ${running ? 'active' : ''}`} title={t('Stop')} aria-label={t('Stop all')} onClick={() => vm.stopAll()}><Icon name="stop" size={24} /></button>
+      <div
+        className="stage-controls"
+        onClick={(e) => {
+          if (e.detail && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        }}
+      >
+        <button
+          className={`go ${running ? 'active' : ''}`}
+          title={t('Go')}
+          aria-label={t('Green flag')}
+          onClick={() => vm.greenFlag()}
+        >
+          <Icon name="flag" size={24} />
+        </button>
+        <button
+          className={`halt ${running ? 'active' : ''}`}
+          title={t('Stop')}
+          aria-label={t('Stop all')}
+          onClick={() => vm.stopAll()}
+        >
+          <Icon name="stop" size={24} />
+        </button>
         <span className="spacer" />
-        {size !== 'full' && <IconButton icon="small" label={t('Small stage')} active={size === 'small'} onClick={() => set({ stageSize: 'small' })} />}
-        {size !== 'full' && <IconButton icon="large" label={t('Large stage')} active={size === 'large'} onClick={() => set({ stageSize: 'large' })} />}
-        <IconButton icon={size === 'full' ? 'shrink' : 'full'} label={size === 'full' ? t('Leave full screen') : t('Full screen')} onClick={toggleFullScreen} />
+        {size !== 'full' && (
+          <IconButton
+            icon="small"
+            label={t('Small stage')}
+            active={size === 'small'}
+            onClick={() => set({ stageSize: 'small' })}
+          />
+        )}
+        {size !== 'full' && (
+          <IconButton
+            icon="large"
+            label={t('Large stage')}
+            active={size === 'large'}
+            onClick={() => set({ stageSize: 'large' })}
+          />
+        )}
+        <IconButton
+          icon={size === 'full' ? 'shrink' : 'full'}
+          label={size === 'full' ? t('Leave full screen') : t('Full screen')}
+          onClick={toggleFullScreen}
+        />
       </div>
       <div className="stage" ref={box} dir="ltr">
         <StageCanvas />
         <div className="overlay" style={{ width: STAGE_W, height: STAGE_H, scale: String(scale) }}>
-          {monitors.map((m) => <MonitorView key={m.id} m={m} scale={scale} />)}
+          {monitors.map((m) => (
+            <MonitorView key={m.id} m={m} scale={scale} />
+          ))}
           <Question />
         </div>
       </div>
@@ -86,7 +136,15 @@ function useRunning(): boolean {
 function StageCanvas() {
   const { t } = useTranslation();
   const ref = useRef<HTMLCanvasElement>(null);
-  const drag = useRef<{ actor: Actor; dx: number; dy: number; x0: number; y0: number; moved: boolean; can: boolean } | null>(null);
+  const drag = useRef<{
+    actor: Actor;
+    dx: number;
+    dy: number;
+    x0: number;
+    y0: number;
+    moved: boolean;
+    can: boolean;
+  } | null>(null);
   useEffect(() => {
     vm.renderer.attach(ref.current);
     return () => vm.renderer.attach(null);
@@ -139,18 +197,39 @@ function Question() {
   const { t } = useTranslation();
   const [q, setQ] = useState(vm.question);
   const [text, setText] = useState('');
-  useEffect(() => vm.on('ask', () => { setQ(vm.question); setText(''); }), []);
+  useEffect(
+    () =>
+      vm.on('ask', () => {
+        setQ(vm.question);
+        setText('');
+      }),
+    [],
+  );
   if (!q) return null;
   return (
-    <form className="question" onSubmit={(e) => { e.preventDefault(); vm.reply(text); }}>
+    <form
+      className="question"
+      onSubmit={(e) => {
+        e.preventDefault();
+        vm.reply(text);
+      }}
+    >
       {q.text && <label htmlFor="answer">{q.text}</label>}
-      <input id="answer" aria-label={q.text || t('Answer')} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+      <input
+        id="answer"
+        aria-label={q.text || t('Answer')}
+        autoFocus
+        autoComplete="off"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
       <button aria-label={t('Send answer')}>{t('OK')}</button>
     </form>
   );
 }
 
-const display = (v: Scalar): string => (typeof v === 'number' && !Number.isInteger(v) ? String(Number(v.toFixed(6))) : String(v));
+const display = (v: Scalar): string =>
+  typeof v === 'number' && !Number.isInteger(v) ? String(Number(v.toFixed(6))) : String(v);
 
 /** Re-renders when the watched value changes; checked once per frame. */
 function useLive<T>(read: () => T, key: (v: T) => string): T {
@@ -158,14 +237,15 @@ function useLive<T>(read: () => T, key: (v: T) => string): T {
   const latest = useRef({ read, key, shown: key(value) });
   latest.current.read = read;
   useEffect(
-    () => vm.on('frame', () => {
-      const l = latest.current;
-      const v = l.read();
-      const k = l.key(v);
-      if (k === l.shown) return;
-      l.shown = k;
-      setValue(v);
-    }),
+    () =>
+      vm.on('frame', () => {
+        const l = latest.current;
+        const v = l.read();
+        const k = l.key(v);
+        if (k === l.shown) return;
+        l.shown = k;
+        setValue(v);
+      }),
     [],
   );
   return value;
@@ -178,17 +258,25 @@ function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
   const owner = project.targets.find((t) => t.id === m.targetId);
   const isList = m.op === 'data_list';
   const slot = m.op === 'data_variable' ? 'VARIABLE' : m.op === 'sensing_current' ? 'WHAT' : 'PROPERTY';
-  const text = useLive(() => (isList || !m.targetId ? '' : display(vm.evaluate(m.targetId, { id: '', op: m.op, fields: { [slot]: m.param } }))), (v) => v);
+  const text = useLive(
+    () =>
+      isList || !m.targetId ? '' : display(vm.evaluate(m.targetId, { id: '', op: m.op, fields: { [slot]: m.param } })),
+    (v) => v,
+  );
   const items = useLive(
     () => (isList && m.targetId ? [...(vm.original(m.targetId)?.lists.get(m.param) ?? [])] : []),
     (l) => `${l.length}\u0000${l.slice(0, 200).join('\u0000')}`,
   );
   const spec = SPEC_BY_OP.get(m.op);
   if (!spec || !owner) return null;
-  const name = m.op === 'data_variable' || isList
-    ? ([...owner.variables, ...owner.lists].find((v) => v.id === m.param)?.name ?? '')
-    : tb(spec.text).replace(/\{.*?\}/, tb(m.param)).trim();
-  const label = owner.isStage || spec.only !== 'sprite' && m.op !== 'data_variable' && !isList ? name : `${owner.name}: ${name}`;
+  const name =
+    m.op === 'data_variable' || isList
+      ? ([...owner.variables, ...owner.lists].find((v) => v.id === m.param)?.name ?? '')
+      : tb(spec.text)
+          .replace(/\{.*?\}/, tb(m.param))
+          .trim();
+  const label =
+    owner.isStage || (spec.only !== 'sprite' && m.op !== 'data_variable' && !isList) ? name : `${owner.name}: ${name}`;
   const cat = CATEGORIES[spec.cat];
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -220,20 +308,42 @@ function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
   };
   return (
     <div
-      className={`monitor ${isList ? 'list' : m.mode}`} style={{ left: (pos ?? m).x, top: (pos ?? m).y }} title={t('Drag to move. Double-click to change the look.')}
-      onPointerDown={down} onDoubleClick={cycle} onContextMenu={(e) => { e.preventDefault(); setMonitor(m.op, m.param, m.targetId!, false); }}
+      className={`monitor ${isList ? 'list' : m.mode}`}
+      style={{ left: (pos ?? m).x, top: (pos ?? m).y }}
+      title={t('Drag to move. Double-click to change the look.')}
+      onPointerDown={down}
+      onDoubleClick={cycle}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        setMonitor(m.op, m.param, m.targetId!, false);
+      }}
     >
       {isList ? (
         <>
           <span className="name">{label}</span>
-          <ol>{items.slice(0, 200).map((x, i) => <li key={i}><span style={{ background: cat.primary }}>{display(x)}</span></li>)}</ol>
+          <ol>
+            {items.slice(0, 200).map((x, i) => (
+              <li key={i}>
+                <span style={{ background: cat.primary }}>{display(x)}</span>
+              </li>
+            ))}
+          </ol>
           <small>{t('length {{n}}', { n: items.length })}</small>
         </>
       ) : (
         <>
           {m.mode !== 'large' && <span className="name">{label}</span>}
           <output style={{ background: cat.primary }}>{text}</output>
-          {m.mode === 'slider' && <input type="range" aria-label={label} min={m.min} max={m.max} value={toNum(text)} onChange={(e) => setVariable(m.param, Number(e.target.value))} />}
+          {m.mode === 'slider' && (
+            <input
+              type="range"
+              aria-label={label}
+              min={m.min}
+              max={m.max}
+              value={toNum(text)}
+              onChange={(e) => setVariable(m.param, Number(e.target.value))}
+            />
+          )}
         </>
       )}
     </div>

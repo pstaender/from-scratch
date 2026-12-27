@@ -5,7 +5,12 @@ export const ACTIONS = ['save', 'download', 'fullscreen', 'newProject'] as const
 export type Action = (typeof ACTIONS)[number];
 export type Shortcuts = Readonly<Record<Action, string>>;
 /** `Mod` is Cmd on a Mac and Ctrl elsewhere. An empty text means no shortcut. */
-export const DEFAULT_SHORTCUTS: Shortcuts = { save: 'Mod+S', download: 'Mod+Shift+S', fullscreen: 'F', newProject: 'Mod+N' };
+export const DEFAULT_SHORTCUTS: Shortcuts = {
+  save: 'Mod+S',
+  download: 'Mod+Shift+S',
+  fullscreen: 'F',
+  newProject: 'Mod+N',
+};
 
 export const THEMES = ['light', 'dark', 'auto'] as const;
 export type ThemeChoice = (typeof THEMES)[number];
@@ -18,7 +23,13 @@ export interface Settings {
   remember: boolean;
   shortcuts: Shortcuts;
 }
-const DEFAULTS: Settings = { language: 'auto', theme: 'light', autosave: true, remember: true, shortcuts: DEFAULT_SHORTCUTS };
+const DEFAULTS: Settings = {
+  language: 'auto',
+  theme: 'light',
+  autosave: true,
+  remember: true,
+  shortcuts: DEFAULT_SHORTCUTS,
+};
 
 /** In localStorage, because theme and language are needed before the first paint. index.html reads it too. */
 const KEY = 'from-scratch-settings';
@@ -34,7 +45,9 @@ export function cleanSettings(raw: unknown): Settings {
     theme: THEMES.find((x) => x === r.theme) ?? DEFAULTS.theme,
     autosave: flag(r.autosave, DEFAULTS.autosave),
     remember: flag(r.remember, DEFAULTS.remember),
-    shortcuts: Object.fromEntries(ACTIONS.map((a) => [a, typeof keys[a] === 'string' ? keys[a] : DEFAULT_SHORTCUTS[a]])) as Record<Action, string>,
+    shortcuts: Object.fromEntries(
+      ACTIONS.map((a) => [a, typeof keys[a] === 'string' ? keys[a] : DEFAULT_SHORTCUTS[a]]),
+    ) as Record<Action, string>,
   };
 }
 
@@ -65,7 +78,10 @@ function resolve(s: Settings): { locale: Locale; dark: boolean } {
 }
 
 const start = read();
-export const useSettings = create<Settings & { locale: Locale; dark: boolean }>(() => ({ ...start, ...resolve(start) }));
+export const useSettings = create<Settings & { locale: Locale; dark: boolean }>(() => ({
+  ...start,
+  ...resolve(start),
+}));
 
 export function changeSettings(patch: Partial<Settings>): void {
   const { language, theme, autosave, remember, shortcuts } = { ...useSettings.getState(), ...patch };

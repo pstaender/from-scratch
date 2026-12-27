@@ -24,7 +24,10 @@ function FileMenu() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: Event) => (!(e instanceof KeyboardEvent) || e.key === 'Escape') && !(e.type === 'pointerdown' && ref.current?.contains(e.target as Node)) && setOpen(false);
+    const close = (e: Event) =>
+      (!(e instanceof KeyboardEvent) || e.key === 'Escape') &&
+      !(e.type === 'pointerdown' && ref.current?.contains(e.target as Node)) &&
+      setOpen(false);
     addEventListener('pointerdown', close);
     addEventListener('keydown', close);
     return () => {
@@ -32,7 +35,13 @@ function FileMenu() {
       removeEventListener('keydown', close);
     };
   }, [open]);
-  const rename = () => void askText(t('Username'), t('Used by the "username" block'), vm.username).then((n) => { if (n !== null) { vm.username = n; void setMeta('username', n); } });
+  const rename = () =>
+    void askText(t('Username'), t('Used by the "username" block'), vm.username).then((n) => {
+      if (n !== null) {
+        vm.username = n;
+        void setMeta('username', n);
+      }
+    });
   const items: [Text, () => void, Action?][] = [
     ['New project…', RUN.newProject, 'newProject'],
     ['My projects…', () => openDialog({ kind: 'projects' })],
@@ -44,12 +53,24 @@ function FileMenu() {
   ];
   return (
     <div className="menu" ref={ref}>
-      <button aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}><Icon name="folder" />{t('File')}</button>
+      <button aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+        <Icon name="folder" />
+        {t('File')}
+      </button>
       {open && (
         <ul role="menu">
           {items.map(([label, run, action]) => (
             <li key={label} role="none">
-              <button role="menuitem" onClick={() => { setOpen(false); run(); }}>{t(label)}{action && shortcuts[action] && <kbd dir="ltr">{showCombo(shortcuts[action])}</kbd>}</button>
+              <button
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  run();
+                }}
+              >
+                {t(label)}
+                {action && shortcuts[action] && <kbd dir="ltr">{showCombo(shortcuts[action])}</kbd>}
+              </button>
             </li>
           ))}
         </ul>
@@ -65,16 +86,37 @@ function CodeTab() {
   const split = useApp((s) => s.split);
   const pen = useApp((s) => s.project.extensions.includes('pen'));
   const target = useTarget();
-  const views: [CodeView, string][] = [['blocks', t('Blocks')], ['js', 'JavaScript'], ['py', 'Python']];
+  const views: [CodeView, string][] = [
+    ['blocks', t('Blocks')],
+    ['js', 'JavaScript'],
+    ['py', 'Python'],
+  ];
   return (
     <div className="code-tab">
       <div className="view-bar">
         <div className="segmented" role="group" aria-label={t('Show scripts as')}>
-          {views.map(([id, label]) => <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
+          {views.map(([id, label]) => (
+            <button key={id} aria-pressed={view === id} onClick={() => setView(id)}>
+              {label}
+            </button>
+          ))}
         </div>
-        {view !== 'blocks' && <button className="toggle" aria-pressed={split} onClick={() => set({ split: !split })}><Icon name="split" />{t('Side by side')}</button>}
+        {view !== 'blocks' && (
+          <button className="toggle" aria-pressed={split} onClick={() => set({ split: !split })}>
+            <Icon name="split" />
+            {t('Side by side')}
+          </button>
+        )}
         <span className="spacer" />
-        <button className="toggle" aria-pressed={pen} title={t('Pen blocks draw on the stage')} onClick={() => update({ extensions: pen ? [] : ['pen'] })}><Icon name="brush" />{t('Pen blocks')}</button>
+        <button
+          className="toggle"
+          aria-pressed={pen}
+          title={t('Pen blocks draw on the stage')}
+          onClick={() => update({ extensions: pen ? [] : ['pen'] })}
+        >
+          <Icon name="brush" />
+          {t('Pen blocks')}
+        </button>
       </div>
       <div className={split ? 'panes split' : 'panes'}>
         {/* Blockly fixes texts and writing direction when it starts, so a new language needs a new workspace. */}
@@ -95,25 +137,51 @@ export function App() {
   }, [name]);
   useEffect(() => (ready ? listenForShortcuts() : undefined), [ready]);
   if (!ready) return <div className="loading">{t('Loading…')}</div>;
-  const tabs: [Tab, string, 'puzzle' | 'brush' | 'sound'][] = [['code', t('Code'), 'puzzle'], ['costumes', target.isStage ? t('Backdrops') : t('Costumes'), 'brush'], ['sounds', t('Sounds'), 'sound']];
-  const status = { saved: t('Saved in this browser'), saving: t('Saving…'), quiet: '', unsaved: t('Not saved'), error: t('Could not save. Download a copy from the File menu.') }[saved];
+  const tabs: [Tab, string, 'puzzle' | 'brush' | 'sound'][] = [
+    ['code', t('Code'), 'puzzle'],
+    ['costumes', target.isStage ? t('Backdrops') : t('Costumes'), 'brush'],
+    ['sounds', t('Sounds'), 'sound'],
+  ];
+  const status = {
+    saved: t('Saved in this browser'),
+    saving: t('Saving…'),
+    quiet: '',
+    unsaved: t('Not saved'),
+    error: t('Could not save. Download a copy from the File menu.'),
+  }[saved];
   return (
     <div
       className={`app stage-${stageSize}`}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
-      onDrop={(e) => { const f = e.dataTransfer.files[0]; if (f && /\.(sb3|fscratch)$/i.test(f.name)) { e.preventDefault(); void openFile(f); } }}
+      onDrop={(e) => {
+        const f = e.dataTransfer.files[0];
+        if (f && /\.(sb3|fscratch)$/i.test(f.name)) {
+          e.preventDefault();
+          void openFile(f);
+        }
+      }}
     >
       <header className="top-bar">
-        <span className="brand"><img src="./icon.svg" alt="" />From Scratch</span>
+        <span className="brand">
+          <img src="./icon.svg" alt="" />
+          From Scratch
+        </span>
         <FileMenu />
         <Field label={t('Project name')} value={name} onCommit={(v) => update({ name: v.trim() || t('Untitled') })} />
-        <span className={`saved ${saved}`} role="status">{status}</span>
+        <span className={`saved ${saved}`} role="status">
+          {status}
+        </span>
         <IconButton icon="settings" label={t('Settings')} onClick={() => openDialog({ kind: 'settings' })} />
       </header>
       <main>
         <section className="editor" aria-label={t('Editor')}>
           <div className="tabs" role="tablist">
-            {tabs.map(([id, label, icon]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={icon} />{label}</button>)}
+            {tabs.map(([id, label, icon]) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                <Icon name={icon} />
+                {label}
+              </button>
+            ))}
           </div>
           <div className="tab-body" role="tabpanel">
             {tab === 'code' && <CodeTab />}
@@ -121,9 +189,17 @@ export function App() {
             {tab === 'sounds' && <SoundsTab key={target.id} />}
           </div>
         </section>
-        <aside className="side"><StagePane /><SpritesPane /></aside>
+        <aside className="side">
+          <StagePane />
+          <SpritesPane />
+        </aside>
       </main>
-      {notice && <div className="notice" role="alert">{notice}<button onClick={() => set({ notice: null })}>{t('OK')}</button></div>}
+      {notice && (
+        <div className="notice" role="alert">
+          {notice}
+          <button onClick={() => set({ notice: null })}>{t('OK')}</button>
+        </div>
+      )}
       <Dialogs />
     </div>
   );

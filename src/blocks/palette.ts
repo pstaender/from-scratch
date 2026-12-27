@@ -1,6 +1,16 @@
 /** From Scratch's own block palette. Change a category here and blocks, palette and monitors all follow. */
 export type CategoryId =
-  | 'motion' | 'looks' | 'sound' | 'events' | 'control' | 'sensing' | 'operators' | 'variables' | 'lists' | 'myblocks' | 'pen';
+  | 'motion'
+  | 'looks'
+  | 'sound'
+  | 'events'
+  | 'control'
+  | 'sensing'
+  | 'operators'
+  | 'variables'
+  | 'lists'
+  | 'myblocks'
+  | 'pen';
 
 export interface CategoryStyle {
   name: string;

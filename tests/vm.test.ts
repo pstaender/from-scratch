@@ -8,9 +8,21 @@ let VM: typeof VMType;
 let clock = 0;
 beforeAll(async () => {
   // Just enough canvas for the runtime; pixels are covered by the browser test.
-  const ctx: unknown = new Proxy({}, { get: (_, k) => (k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : () => undefined), set: () => true });
+  const ctx: unknown = new Proxy(
+    {},
+    {
+      get: (_, k) => (k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : () => undefined),
+      set: () => true,
+    },
+  );
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) });
-  vi.stubGlobal('Image', class { complete = false; addEventListener() {} });
+  vi.stubGlobal(
+    'Image',
+    class {
+      complete = false;
+      addEventListener() {}
+    },
+  );
   ({ VM } = await import('../src/vm/vm'));
 });
 
@@ -39,14 +51,21 @@ function run(code: string, frames = 5) {
   };
   return { vm, sprite, get, step };
 }
-const flag = (body: string) => `@when_flag_clicked\ndef go():\n${body.trim().split('\n').map((l) => `    ${l}`).join('\n')}\n`;
+const flag = (body: string) =>
+  `@when_flag_clicked\ndef go():\n${body
+    .trim()
+    .split('\n')
+    .map((l) => `    ${l}`)
+    .join('\n')}\n`;
 
 describe('runtime', () => {
   it('names events readably in Python', () => {
-    for (const name of ['when_i_start_as_clone', 'when_i_receive("x")', 'when_this_sprite_clicked']) expect(() => run(`@${name}\ndef f():\n    show()\n`)).not.toThrow();
+    for (const name of ['when_i_start_as_clone', 'when_i_receive("x")', 'when_this_sprite_clicked'])
+      expect(() => run(`@${name}\ndef f():\n    show()\n`)).not.toThrow();
   });
   it('does arithmetic, text and comparisons the Scratch way', () => {
-    const { get } = run(flag(`
+    const { get } = run(
+      flag(`
 a = -7 % 3
 b = "10" + ""
 c = 0
@@ -55,11 +74,13 @@ if "Apple" == "apple" and "10" > 9:
 d = letter_of(2, "apple")
 e = sin(30)
 f = round(2.5) + 1 / 4
-`));
+`),
+    );
     expect(['a', 'b', 'c', 'd', 'e', 'f'].map((x) => get(x))).toEqual([2, '10', '1', 'p', 0.5, 3.25]);
   });
   it('handles lists counted from 1', () => {
-    const { get } = run(flag(`
+    const { get } = run(
+      flag(`
 bag = [5, 6, 7]
 bag.insert_item(1, "x")
 bag.delete_item(2)
@@ -68,7 +89,8 @@ n = bag.item_number(6)
 has = 0
 if 9 in bag:
     has = len(bag)
-`));
+`),
+    );
     expect(get('bag')).toEqual(['x', '6', '9']);
     expect([get('n'), get('has')]).toEqual([2, 3]);
   });
@@ -79,12 +101,18 @@ if 9 in bag:
     expect(sprite.x).toBeCloseTo(100);
   });
   it('runs custom blocks at once without screen refresh, and recursion keeps its inputs', () => {
-    const { sprite, get } = run(`${flag('jump(4)')}\n@no_screen_refresh\ndef jump(n):\n    for _ in range(50):\n        change_y(1)\n    if n > 1:\n        jump(n - 1)\n    trace.append(n)\n\ntrace = []\n`, 1);
+    const { sprite, get } = run(
+      `${flag('jump(4)')}\n@no_screen_refresh\ndef jump(n):\n    for _ in range(50):\n        change_y(1)\n    if n > 1:\n        jump(n - 1)\n    trace.append(n)\n\ntrace = []\n`,
+      1,
+    );
     expect(sprite.y).toBe(200);
     expect(get('trace')).toEqual([1, 2, 3, '4']);
   });
   it('waits, glides and broadcasts', () => {
-    const { get, step, sprite } = run(`${flag('seen = []\nbroadcast_and_wait("go")\nseen.append("after")\nglide_to_xy(1, 100, 0)\nseen.append("there")')}\n@when_i_receive("GO")\ndef on_go():\n    wait(0.5)\n    seen.append("received")\n`, 10);
+    const { get, step, sprite } = run(
+      `${flag('seen = []\nbroadcast_and_wait("go")\nseen.append("after")\nglide_to_xy(1, 100, 0)\nseen.append("there")')}\n@when_i_receive("GO")\ndef on_go():\n    wait(0.5)\n    seen.append("received")\n`,
+      10,
+    );
     expect(get('seen')).toEqual([]);
     step(10);
     expect(get('seen')).toEqual(['received', 'after']);
@@ -94,14 +122,19 @@ if 9 in bag:
     expect(sprite.x).toBe(100);
   });
   it('gives clones their own variables and removes them', () => {
-    const { vm, get, step } = run(`${flag('mine = 1\ncreate_clone_of("myself")\ncreate_clone_of("myself")')}\n@when_i_start_as_clone\ndef c():\n    mine += 5\n    wait(1)\n    delete_this_clone()\n`, 3);
+    const { vm, get, step } = run(
+      `${flag('mine = 1\ncreate_clone_of("myself")\ncreate_clone_of("myself")')}\n@when_i_start_as_clone\ndef c():\n    mine += 5\n    wait(1)\n    delete_this_clone()\n`,
+      3,
+    );
     expect(vm.actors.filter((a) => a.isClone)).toHaveLength(2);
     expect(get('mine')).toBe('1');
     step(40);
     expect(vm.actors.filter((a) => a.isClone)).toHaveLength(0);
   });
   it('stops scripts, custom blocks and everything', () => {
-    const { vm, get } = run(`${flag('a = 0\nearly()\na += 1\nstop("other scripts in sprite")\na += 1\nstop("all")')}\n${flag('while True:\n    b = 1')}\ndef early():\n    return\n`);
+    const { vm, get } = run(
+      `${flag('a = 0\nearly()\na += 1\nstop("other scripts in sprite")\na += 1\nstop("all")')}\n${flag('while True:\n    b = 1')}\ndef early():\n    return\n`,
+    );
     expect(get('a')).toBe(2);
     expect(vm.running).toBe(false);
   });

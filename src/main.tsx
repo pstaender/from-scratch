@@ -17,6 +17,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
   void navigator.serviceWorker.register('./sw.js').then(async () => {
     const { active } = await navigator.serviceWorker.ready;
     // The first visit loads files before the worker is in charge, so hand it the list.
-    const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
+    const urls = performance
+      .getEntriesByType('resource')
+      .map((r) => r.name)
+      .filter((u) => u.startsWith(location.origin));
     active?.postMessage({ type: 'precache', urls: [location.href, ...urls] });
   });

@@ -48,8 +48,7 @@ export interface ListVar {
 }
 
 export type ProcPart =
-  | { kind: 'label'; text: string }
-  | { kind: 'arg'; id: string; name: string; type: 'string' | 'boolean' };
+  { kind: 'label'; text: string } | { kind: 'arg'; id: string; name: string; type: 'string' | 'boolean' };
 
 /** A custom block ("My Blocks"). */
 export interface ProcDef {

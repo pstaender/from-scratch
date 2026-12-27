@@ -21,8 +21,21 @@ function TextDialog({ d }: { d: Dialog & { kind: 'text' } }) {
   };
   return (
     <Modal title={d.title} onClose={() => finish(null)}>
-      <form onSubmit={(e) => { e.preventDefault(); finish(value.trim() || null); }}>
-        <label className="stacked">{d.label}<input autoFocus value={value} onChange={(e) => setValue(e.target.value)} onFocus={(e) => e.target.select()} /></label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          finish(value.trim() || null);
+        }}
+      >
+        <label className="stacked">
+          {d.label}
+          <input
+            autoFocus
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
         <Actions ok={t('OK')} onCancel={() => finish(null)} />
       </form>
     </Modal>
@@ -38,15 +51,35 @@ function DataDialog({ what }: { what: 'variables' | 'lists' }) {
   const isList = what === 'lists';
   return (
     <Modal title={t(isList ? 'New List' : 'New Variable')}>
-      <form onSubmit={(e) => { e.preventDefault(); const problem = createData(what, name, forAll); if (problem) setError(problem); else closeDialog(); }}>
-        <label className="stacked">{t(isList ? 'List name' : 'Variable name')}<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const problem = createData(what, name, forAll);
+          if (problem) setError(problem);
+          else closeDialog();
+        }}
+      >
+        <label className="stacked">
+          {t(isList ? 'List name' : 'Variable name')}
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
         {!target.isStage && (
           <fieldset className="choice">
-            <label><input type="radio" checked={forAll} onChange={() => setForAll(true)} />{t('For all sprites')}</label>
-            <label><input type="radio" checked={!forAll} onChange={() => setForAll(false)} />{t('For this sprite only')}</label>
+            <label>
+              <input type="radio" checked={forAll} onChange={() => setForAll(true)} />
+              {t('For all sprites')}
+            </label>
+            <label>
+              <input type="radio" checked={!forAll} onChange={() => setForAll(false)} />
+              {t('For this sprite only')}
+            </label>
           </fieldset>
         )}
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         <Actions ok={t('Create')} />
       </form>
     </Modal>
@@ -59,8 +92,20 @@ function ProcDialog({ proc }: { proc: ProcDef | null }) {
   const [warp, setWarp] = useState(proc?.warp ?? false);
   const args = parts.filter((p) => p.kind === 'arg');
   const add = (type: 'string' | 'boolean') =>
-    setParts([...parts, { kind: 'arg', id: uid(), type, name: uniqueName(type === 'boolean' ? t('yes or no') : t('input'), args.map((a) => a.name)) }]);
-  const edit = (i: number, text: string) => setParts(parts.map((p, j) => (j !== i ? p : p.kind === 'label' ? { ...p, text } : { ...p, name: text })));
+    setParts([
+      ...parts,
+      {
+        kind: 'arg',
+        id: uid(),
+        type,
+        name: uniqueName(
+          type === 'boolean' ? t('yes or no') : t('input'),
+          args.map((a) => a.name),
+        ),
+      },
+    ]);
+  const edit = (i: number, text: string) =>
+    setParts(parts.map((p, j) => (j !== i ? p : p.kind === 'label' ? { ...p, text } : { ...p, name: text })));
   const save = () => {
     const taken: string[] = [];
     const clean = parts.flatMap((p): ProcPart[] => {
@@ -72,30 +117,60 @@ function ProcDialog({ proc }: { proc: ProcDef | null }) {
     if (!clean.some((p) => p.kind === 'label')) clean.unshift({ kind: 'label', text: t('block') });
     const target = currentTarget(useApp.getState());
     const y = 40 + Math.max(0, ...target.scripts.map((s) => s.y + 160));
-    updateTarget(target.id, (now) => applyProc(now, { id: proc?.id ?? uid(), parts: clean, warp }, { id: uid(), x: 60, y }));
+    updateTarget(target.id, (now) =>
+      applyProc(now, { id: proc?.id ?? uid(), parts: clean, warp }, { id: uid(), x: 60, y }),
+    );
     closeDialog();
   };
   return (
     <Modal title={t(proc ? 'Edit Block' : 'Make a Block')} wide>
-      <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
         <div className="proc-preview" style={{ background: CATEGORIES.myblocks.primary }}>
           {parts.map((p, i) => (
             <span key={p.kind === 'arg' ? p.id : i} className={p.kind === 'label' ? 'part label' : `part ${p.type}`}>
               <input
-                aria-label={p.kind === 'label' ? t('Label') : t('Input name')} autoFocus={i === 0}
-                value={p.kind === 'label' ? p.text : p.name} size={Math.max(4, (p.kind === 'label' ? p.text : p.name).length)}
+                aria-label={p.kind === 'label' ? t('Label') : t('Input name')}
+                autoFocus={i === 0}
+                value={p.kind === 'label' ? p.text : p.name}
+                size={Math.max(4, (p.kind === 'label' ? p.text : p.name).length)}
                 onChange={(e) => edit(i, e.target.value)}
               />
-              {parts.length > 1 && <button type="button" aria-label={t('Remove')} onClick={() => setParts(parts.filter((_, j) => j !== i))}>×</button>}
+              {parts.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={t('Remove')}
+                  onClick={() => setParts(parts.filter((_, j) => j !== i))}
+                >
+                  ×
+                </button>
+              )}
             </span>
           ))}
         </div>
         <div className="row">
-          <button type="button" className="secondary" onClick={() => add('string')}>{t('Add input (number or text)')}</button>
-          <button type="button" className="secondary" onClick={() => add('boolean')}>{t('Add input (yes / no)')}</button>
-          <button type="button" className="secondary" onClick={() => setParts([...parts, { kind: 'label', text: t('label') }])}>{t('Add label')}</button>
+          <button type="button" className="secondary" onClick={() => add('string')}>
+            {t('Add input (number or text)')}
+          </button>
+          <button type="button" className="secondary" onClick={() => add('boolean')}>
+            {t('Add input (yes / no)')}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setParts([...parts, { kind: 'label', text: t('label') }])}
+          >
+            {t('Add label')}
+          </button>
         </div>
-        <label className="check"><input type="checkbox" checked={warp} onChange={(e) => setWarp(e.target.checked)} />{t('Run without screen refresh')}</label>
+        <label className="check">
+          <input type="checkbox" checked={warp} onChange={(e) => setWarp(e.target.checked)} />
+          {t('Run without screen refresh')}
+        </label>
         <Actions ok={t(proc ? 'Save' : 'Create')} />
       </form>
     </Modal>
@@ -111,10 +186,31 @@ function NewDialog() {
   const [saveFirst, setSaveFirst] = useState(true);
   return (
     <Modal title={t('New project')}>
-      <form onSubmit={(e) => { e.preventDefault(); closeDialog(); void startProject(name.trim() || t('Untitled'), !risky || saveFirst); }}>
-        <label className="stacked">{t('Project name')}<input autoFocus value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} /></label>
-        <p className="warning">{risky ? t('The new project replaces "{{name}}", which has changes that are not saved.', { name: old }) : t('The new project replaces "{{name}}" in the editor. "{{name}}" stays available under File → My projects.', { name: old })}</p>
-        {risky && <label className="check"><input type="checkbox" checked={saveFirst} onChange={(e) => setSaveFirst(e.target.checked)} />{t('Save "{{name}}" first', { name: old })}</label>}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          closeDialog();
+          void startProject(name.trim() || t('Untitled'), !risky || saveFirst);
+        }}
+      >
+        <label className="stacked">
+          {t('Project name')}
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onFocus={(e) => e.target.select()} />
+        </label>
+        <p className="warning">
+          {risky
+            ? t('The new project replaces "{{name}}", which has changes that are not saved.', { name: old })
+            : t(
+                'The new project replaces "{{name}}" in the editor. "{{name}}" stays available under File → My projects.',
+                { name: old },
+              )}
+        </p>
+        {risky && (
+          <label className="check">
+            <input type="checkbox" checked={saveFirst} onChange={(e) => setSaveFirst(e.target.checked)} />
+            {t('Save "{{name}}" first', { name: old })}
+          </label>
+        )}
         <Actions ok={t('Create')} />
       </form>
     </Modal>
@@ -132,17 +228,34 @@ function ProjectsDialog() {
       <ul className="projects">
         {list?.map((p) => (
           <li key={p.id}>
-            <button className="open" onClick={() => { closeDialog(); if (p.id !== current) void openProject(p, 'stored'); }}>
+            <button
+              className="open"
+              onClick={() => {
+                closeDialog();
+                if (p.id !== current) void openProject(p, 'stored');
+              }}
+            >
               <strong>{p.name}</strong>
               <small>{p.id === current ? t('Open now') : new Date(p.updatedAt).toLocaleString(i18n.language)}</small>
             </button>
             {p.id !== current && (
-              <IconButton icon="trash" label={t('Delete {{name}}', { name: p.name })} onClick={() => { if (confirm(t('Delete "{{name}}"? This cannot be undone.', { name: p.name }))) void deleteProject(p.id).then(() => setList(list.filter((x) => x.id !== p.id))); }} />
+              <IconButton
+                icon="trash"
+                label={t('Delete {{name}}', { name: p.name })}
+                onClick={() => {
+                  if (confirm(t('Delete "{{name}}"? This cannot be undone.', { name: p.name })))
+                    void deleteProject(p.id).then(() => setList(list.filter((x) => x.id !== p.id)));
+                }}
+              />
             )}
           </li>
         ))}
       </ul>
-      <div className="actions"><button className="primary" onClick={() => openDialog({ kind: 'new' })}>{t('New project…')}</button></div>
+      <div className="actions">
+        <button className="primary" onClick={() => openDialog({ kind: 'new' })}>
+          {t('New project…')}
+        </button>
+      </div>
     </Modal>
   );
 }
@@ -151,15 +264,36 @@ export function Dialogs() {
   const { t } = useTranslation();
   const { dialog: d } = useDialog();
   switch (d?.kind) {
-    case 'text': return <TextDialog key={d.title} d={d} />;
-    case 'data': return <DataDialog what={d.what} />;
-    case 'proc': return <ProcDialog proc={d.proc} />;
-    case 'new': return <NewDialog />;
-    case 'settings': return <SettingsDialog />;
-    case 'projects': return <ProjectsDialog />;
-    case 'library': return <LibraryDialog what={d.what} />;
+    case 'text':
+      return <TextDialog key={d.title} d={d} />;
+    case 'data':
+      return <DataDialog what={d.what} />;
+    case 'proc':
+      return <ProcDialog proc={d.proc} />;
+    case 'new':
+      return <NewDialog />;
+    case 'settings':
+      return <SettingsDialog />;
+    case 'projects':
+      return <ProjectsDialog />;
+    case 'library':
+      return <LibraryDialog what={d.what} />;
     case 'warnings':
-      return <Modal title={d.title}><ul className="warnings">{d.lines.map((l, i) => <li key={i}>{l}</li>)}</ul><div className="actions"><button className="primary" onClick={closeDialog}>{t('OK')}</button></div></Modal>;
-    default: return null;
+      return (
+        <Modal title={d.title}>
+          <ul className="warnings">
+            {d.lines.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button className="primary" onClick={closeDialog}>
+              {t('OK')}
+            </button>
+          </div>
+        </Modal>
+      );
+    default:
+      return null;
   }
 }

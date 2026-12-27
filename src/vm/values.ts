@@ -41,24 +41,38 @@ const rad = Math.PI / 180;
 const tidy = (n: number): number => Number(n.toFixed(10));
 export function mathop(op: string, n: number): number {
   switch (op) {
-    case 'abs': return Math.abs(n);
-    case 'floor': return Math.floor(n);
-    case 'ceiling': return Math.ceil(n);
-    case 'sqrt': return Math.sqrt(n);
-    case 'sin': return tidy(Math.sin(n * rad));
-    case 'cos': return tidy(Math.cos(n * rad));
+    case 'abs':
+      return Math.abs(n);
+    case 'floor':
+      return Math.floor(n);
+    case 'ceiling':
+      return Math.ceil(n);
+    case 'sqrt':
+      return Math.sqrt(n);
+    case 'sin':
+      return tidy(Math.sin(n * rad));
+    case 'cos':
+      return tidy(Math.cos(n * rad));
     case 'tan': {
       const w = ((n % 360) + 360) % 360;
       return w === 90 ? Infinity : w === 270 ? -Infinity : tidy(Math.tan(n * rad));
     }
-    case 'asin': return Math.asin(n) / rad;
-    case 'acos': return Math.acos(n) / rad;
-    case 'atan': return Math.atan(n) / rad;
-    case 'ln': return Math.log(n);
-    case 'log': return Math.log10(n);
-    case 'e ^': return Math.exp(n);
-    case '10 ^': return 10 ** n;
-    default: return 0;
+    case 'asin':
+      return Math.asin(n) / rad;
+    case 'acos':
+      return Math.acos(n) / rad;
+    case 'atan':
+      return Math.atan(n) / rad;
+    case 'ln':
+      return Math.log(n);
+    case 'log':
+      return Math.log10(n);
+    case 'e ^':
+      return Math.exp(n);
+    case '10 ^':
+      return 10 ** n;
+    default:
+      return 0;
   }
 }
 

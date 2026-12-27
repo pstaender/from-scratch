@@ -14,7 +14,11 @@ import { sampleSb3 } from './sample-sb3.mjs';
 const measure: Measure = (data, format) => {
   if (format === 'svg') return Promise.resolve({ width: 40, height: 20 });
   const b = Buffer.from(data.slice(data.indexOf(',') + 1), 'base64');
-  return Promise.resolve(b.readUInt32BE(0) === 0x89504e47 ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) } : { width: 40, height: 20 });
+  return Promise.resolve(
+    b.readUInt32BE(0) === 0x89504e47
+      ? { width: b.readUInt32BE(16), height: b.readUInt32BE(20) }
+      : { width: 40, height: 20 },
+  );
 };
 
 /** Everything but the ids that are made afresh on every import. */
@@ -22,15 +26,20 @@ function plain(p: Project): unknown {
   const ids = new Map<string, string>();
   p.targets.forEach((t, i) => {
     ids.set(t.id, `target${i}`);
-    for (const q of t.procs) ids.set(q.id, `proc ${JSON.stringify(q.parts.map((x) => (x.kind === 'label' ? x.text : x.type)))}`);
+    for (const q of t.procs)
+      ids.set(q.id, `proc ${JSON.stringify(q.parts.map((x) => (x.kind === 'label' ? x.text : x.type)))}`);
   });
-  return JSON.parse(JSON.stringify({ targets: p.targets, monitors: p.monitors, extensions: p.extensions }), (k, v: unknown) => {
-    if (k === 'id' && typeof v === 'string') return ids.get(v);
-    // Custom blocks come in the order the file lists them, and lengths are kept in whole samples.
-    if (k === 'procs') return (v as { id: string }[]).toSorted((a, b) => (ids.get(a.id) ?? a.id).localeCompare(ids.get(b.id) ?? b.id));
-    if (k === 'duration') return Math.round((v as number) * 1000) / 1000;
-    return typeof v === 'string' ? (ids.get(v) ?? v) : v;
-  });
+  return JSON.parse(
+    JSON.stringify({ targets: p.targets, monitors: p.monitors, extensions: p.extensions }),
+    (k, v: unknown) => {
+      if (k === 'id' && typeof v === 'string') return ids.get(v);
+      // Custom blocks come in the order the file lists them, and lengths are kept in whole samples.
+      if (k === 'procs')
+        return (v as { id: string }[]).toSorted((a, b) => (ids.get(a.id) ?? a.id).localeCompare(ids.get(b.id) ?? b.id));
+      if (k === 'duration') return Math.round((v as number) * 1000) / 1000;
+      return typeof v === 'string' ? (ids.get(v) ?? v) : v;
+    },
+  );
 }
 const again = async (p: Project) => importSb3(await writeSb3(p, measure), p.name, measure);
 
@@ -66,8 +75,24 @@ describe('.sb3 export', () => {
       }
       (spec.only === 'stage' ? stage : sprite).scripts.push({ x: 40, y: 40 + sprite.scripts.length * 10, blocks: [b] });
     }
-    for (const [op, param] of [['data_variable', v], ['data_list', 'list1'], ['sensing_current', 'day of week'], ['looks_costume', 'name'], ['motion_x', '']] as const)
-      p.monitors.push({ id: op, op, param, targetId: op.startsWith('data') || op === 'sensing_current' ? stage.id : sprite.id, mode: 'normal', min: 0, max: 100, x: 5, y: 5 });
+    for (const [op, param] of [
+      ['data_variable', v],
+      ['data_list', 'list1'],
+      ['sensing_current', 'day of week'],
+      ['looks_costume', 'name'],
+      ['motion_x', ''],
+    ] as const)
+      p.monitors.push({
+        id: op,
+        op,
+        param,
+        targetId: op.startsWith('data') || op === 'sensing_current' ? stage.id : sprite.id,
+        mode: 'normal',
+        min: 0,
+        max: 100,
+        x: 5,
+        y: 5,
+      });
     if (process.env.SB3_OUT) writeFileSync(`${process.env.SB3_OUT}/all.sb3`, await writeSb3(p, measure));
     const { project: back, warnings } = await again(p);
     expect(warnings).toEqual([]);

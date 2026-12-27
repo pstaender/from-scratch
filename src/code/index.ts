@@ -25,7 +25,11 @@ function place(scripts: BlockNode[][], old: readonly Script[]): Script[] {
     const was = old[i];
     const above = placed.filter((p) => !was || Math.abs(p.x - was.x) < 260);
     const floor = Math.max(24, ...above.map((p) => p.y + stackHeight(p.blocks) + 40));
-    placed.push({ x: was?.x ?? placed[0]?.x ?? 40, y: was ? Math.max(was.y, above.length ? floor : 0) : floor, blocks });
+    placed.push({
+      x: was?.x ?? placed[0]?.x ?? 40,
+      y: was ? Math.max(was.y, above.length ? floor : 0) : floor,
+      blocks,
+    });
   });
   return placed;
 }
@@ -40,7 +44,16 @@ export function compile(source: string, project: Project, target: Target, lang: 
       ...(target.notes[i] ?? { id: uid(), x: 420, y: 40 + i * 180, width: 220, height: 140 }),
       text,
     }));
-    return { ok: true, patch: { scripts: place(out.scripts, target.scripts), notes, variables: out.variables, lists: out.lists, procs: out.procs } };
+    return {
+      ok: true,
+      patch: {
+        scripts: place(out.scripts, target.scripts),
+        notes,
+        variables: out.variables,
+        lists: out.lists,
+        procs: out.procs,
+      },
+    };
   } catch (e) {
     if (e instanceof CodeError) return { ok: false, errors: [e] };
     throw e;

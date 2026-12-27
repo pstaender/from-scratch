@@ -63,7 +63,9 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
   useEffect(() => {
     let live = true;
     for (const c of shown)
-      c.load().catch(() => null).then((assets) => live && setLoaded((now) => ({ ...now, [c.id]: assets })));
+      c.load()
+        .catch(() => null)
+        .then((assets) => live && setLoaded((now) => ({ ...now, [c.id]: assets })));
     return () => {
       live = false;
     };
@@ -71,28 +73,49 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
 
   const pick = <T,>(item: Item<T>, add: (made: T) => void) => {
     closeDialog();
-    item.make().then(add).catch(() => set({ notice: translate('"{{name}}" could not be loaded.', { name: item.name }) }));
+    item
+      .make()
+      .then(add)
+      .catch(() => set({ notice: translate('"{{name}}" could not be loaded.', { name: item.name }) }));
   };
   const cards = (id: string, assets: Assets) => {
     if (kind === 'sounds')
       return assets.sounds.map((s, i) => (
         <div key={`${id}${i}`} className="card">
-          <IconButton icon={playing === s ? 'stop' : 'play'} label={t(playing === s ? 'Stop' : 'Play {{name}}', { name: s.name })} onClick={() => void toggle(s)} />
+          <IconButton
+            icon={playing === s ? 'stop' : 'play'}
+            label={t(playing === s ? 'Stop' : 'Play {{name}}', { name: s.name })}
+            onClick={() => void toggle(s)}
+          />
           <button onClick={() => pick(s, (x) => addSound(target.id, x))}>{s.name}</button>
         </div>
       ));
     const card = <T,>(item: Item<T>, i: number, add: (made: T) => void) => (
-      <button key={`${id}${i}`} className="card" onClick={() => pick(item, add)}><img src={item.preview} alt="" loading="lazy" />{item.name}</button>
+      <button key={`${id}${i}`} className="card" onClick={() => pick(item, add)}>
+        <img src={item.preview} alt="" loading="lazy" />
+        {item.name}
+      </button>
     );
-    return kind === 'sprites' ? assets.sprites.map((s, i) => card(s, i, addSprite)) : assets[kind].map((c, i) => card(c, i, (x) => addCostume(target.id, x)));
+    return kind === 'sprites'
+      ? assets.sprites.map((s, i) => card(s, i, addSprite))
+      : assets[kind].map((c, i) => card(c, i, (x) => addCostume(target.id, x)));
   };
-  const title = { sprites: t('Choose a Sprite'), costumes: t('Choose a Costume'), backdrops: t('Choose a Backdrop'), sounds: t('Choose a Sound') }[kind];
+  const title = {
+    sprites: t('Choose a Sprite'),
+    costumes: t('Choose a Costume'),
+    backdrops: t('Choose a Backdrop'),
+    sounds: t('Choose a Sound'),
+  }[kind];
   return (
     <Modal title={title} wide>
       <label className="library-group">
         {t('Collection')}
         <select value={group} onChange={(e) => setGroup((lastGroup = e.target.value))}>
-          {COLLECTIONS.map((c) => <option key={c.id} value={c.id}>{c.id === 'default' ? t('Default') : c.name}</option>)}
+          {COLLECTIONS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.id === 'default' ? t('Default') : c.name}
+            </option>
+          ))}
           <option value={ALL}>{t('All')}</option>
         </select>
       </label>
@@ -101,7 +124,11 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
         {shown.map((c) => {
           const assets = loaded[c.id];
           if (assets) return cards(c.id, assets);
-          return <p key={c.id} className="hint" role="status">{assets === null ? t('"{{name}}" could not be loaded.', { name: c.name }) : t('Loading…')}</p>;
+          return (
+            <p key={c.id} className="hint" role="status">
+              {assets === null ? t('"{{name}}" could not be loaded.', { name: c.name }) : t('Loading…')}
+            </p>
+          );
         })}
       </div>
     </Modal>
