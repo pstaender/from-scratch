@@ -1,4 +1,8 @@
-import waterfall from './backdrops/waterfall.png?inline';
+import forest from './backdrops/forest.png?no-inline';
+import school from './backdrops/school.png?no-inline';
+import space from './backdrops/space.png?no-inline';
+import underwater from './backdrops/underwater.png?no-inline';
+import waterfall from './backdrops/waterfall.png?no-inline';
 import { newTarget } from '../model/factory';
 import { STAGE_H, STAGE_W, uid, type Costume, type Sound, type Target } from '../model/types';
 import { SOUND_LIBRARY, SOUND_RATE } from '../sound/library';
@@ -38,19 +42,30 @@ const drawing = (a: Art): Item<Costume> => ({
 });
 
 /**
- * Pixel art in its original size, as high as the stage and at least as wide. It is enlarged without smoothing to two
- * pixels per stage unit, so it stays sharp. The left part is on the stage; the rest can be moved there.
+ * Pixel art in its original size, at least as wide as the stage. Every pixel becomes a square of whole pixels, two per
+ * stage unit, so it stays sharp and fills the stage. The top left part shows; the rest can be moved there.
  */
-const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
+const PIXEL_BACKDROPS: [name: string, file: string][] = [
+  ['Waterfall', waterfall],
+  ['Forest', forest],
+  ['School', school],
+  ['Underwater', underwater],
+  ['Space', space],
+];
+/** For the offline cache; they are too large to be part of the code. */
+export const BACKDROP_FILES = PIXEL_BACKDROPS.map(([, file]) => new URL(file, location.href).href);
+
+const pixelBackdrop = ([name, file]: [string, string]): Item<Costume> => ({
   name,
-  preview: data,
+  preview: file,
   make: async () => {
     const img = new Image();
-    img.src = data;
+    img.src = file;
     await img.decode();
     const canvas = document.createElement('canvas');
-    canvas.height = STAGE_H * 2;
-    canvas.width = Math.round((img.naturalWidth * canvas.height) / img.naturalHeight);
+    const pixel = Math.ceil((STAGE_H * 2) / img.naturalHeight);
+    canvas.width = img.naturalWidth * pixel;
+    canvas.height = img.naturalHeight * pixel;
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -60,10 +75,10 @@ const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
       format: 'png',
       data: canvas.toDataURL('image/png'),
       width: canvas.width / 2,
-      height: STAGE_H,
+      height: canvas.height / 2,
       cx: STAGE_W / 2,
       cy: STAGE_H / 2,
-      pixel: canvas.height / img.naturalHeight,
+      pixel,
     };
   },
 });
@@ -75,7 +90,7 @@ const own = (): Assets => ({
     make: () => Promise.resolve(newTarget(s.name, s.costumes.map(spriteCostume), somewhere())),
   })),
   costumes: SPRITE_LIBRARY.flatMap((s) => s.costumes).map(drawing),
-  backdrops: [...BACKDROP_LIBRARY.map(drawing), pixelBackdrop('Waterfall', waterfall)],
+  backdrops: [...BACKDROP_LIBRARY.map(drawing), ...PIXEL_BACKDROPS.map(pixelBackdrop)],
   sounds: SOUND_LIBRARY.map((s) => ({
     name: s.name,
     preview: '',

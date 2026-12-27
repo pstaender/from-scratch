@@ -20,5 +20,5 @@ The code is under the [MIT License](LICENSE). These parts are not:
 - **The green flag and stop icons**, from scratch-gui: BSD 3-Clause (`public/licenses/scratch-gui.txt`).
 - **The fscratch logo and the robot Robbi** (`logo/`, `sprite.svg`, `src/assets/robbi.ts`, `public/favicon.png`).
 - **`src/vendor/vector-krum/`**, the tracer that turns bitmaps into vector drawings, from [vector-krum](https://github.com/hotelroyale/vector-krum): used with permission. For everybody else its own terms apply: for educational purposes only, no commercial use.
-- **The backdrop "Waterfall"** (`src/assets/backdrops/`), which is a generated image.
+- **The backdrops "Waterfall", "Forest", "School", "Underwater" and "Space"** (`src/assets/backdrops/`), which are generated images.
 - **`sb3-examples/`**, which belong to their authors.

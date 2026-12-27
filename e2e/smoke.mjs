@@ -367,8 +367,17 @@ try {
         await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
         await compare('backdrops', 85);
         await group().selectOption('default');
-        await until(async () => (await page.locator('.library .card').allInnerTexts()).map((x) => x.trim()).join() === 'Plain,Graph Paper,Waterfall', 'other default backdrops');
+        await until(async () => (await page.locator('.library .card').allInnerTexts()).map((x) => x.trim()).join() === 'Plain,Graph Paper,Waterfall,Forest,School,Underwater,Space', 'other default backdrops');
+        await page.waitForTimeout(400);
         await shot('21-default-backdrops');
+        const size = () => page.locator('.assets li.selected small').innerText();
+        for (const [name, wanted] of [['Forest', '1080×360'], ['School', '1080×360'], ['Underwater', '1080×360'], ['Space', '840×420']]) {
+          await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+          await until(async () => (await page.locator('.assets li.selected').innerText()).includes(name) && (await size()).replace(/\s/g, '') === wanted, size);
+          await page.waitForTimeout(400);
+          await shot(`76-backdrop-${name}`);
+          await page.locator('.assets').getByRole('button', { name: 'Choose a Backdrop' }).click();
+        }
         await group().selectOption('scratch');
         await page.getByRole('button', { name: 'Arctic', exact: true }).click();
         await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', () => page.locator('.assets li.selected small').innerText());

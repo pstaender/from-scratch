@@ -2,6 +2,7 @@ import '@fontsource-variable/fira-code/wght.css';
 import '@fontsource-variable/inter/wght.css';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { BACKDROP_FILES } from './assets/collections';
 import { boot, useApp, vm } from './store/store';
 import './styles.css';
 
@@ -21,5 +22,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
       .getEntriesByType('resource')
       .map((r) => r.name)
       .filter((u) => u.startsWith(location.origin) && !u.includes('/voices/'));
-    active?.postMessage({ type: 'precache', urls: [location.href, ...urls] });
+    active?.postMessage({ type: 'precache', urls: [...new Set([location.href, ...urls, ...BACKDROP_FILES])] });
   });

@@ -88,7 +88,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Animated GIFs, animated PNGs and Piskel files become one costume per frame: `src/paint/animation.ts` reads the formats without any DOM, `import-frames.ts` makes the costumes.
 - Pinching zooms every editor: `listenForPinch` and `usePinchZoom` in `src/ui/pinch.ts`.
 - "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
-- Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.
+- Pixel art backdrops are kept in their original size (one image pixel per drawn pixel) in `src/assets/backdrops/` and enlarged by a whole number without smoothing when added. They are files of their own, listed in `PIXEL_BACKDROPS` in `collections.ts`.
 - Speech is Kyutai's Pocket TTS, run by `phonon-tts` (WebAssembly in a worker). Models and speakers are chosen in `scripts/voices.mjs`; use only speakers whose licence allows it (not Expresso, EARS or "juergen"). The models stumble over digits, so `src/speech/numbers.ts` writes numbers out; a new language needs that too. In `.sb3` files a speech block becomes Scratch's three: set voice, set language, speak.
 - "Download project" writes `.fscratch`, the project exactly as it is. `.sb3` is an export for Scratch ("Export as…") and loses what Scratch does not know, such as `pixel`.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
