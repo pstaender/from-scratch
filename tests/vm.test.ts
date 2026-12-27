@@ -21,6 +21,9 @@ beforeAll(async () => {
     'Image',
     class {
       complete = false;
+      decode() {
+        return Promise.resolve();
+      }
       addEventListener() {}
     },
   );

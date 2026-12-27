@@ -1700,6 +1700,40 @@ try {
         await until(() => undo.isDisabled(), 'history of the old project');
       });
     }),
+    suite('flicker', async ({ page, step, until, view, type }) => {
+      await step('changing costumes does not flicker right after opening', async () => {
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  while (true) {\n    nextCostume();\n  }\n});\n');
+        await until(async () => (await page.locator('.saved').innerText()).includes('Saved'), 'not saved');
+        // Pictures take a while to load, as they do on slow computers.
+        await page.addInitScript(() => {
+          const { get } = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'complete');
+          const since = new WeakMap();
+          Object.defineProperty(HTMLImageElement.prototype, 'complete', { get() {
+            if (!since.has(this)) since.set(this, performance.now());
+            return get.call(this) && performance.now() - since.get(this) > 250;
+          } });
+        });
+        await page.reload();
+        await page.locator('.blocklyFlyout .blocklyDraggable, .cm-content').first().waitFor();
+        await page.waitForTimeout(600);
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        const seen = await page.evaluate(async () => {
+          const c = document.querySelector('.stage canvas');
+          const counts = [];
+          for (let i = 0; i < 40; i++) {
+            await new Promise(requestAnimationFrame);
+            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0;
+            for (let k = 0; k < d.length; k += 16) if (d[k] < 200) n++;
+            counts.push(n);
+          }
+          return counts;
+        });
+        expect(new Set(seen).size > 2, `costumes do not change: ${seen}`);
+        expect(Math.min(...seen) > 100, `empty frames: ${seen}`);
+      });
+    }),
     suite('enlarging', async ({ page, step, until, shot }) => {
       // Shades of red in the middle row: black meets red in the picture and white outside. Blurring adds more.
       const colors = () => page.locator('.stage canvas').first().evaluate((c) => {

@@ -4,6 +4,7 @@ import { Actor, LIVE_PROPS, noEffects } from './actor';
 import { allowVoices } from '../speech/voices';
 import { AudioEngine } from './audio';
 import { applyEdits, begin, end, wording, type Call } from './lasting';
+import { keepReady } from './images';
 import { placesOf } from './places';
 import { COMMANDS, REPORTERS } from './primitives';
 import { Renderer } from './renderer';
@@ -190,6 +191,7 @@ export class VM {
   load(project: Project): void {
     this.stopAll();
     this.project = project;
+    keepReady(project.targets.flatMap((t) => t.costumes));
     this.actors = project.targets.map((t) => new Actor(t));
     this.renderer.penClear();
     this.answer = '';
@@ -204,6 +206,8 @@ export class VM {
     this.project = next;
     if (prev === next) return false;
     const edited = new Set<string>();
+    if (next.targets.some((t, i) => t.costumes !== prev.targets[i]?.costumes))
+      keepReady(next.targets.flatMap((t) => t.costumes));
     const kept = this.actors.filter((a) => next.targets.some((t) => t.id === a.def.id));
     for (const a of this.actors) if (!kept.includes(a)) this.remove(a);
     next.targets.forEach((t, i) => {

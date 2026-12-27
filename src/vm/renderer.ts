@@ -51,6 +51,8 @@ export class Renderer {
   private readonly padA = canvas(STAGE_W, STAGE_H);
   private readonly padB = canvas(STAGE_W, STAGE_H);
   private readonly effectCache = new WeakMap<Actor, { key: string; image: HTMLCanvasElement }>();
+  /** What was shown last, for as long as the picture of a new costume is still loading. */
+  private readonly shownLast = new WeakMap<Actor, { costume: Costume; image: CanvasImageSource }>();
   private view: Ctx | null = null;
   /** Pixels per stage unit on the screen, more than `SCALE` in full screen. */
   private scale = SCALE;
@@ -94,8 +96,13 @@ export class Renderer {
 
   /** Draws into a context that is already in stage units with the origin at the top left. */
   private drawActor(ctx: Ctx, a: Actor, plain = false): void {
-    const costume = a.currentCostume;
-    const img = this.image(a, plain);
+    let costume = a.currentCostume;
+    let img = this.image(a, plain);
+    if (costume && img) this.shownLast.set(a, { costume, image: img });
+    else if (costume) {
+      const last = this.shownLast.get(a);
+      if (last) ({ costume, image: img } = last);
+    }
     if (!costume || !img || !costume.width || !costume.height) return;
     const wide = costumeImage(costume)?.naturalWidth ?? 0;
     const shown = costume.width * (a.def.isStage ? 1 : a.size / 100) * ctx.getTransform().a;
