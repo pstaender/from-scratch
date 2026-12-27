@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const ICONS = {
-  flag: 'flag', stop: 'stop', plus: 'add', trash: 'delete-outline', copy: 'content-copy-outline', paste: 'content-paste',
+  stop: 'stop', plus: 'add', trash: 'delete-outline', copy: 'content-copy-outline', paste: 'content-paste',
   undo: 'undo', redo: 'redo', upload: 'upload', download: 'download', shapes: 'category-outline', brush: 'brush-outline',
   eraser: 'ink-eraser-outline', fill: 'format-color-fill', text: 'title', line: 'diagonal-line', circle: 'circle-outline',
   rect: 'rectangle-outline', select: 'arrow-selector-tool-outline', reshape: 'polyline-outline', marquee: 'select',

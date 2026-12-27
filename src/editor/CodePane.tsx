@@ -1,10 +1,11 @@
-import { autocompletion, type Completion } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, type Completion } from '@codemirror/autocomplete';
+import { indentLess, indentMore } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
-import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, getIndentUnit, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { Annotation, Compartment, StateEffect, StateField } from '@codemirror/state';
-import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { Annotation, Compartment, EditorSelection, StateEffect, StateField } from '@codemirror/state';
+import { Decoration, EditorView, keymap, type Command, type DecorationSet } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef, useState } from 'react';
@@ -102,6 +103,21 @@ const DARK = [
 ];
 const theme = new Compartment();
 
+/** Spaces up to the next step at the cursor; a selection is indented as a whole. */
+const indent: Command = (view) => {
+  const { state } = view;
+  if (state.selection.ranges.some((r) => !r.empty)) return indentMore(view);
+  const step = getIndentUnit(state);
+  view.dispatch(
+    state.changeByRange(({ head }) => {
+      const insert = ' '.repeat(step - ((head - state.doc.lineAt(head).from) % step));
+      return { changes: { from: head, insert }, range: EditorSelection.cursor(head + insert.length) };
+    }),
+    { scrollIntoView: true, userEvent: 'input' },
+  );
+  return true;
+};
+
 /** Things typed names created along the way ("s", "sc", "sco"…) should not pile up. */
 function tidy(
   patch: Pick<Target, 'scripts' | 'variables' | 'lists' | 'procs' | 'notes'>,
@@ -191,6 +207,11 @@ export function CodePane({ lang }: { lang: Lang }) {
     const ed = new EditorView({
       parent: host.current!,
       extensions: [
+        // Escape and then Tab still leaves the editor, for people without a mouse.
+        keymap.of([
+          { key: 'Tab', run: acceptCompletion },
+          { key: 'Tab', run: indent, shift: indentLess },
+        ]),
         basicSetup,
         lang === 'js' ? javascript() : python(),
         indentUnit.of(lang === 'js' ? '  ' : '    '),

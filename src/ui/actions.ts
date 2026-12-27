@@ -1,6 +1,6 @@
 import { t } from '../i18n';
 import { newProject } from '../model/factory';
-import { openProject, saveNow, set, settle, toggleFullScreen, useApp } from '../store/store';
+import { openProject, saveNow, set, settle, toggleFullScreen, useApp, vm } from '../store/store';
 import { useSettings, type Action } from '../store/settings';
 import { openDialog, useDialog } from './dialogs';
 import { exportSb3File, importProject, pickFiles } from './files';
@@ -38,28 +38,53 @@ export async function startProject(name: string, saveFirst: boolean): Promise<vo
   await openProject(newProject(name), 'new', !saveFirst);
 }
 
+function startOrStop(): void {
+  if (vm.running) return vm.stopAll();
+  // Include what was typed or moved a moment ago.
+  settle();
+  vm.greenFlag();
+}
+
 export const RUN: Record<Action, () => void> = {
+  run: startOrStop,
   save: () => void saveNow(),
   download: () => void downloadSb3(),
   fullscreen: toggleFullScreen,
   newProject: () => openDialog({ kind: 'new' }),
 };
 
+/** Whether somebody is moving through the editor with the keyboard, where Enter presses what has the focus. */
+let byKeyboard = false;
+const enterBelongsTo = (el: EventTarget | null): boolean => {
+  if (!(el instanceof Element) || useApp.getState().stageSize === 'full') return false;
+  // Open menus always take it. After a mouse click the focus stays behind on a button or block; that does not count.
+  if (el.closest('[role="menu"], .blocklyDropDownDiv, .blocklyWidgetDiv')) return true;
+  return byKeyboard && el !== document.body;
+};
+
 /** Listens for the shortcuts from the settings. Runs before anything else sees the key. */
 export function listenForShortcuts(): () => void {
+  const pointer = () => (byKeyboard = false);
   const key = (e: KeyboardEvent) => {
+    // Arrow keys belong to the game while one is running.
+    if (e.key === 'Tab' || (e.key.startsWith('Arrow') && !vm.running)) byKeyboard = true;
     const combo = comboOf(e);
     if (!combo) return;
     const hit = Object.entries(useSettings.getState().shortcuts).find(([, c]) => c === combo);
     if (!hit) return;
     // Plain keys belong to the text being typed; combinations work everywhere.
     if (!/^(Mod|Alt)\+/.test(combo) && editing(e.target)) return;
+    if (combo === 'Enter' && enterBelongsTo(e.target)) return;
     e.preventDefault();
     // An open dialog gets the key itself, such as the one that records shortcuts.
     if (useDialog.getState().dialog) return;
     e.stopPropagation();
     if (!e.repeat) RUN[hit[0] as Action]();
   };
+  addEventListener('pointerdown', pointer, true);
   addEventListener('keydown', key, true);
-  return () => removeEventListener('keydown', key, true);
+  return () => {
+    removeEventListener('pointerdown', pointer, true);
+    removeEventListener('keydown', key, true);
+  };
 }

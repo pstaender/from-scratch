@@ -1,11 +1,12 @@
 import { create } from 'zustand';
 import { detectLocale, i18n, isLocale, isRtl, type Locale } from '../i18n';
 
-export const ACTIONS = ['save', 'download', 'fullscreen', 'newProject'] as const;
+export const ACTIONS = ['run', 'save', 'download', 'fullscreen', 'newProject'] as const;
 export type Action = (typeof ACTIONS)[number];
 export type Shortcuts = Readonly<Record<Action, string>>;
 /** `Mod` is Cmd on a Mac and Ctrl elsewhere. An empty text means no shortcut. */
 export const DEFAULT_SHORTCUTS: Shortcuts = {
+  run: 'Enter',
   save: 'Mod+S',
   download: 'Mod+Shift+S',
   fullscreen: 'F',

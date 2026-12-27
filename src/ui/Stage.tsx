@@ -7,7 +7,8 @@ import { STAGE_H, STAGE_W, type Monitor, type Scalar } from '../model/types';
 import { set, setMonitor, setVariable, toggleFullScreen, updateMonitor, useApp, vm } from '../store/store';
 import type { Actor } from '../vm/actor';
 import { toNum } from '../vm/values';
-import { Icon, IconButton } from './Icon';
+import { IconButton } from './Icon';
+import { GREEN_FLAG, STOP_ALL } from './icons';
 import { editing } from './keys';
 
 const KEY_NAMES: Record<string, string> = {
@@ -81,7 +82,7 @@ export function StagePane() {
           aria-label={t('Green flag')}
           onClick={() => vm.greenFlag()}
         >
-          <Icon name="flag" size={24} />
+          <img src={GREEN_FLAG} alt="" draggable={false} />
         </button>
         <button
           className={`halt ${running ? 'active' : ''}`}
@@ -89,7 +90,7 @@ export function StagePane() {
           aria-label={t('Stop all')}
           onClick={() => vm.stopAll()}
         >
-          <Icon name="stop" size={24} />
+          <img src={STOP_ALL} alt="" draggable={false} />
         </button>
         <span className="spacer" />
         {size !== 'full' && (

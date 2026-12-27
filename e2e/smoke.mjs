@@ -381,6 +381,57 @@ try {
         await page.keyboard.press('Escape');
         await until(async () => !(await full()), 'Escape did not close full screen');
       });
+      await step('Enter starts and stops the project', async () => {
+        const running = () => page.locator('.halt.active').count();
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  while (true) {\n    turnRight(1);\n  }\n});\n');
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(150);
+        expect(!(await running()), 'Enter in the code editor started it');
+        // The button that was clicked keeps the focus, but Enter is for the project.
+        await view('Blocks');
+        await page.waitForTimeout(400);
+        await page.keyboard.press('Enter');
+        await until(async () => await running(), 'did not start');
+        await shot('23-running');
+        await page.keyboard.press('ArrowLeft');
+        await page.keyboard.press('Enter');
+        await until(async () => !(await running()), 'did not stop');
+        // Clicking a block runs its script and leaves the focus on the block.
+        await page.locator('.blocklySvg > g .blocklyBlockCanvas .control').first().click({ position: { x: 12, y: 12 } });
+        await until(async () => await running(), 'the block did not start its script');
+        await page.keyboard.press('Enter');
+        await until(async () => !(await running()), 'did not stop after clicking a block');
+        await page.keyboard.press('Enter');
+        await until(async () => await running(), 'did not start after clicking a block');
+        await page.keyboard.press('Enter');
+        await until(async () => !(await running()), 'did not stop again');
+        // Reached with the keyboard, a button does what it says.
+        await page.getByRole('tab', { name: 'Code' }).focus();
+        await page.keyboard.press('Tab');
+        await page.getByRole('tab', { name: 'Sounds' }).focus();
+        await page.keyboard.press('Enter');
+        await until(async () => (await page.getByRole('tab', { name: 'Sounds' }).getAttribute('aria-selected')) === 'true', 'tab not pressed');
+        expect(!(await running()), 'started instead of pressing the tab');
+        await page.getByRole('tab', { name: 'Code' }).click();
+      });
+      await step('Tab indents in the code editor', async () => {
+        await view('Python');
+        await type('');
+        await page.keyboard.press('Tab');
+        await until(async () => (await text()) === '    ', async () => JSON.stringify(await text()));
+        await page.keyboard.press('Shift+Tab');
+        await until(async () => (await text()) === '', async () => JSON.stringify(await text()));
+        await view('JavaScript');
+        await type('');
+        await page.keyboard.type('mov');
+        await page.locator('.cm-tooltip-autocomplete').waitFor();
+        await page.waitForTimeout(150);
+        await page.keyboard.press('Tab');
+        await until(async () => /^move/.test(await text()), async () => JSON.stringify(await text()));
+        await type('');
+        await view('Blocks');
+      });
       await step('typing an f in a text field stays text', async () => {
         await page.getByLabel('Project name').fill('');
         await page.getByLabel('Project name').press('f');

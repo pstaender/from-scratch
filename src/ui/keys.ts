@@ -47,7 +47,6 @@ export function showCombo(combo: string, mac = isMac): string {
 /** Editing keys, and keys that already work the editor's buttons and lists. */
 const TAKEN = new Set([
   'Escape',
-  'Enter',
   'Space',
   'Tab',
   'Shift+Tab',

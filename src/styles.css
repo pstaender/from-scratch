@@ -17,7 +17,6 @@
   --float: #ffffffe6;
   --bad: #fff1ec;
   --wave: #f7f7f7;
-  --go: #2f9e62;
   --radius: 8px;
   /* Inter has no Arabic letters; those come from the system. */
   --font: 'Inter Variable', system-ui, 'Segoe UI', sans-serif;
@@ -547,16 +546,21 @@ main {
       background: var(--hover);
     }
   }
+  & .go img,
+  & .halt img {
+    display: block;
+    width: 20px;
+    height: 20px;
+  }
   & .go {
-    color: var(--go);
     &.active {
       background: #2f9e6226;
     }
   }
   & .halt {
-    color: #8a8d91;
+    opacity: 0.5;
     &.active {
-      color: var(--accent-deep);
+      opacity: 1;
     }
   }
 }

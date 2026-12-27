@@ -14,6 +14,7 @@ import { browserKeeps, comboOf, isUsable, showCombo } from './keys';
 import { Modal } from './Modal';
 
 export const ACTION_NAMES: Record<Action, Text> = {
+  run: 'Start / stop the project',
   save: 'Save',
   download: 'Download as .sb3',
   fullscreen: 'Full screen on / off',
@@ -120,6 +121,8 @@ function Keys() {
     if (recording !== a || e.key === 'Tab') return;
     e.preventDefault();
     e.stopPropagation();
+    // Enter still held down from pressing the button is not the new shortcut.
+    if (e.repeat) return;
     if (e.key === 'Escape') return setRecording(null);
     if (e.key === 'Backspace' || e.key === 'Delete') return store(a, '');
     const combo = comboOf(e.nativeEvent);

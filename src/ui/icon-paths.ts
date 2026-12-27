@@ -1,6 +1,5 @@
 // Made by scripts/icons.mjs from Material Symbols (Google, Apache 2.0). Do not edit by hand.
 export const ICON_PATHS = {
-  flag: 'M5 21V4h9l.4 2H20v10h-7l-.4-2H7v7z',
   stop: 'M6 18V6h12v12z',
   plus: 'M11 13H5v-2h6V5h2v6h6v2h-6v6h-2z',
   trash: 'M7 21q-.825 0-1.412-.587T5 19V6H4V4h5V3h6v1h5v2h-1v13q0 .825-.587 1.413T17 21zM17 6H7v13h10zM9 17h2V8H9zm4 0h2V8h-2zM7 6v13z',
