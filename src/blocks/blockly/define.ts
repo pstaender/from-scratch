@@ -46,6 +46,10 @@ const theme = (name: string, c: { paper: string; card: string; ink: string; bar:
     blockStyles: Object.fromEntries(
       Object.entries(CATEGORIES).flatMap(([id, x]) => [
         [id, { colourPrimary: x.primary, colourSecondary: x.secondary, colourTertiary: x.tertiary }],
+        [
+          `${id}_hat`,
+          { colourPrimary: x.primary, colourSecondary: x.secondary, colourTertiary: x.tertiary, hat: 'cap' },
+        ],
         [`${id}_menu`, { colourPrimary: x.secondary, colourSecondary: x.secondary, colourTertiary: x.tertiary }],
       ]),
     ),
@@ -65,7 +69,8 @@ function setShape(block: Block, shape: BlockSpec['shape']): void {
     case 'boolean':
       return block.setOutput(true, 'Boolean');
     case 'hat':
-      block.hat = 'cap';
+      // Blockly applies the style again now and then, so the arch must be part of it.
+      block.setStyle(`${block.getStyleName()}_hat`);
       return block.setNextStatement(true);
     case 'cap':
       return block.setPreviousStatement(true);

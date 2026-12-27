@@ -111,6 +111,17 @@ try {
     await page.locator('.blocklyToolboxCategory').first().click();
     await page.waitForTimeout(600);
   });
+  await step('blocks that start a script have an arch, also in the palette', async () => {
+    await page.locator('.blocklyToolboxCategory').nth(3).click();
+    await page.waitForTimeout(600);
+    // The arch makes them taller than a plain block, whose text is as high.
+    const height = async (text) => (await page.locator('.blocklyFlyout .blocklyDraggable', { hasText: text }).first().boundingBox()).height;
+    const plain = await height(/broadcast/);
+    for (const text of [/when\s*clicked/, /this.sprite.clicked/, /key.pressed/])
+      expect((await height(text)) > plain + 5, `${text} is flat: ${await height(text)}, plain is ${plain}`);
+    await page.locator('.blocklyToolboxCategory').first().click();
+    await page.waitForTimeout(600);
+  });
   await step('the code tab names the sprite, a double click opens its costumes', async () => {
     const coding = page.locator('.view-bar .coding');
     const tab = (name) => page.getByRole('tab', { name });
