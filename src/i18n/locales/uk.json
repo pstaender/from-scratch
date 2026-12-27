@@ -284,7 +284,9 @@
     "In this picture": "У цьому зображенні",
     "Bright colors": "Яскраві кольори",
     "Natural colors": "Природні кольори",
-    "Add sound": "Додати звук"
+    "Add sound": "Додати звук",
+    "Pixel size": "Розмір пікселя",
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 — найдрібніший. З більшими пікселями вийде піксельна графіка."
   },
   "blocks": {
     "Motion": "Рух",

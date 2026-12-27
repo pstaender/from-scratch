@@ -180,6 +180,7 @@ try {
   });
   await step('converts to bitmap and paints', async () => {
     await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
     await page.getByRole('button', { name: 'Convert to Vector' }).waitFor();
     const b = await page.locator('.bitmap').boundingBox();
     await page.mouse.move(b.x + 80, b.y + 80);
@@ -428,6 +429,7 @@ try {
       await step('redraws other pictures with fewer pixels', async () => {
         await page.locator('.assets li').first().locator('.tile').click();
         await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
         await page.getByRole('button', { name: 'Pixel editor' }).click();
         await dialog.getByRole('button', { name: '64 × 64', exact: true }).click();
         await dialog.getByRole('button', { name: 'OK' }).click();
@@ -458,6 +460,27 @@ try {
         await page.keyboard.up('Control');
         await until(async () => (await board.boundingBox()).width < before.width, 'does not zoom out');
         await page.locator('.zoom button').nth(1).click();
+      });
+      await step('converting a drawing asks for the pixel size', async () => {
+        const small = page.locator('.assets li.selected small');
+        const detail = async () => (await small.innerText()).replace(/\s/g, '');
+        await page.locator('.assets li').nth(1).locator('.tile').click();
+        await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        expect((await dialog.getByRole('button', { name: '1', exact: true }).getAttribute('aria-pressed')) === 'true', 'the finest is not the default');
+        const fine = await dialog.locator('.bitmap-count').innerText();
+        await dialog.getByRole('button', { name: '4', exact: true }).click();
+        await until(async () => (await dialog.locator('.bitmap-count').innerText()) !== fine, 'preview does not change');
+        await page.waitForTimeout(200);
+        await shot('37-pixel-size');
+        const [w, h] = (await dialog.locator('.bitmap-count').innerText()).split(' × ').map(Number);
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => (await size()) === `${w}x${h}`, size);
+        expect((await detail()) === `${w * 2}×${h * 2}`, await detail());
+        // Cancelling leaves the drawing alone.
+        await page.locator('.assets li').nth(2).locator('.tile').click();
+        await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        expect(await page.getByRole('button', { name: 'Convert to Bitmap' }).isVisible(), 'converted after all');
       });
       await step('edits backdrops', async () => {
         await page.locator('.stage-tile > button').click();
@@ -493,6 +516,7 @@ try {
       await step('turns a bitmap into shapes', async () => {
         await page.getByRole('tab', { name: 'Costumes' }).click();
         await convert('Bitmap').click();
+        await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
         await convert('Vector').waitFor();
         await page.waitForTimeout(400);
         const before = await stage();

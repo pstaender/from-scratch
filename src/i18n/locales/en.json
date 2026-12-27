@@ -284,7 +284,9 @@
     "In this picture": "In this picture",
     "Bright colors": "Bright colors",
     "Natural colors": "Natural colors",
-    "Add sound": "Add sound"
+    "Add sound": "Add sound",
+    "Pixel size": "Pixel size",
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 is the finest. With larger pixels it becomes pixel art."
   },
   "blocks": {
     "Motion": "Motion",

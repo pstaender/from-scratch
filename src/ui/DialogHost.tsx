@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { CATEGORIES } from '../blocks/palette';
 import { AdjustDialog, ColorBackdropDialog } from '../paint/BackdropDialogs';
+import { BitmapDialog } from '../paint/BitmapDialog';
 import { PixelDialog } from '../paint/PixelDialog';
 import { applyProc } from '../model/procs';
 import { uid, uniqueName, type ProcDef, type ProcPart, type Project } from '../model/types';
@@ -295,6 +296,8 @@ export function Dialogs() {
       return <SettingsDialog />;
     case 'color':
       return <ColorBackdropDialog />;
+    case 'bitmap':
+      return <BitmapDialog d={d} />;
     case 'pixels':
       return <PixelDialog key={d.title} d={d} />;
     case 'busy': {

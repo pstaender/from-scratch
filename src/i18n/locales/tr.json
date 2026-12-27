@@ -284,7 +284,9 @@
     "In this picture": "Bu resimde",
     "Bright colors": "Canlı renkler",
     "Natural colors": "Doğal renkler",
-    "Add sound": "Ses ekle"
+    "Add sound": "Ses ekle",
+    "Pixel size": "Piksel boyutu",
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 en ince olanıdır. Daha büyük piksellerle piksel sanatına dönüşür."
   },
   "blocks": {
     "Motion": "Hareket",

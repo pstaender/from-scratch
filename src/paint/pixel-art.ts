@@ -99,6 +99,22 @@ export async function toPixelArt(c: Picture, [w, h]: Size): Promise<Picture> {
     cy: y + (c.cy / c.height) * ih,
   });
 }
+/** Gives a bitmap larger pixels. It keeps its place and, up to a pixel, its size on the stage. */
+export async function withPixels(c: Picture, block: number): Promise<Picture> {
+  if (block === 1) return c;
+  const image = gridOf(await imagePixels(c.data));
+  const [w, h] = [Math.ceil(image.w / block), Math.ceil(image.h / block)];
+  const [x, y] = [Math.floor((w * block - image.w) / 2), Math.floor((h * block - image.h) / 2)];
+  const all = put(emptyGrid(w * block, h * block), image, x, y);
+  const perUnit = image.w / c.width;
+  return pictureOf({
+    grid: settle(reduce(all, w, h)),
+    block,
+    unit: block / perUnit,
+    cx: (c.cx * perUnit + x) / block,
+    cy: (c.cy * perUnit + y) / block,
+  });
+}
 /** Another number of pixels: either more or less room around the picture, or the picture itself redrawn. */
 export function resized(a: Art, [w, h]: Size, scale: boolean): Art {
   if (scale) {

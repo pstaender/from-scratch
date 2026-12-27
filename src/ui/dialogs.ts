@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ProcDef } from '../model/types';
+import type { Picture } from '../paint/shared';
 
 export type Dialog =
   | { kind: 'text'; title: string; label: string; value: string; done: (v: string | null) => void }
@@ -8,6 +9,7 @@ export type Dialog =
   | { kind: 'new' }
   | { kind: 'settings' }
   | { kind: 'color' }
+  | { kind: 'bitmap'; picture: Picture; done: (p: Picture) => void }
   | {
       kind: 'pixels';
       title: string;

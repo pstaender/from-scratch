@@ -1074,6 +1074,24 @@ main {
 .pixelated {
   image-rendering: pixelated;
 }
+.bitmap-preview {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: repeating-conic-gradient(#f0f0f0 0 25%, #fff 0 50%) 0 0 / 20px 20px;
+}
+.bitmap-count {
+  margin: 6px 0 10px;
+  text-align: center;
+}
+.group-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
 .pixel-sizes {
   display: flex;
   flex-wrap: wrap;

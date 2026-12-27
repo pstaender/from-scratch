@@ -284,7 +284,9 @@
     "In this picture": "في هذه الصورة",
     "Bright colors": "ألوان زاهية",
     "Natural colors": "ألوان طبيعية",
-    "Add sound": "إضافة الصوت"
+    "Add sound": "إضافة الصوت",
+    "Pixel size": "حجم البكسل",
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 هو الأدق. مع بكسلات أكبر تصبح الصورة فن بكسل."
   },
   "blocks": {
     "Motion": "الحركة",

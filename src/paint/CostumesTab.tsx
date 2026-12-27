@@ -21,7 +21,13 @@ export function CostumesTab() {
   const convert = async () => {
     // Read the id now: the user may have moved on by the time decoding is done.
     const { id } = c;
-    if (c.format === 'svg') return updateCostume(t.id, id, await toBitmap(c, costumeUrl(c)));
+    if (c.format === 'svg') {
+      const picture = await toBitmap(c, costumeUrl(c));
+      const done = (p: typeof picture) => updateCostume(t.id, id, p);
+      // There is nothing to choose for an empty one.
+      if (picture.width <= 1) return done(picture);
+      return openDialog({ kind: 'bitmap', picture, done });
+    }
     const stop = new AbortController();
     openDialog({ kind: 'busy', title: tr('Converting to vector…'), cancel: () => stop.abort() });
     try {
