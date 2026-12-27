@@ -1,6 +1,7 @@
 // Drives the built app in a real browser. Needs `npm run build` first.
 // Each suite has its own browser profile, so they run side by side. `node e2e/smoke.mjs backdrops` runs only that one.
 import { mkdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { sampleSb3 } from '../tests/sample-sb3.mjs';
@@ -25,8 +26,21 @@ const savedTargets = (page) => page.evaluate(() => new Promise((done, fail) => {
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 
 const only = process.argv[2];
+// No more suites at once than processor cores, or time limits are missed on small machines such as GitHub's.
+let free = Math.max(2, Number(process.env.E2E_CORES) || availableParallelism());
+const waiting = [];
+const turn = () => (free > 0 ? void free-- : new Promise((go) => waiting.push(go)));
+const done = () => (waiting.length ? waiting.shift()() : free++);
 async function suite(title, run) {
   if (only && title !== only) return;
+  await turn();
+  try {
+    await runSuite(title, run);
+  } finally {
+    done();
+  }
+}
+async function runSuite(title, run) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 860 } });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -327,8 +341,12 @@ try {
         const card = page.getByRole('button', { name: 'A Bass', exact: true });
         const icon = () => card.locator('path').getAttribute('d');
         const play = await icon();
+        // The sound is short, so note the change instead of looking for it.
+        await card.evaluate((el) => {
+          new MutationObserver(() => (el.dataset.changed = 'yes')).observe(el, { subtree: true, childList: true, attributeFilter: ['d'] });
+        });
         await card.click();
-        await until(async () => (await icon()) !== play, 'does not play');
+        await until(async () => (await card.getAttribute('data-changed')) === 'yes', 'does not play');
         await until(async () => (await icon()) === play, 'does not stop');
         expect((await card.getAttribute('aria-pressed')) === 'true', 'not selected');
         await shot('22-scratch-sounds');
