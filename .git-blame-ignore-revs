@@ -1,0 +1,2 @@
+# Formatting only; `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides it from git blame.
+8dfe421ab68189cb412d1b0cca8d3d41859f7034
