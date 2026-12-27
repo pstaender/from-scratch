@@ -1,5 +1,5 @@
 import type * as Blockly from 'blockly/core';
-import { t, tb } from '../../i18n';
+import { i18n, t, tb } from '../../i18n';
 import type { Project, Target } from '../../model/types';
 import { CATEGORIES, EXTRAS, type CategoryId } from '../palette';
 import { SPECS } from '../spec';
@@ -31,7 +31,9 @@ export function buildPalette(project: Project, target: Target): Blockly.utils.to
     ({ kind: 'block', ...paletteState(op, fields) }) as Item;
   const button = (text: string, key: string): Item => ({ kind: 'button', text, callbackkey: key }) as Item;
   const plain = (cat: CategoryId, fields?: Record<string, string>): Item[] =>
-    SPECS.filter((s) => s.cat === cat && !s.hidden && (!s.only || s.only === kind)).map((s) => block(s.op, fields));
+    SPECS.filter((s) => s.cat === cat && !s.hidden && (!s.only || s.only === kind)).map((s) =>
+      block(s.op, s.op === 'sound_speak' && i18n.language === 'de' ? { LANGUAGE: 'German' } : fields),
+    );
 
   const contents = (cat: CategoryId): Item[] => {
     if (cat === 'variables')

@@ -1,6 +1,6 @@
 // Drives the built app in a real browser. Needs `npm run build` first.
 // Each suite has its own browser profile, so they run side by side. `node e2e/smoke.mjs backdrops` runs only that one.
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -1192,6 +1192,105 @@ try {
         await page.mouse.up();
         await until(async () => Number(await field('x').inputValue()) > 80, 'sprite did not move');
       });
+    }),
+    suite('speech', async ({ page, step, until, shot, view, type, goOffline }) => {
+  if (!existsSync('dist/voices/german/model.gguf')) throw new Error('No voices: run `npm run voices` and build again');
+  const card = page.locator('.voice-status');
+  const heard = () => page.evaluate(() => window.heard);
+  const go = () => page.getByRole('button', { name: 'Green flag' }).click();
+  const program = (code) => type(`whenFlagClicked(() => {\n  ${code}\n});\n`);
+  const requests = [];
+  page.on('request', (r) => r.url().includes('/voices/') && requests.push(r.url().split('/voices/')[1]));
+  // What is played, with its length and loudness.
+  await page.evaluate(() => {
+    window.heard = [];
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const x = this.buffer.getChannelData(0);
+      window.heard.push({ secs: this.buffer.duration, level: Math.sqrt(x.reduce((a, b) => a + b * b, 0) / x.length) });
+      return start.apply(this, args);
+    };
+  });
+  let hold = null;
+  await page.route('**/voices/**', async (route) => { await hold; await route.continue(); });
+
+  await step('nothing is downloaded before the block runs', async () => {
+    await view('JavaScript');
+    await program('speak("Hello! You have 12 points.", "female", "English");\n  say("done");');
+    await page.waitForTimeout(500);
+    expect(!requests.length, requests.join());
+  });
+  await step('shows the download, which can be cancelled', async () => {
+    let release;
+    hold = new Promise((r) => (release = r));
+    await go();
+    await card.getByText('Downloading the English voice').waitFor();
+    await card.getByText('Please wait.').waitFor();
+    await shot('60-voice-download');
+    await card.getByRole('button', { name: 'Cancel' }).click();
+    await card.waitFor({ state: 'detached' });
+    release();
+    hold = null;
+    expect(!(await heard()).length, 'spoke without a voice');
+  });
+  await step('without a connection it says so', async () => {
+    await goOffline(true);
+    await go();
+    await card.getByText('Check your internet connection').waitFor();
+    await shot('61-voice-offline');
+    await goOffline(false);
+  });
+  await step('downloads the voice and speaks', async () => {
+    // Slow enough to see the progress.
+    await page.unroute('**/voices/**');
+    const network = await page.context().newCDPSession(page);
+    const limit = (downloadThroughput) => network.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput, uploadThroughput: -1 });
+    await network.send('Network.enable');
+    await limit(8e6);
+    await go();
+    const amounts = new Set();
+    await until(async () => amounts.add(await card.locator('.amount').innerText().catch(() => '')) && [...amounts].some((a) => /^([5-9]|1\d) of (29|30) MB$/.test(a)), () => `saw ${[...amounts].join(', ')}`);
+    await shot('63-voice-progress');
+    await page.getByRole('button', { name: 'Small stage' }).click();
+    await shot('64-voice-progress-small');
+    await page.getByRole('button', { name: 'Large stage' }).click();
+    await limit(-1);
+    await until(async () => (await heard()).length === 1, async () => `heard ${JSON.stringify(await heard())}, ${await page.locator('.stage').innerText()}`);
+    const [h] = await heard();
+    expect(h.secs > 1 && h.secs < 8 && h.level > 0.02, JSON.stringify(h));
+    expect(!(await card.count()), 'the notice is still there');
+  });
+  await step('stop ends it', async () => {
+    const stop = page.getByRole('button', { name: 'Stop all' });
+    expect(await stop.evaluate((b) => b.classList.contains('active')), 'not running');
+    await stop.click();
+    await until(() => stop.evaluate((b) => !b.classList.contains('active')), 'still running');
+  });
+  await step('needs no connection the next time', async () => {
+    const before = requests.length;
+    await page.evaluate(() => (window.heard = []));
+    await goOffline(true);
+    await program('speak("Bye.", "female", "English");');
+    await go();
+    await until(async () => (await heard()).length === 1, 'silent');
+    await goOffline(false);
+    expect(requests.length === before, requests.slice(before).join());
+  });
+  await step('speaks German with a man\'s voice', async () => {
+    await page.evaluate(() => (window.heard = []));
+    await program('speak("Du hast 345 Punkte.", "male", "German");');
+    await go();
+    await until(async () => (await heard()).length === 1 || (await card.getByText('MB').count()), 'neither speech nor download');
+    for (let i = 0; i < 4 && !(await heard()).length; i++) await until(async () => (await heard()).length, '').catch(() => undefined);
+    const [h] = await heard();
+    expect(h?.secs > 1 && h.secs < 8 && h.level > 0.02, JSON.stringify(h));
+  });
+  await step('is a block in Sound', async () => {
+    await view('Blocks');
+    await page.locator('.blocklyToolboxCategory', { hasText: 'Sound' }).click();
+    await page.waitForTimeout(600);
+    await shot('62-voice-block');
+  });
     }),
     suite('autosave', async ({ page, step, until, view, type, field }) => {
       const writes = () => page.evaluate(() => window.projectWrites);

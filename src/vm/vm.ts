@@ -1,6 +1,7 @@
 import { PROC_DEF, isReporterOp } from '../blocks/spec';
 import { type BlockNode, type Project, type Scalar, type Script, type Target } from '../model/types';
 import { Actor, LIVE_PROPS, noEffects } from './actor';
+import { allowVoices } from '../speech/voices';
 import { AudioEngine } from './audio';
 import { placesOf } from './places';
 import { COMMANDS, REPORTERS } from './primitives';
@@ -271,6 +272,7 @@ export class VM {
 
   greenFlag(): void {
     this.stopAll();
+    allowVoices();
     this.timerStart = this.now();
     for (const a of this.actors) {
       a.effects = noEffects();
@@ -306,7 +308,10 @@ export class VM {
     if (!actor || !blocks[0] || blocks[0].op === PROC_DEF) return;
     const running = this.runsOf(targetId, blocks);
     if (running.length) for (const t of running) t.done = true;
-    else this.spawn(actor, blocks);
+    else {
+      allowVoices();
+      this.spawn(actor, blocks);
+    }
     this.emit('threads');
   }
   private runsOf(targetId: string, blocks: readonly BlockNode[]): Thread[] {

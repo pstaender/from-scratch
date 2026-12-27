@@ -1,5 +1,6 @@
 import { OTHER_SCRIPTS, PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type BlockNode, type RotationStyle, type Scalar } from '../model/types';
+import type { Gender, Language } from '../speech/voices';
 import type { EffectName } from './actor';
 import {
   clamp,
@@ -41,8 +42,11 @@ function* glide(t: Thread, secs: number, to: { x: number; y: number } | null): R
   }
 }
 
+/** Long decimals are of no use to anyone reading or listening. */
+const spoken = (value: Scalar): string =>
+  typeof value === 'number' && !Number.isInteger(value) ? String(Number(value.toFixed(2))) : toStr(value);
 function speak(t: Thread, value: Scalar, think: boolean): void {
-  const text = typeof value === 'number' && !Number.isInteger(value) ? String(Number(value.toFixed(2))) : toStr(value);
+  const text = spoken(value);
   t.actor.bubble = text ? { text, think } : null;
   t.vm.redraw();
 }
@@ -240,6 +244,15 @@ export const COMMANDS: Record<string, Command> = {
   *sound_playuntildone(t, b): Run {
     const s = playSound(t, b);
     while (s && !s.done) yield 'wait';
+  },
+  *sound_speak(t, b): Run {
+    const s = t.vm.audio.speak(
+      t.actor,
+      spoken(t.value(b, 'TEXT')),
+      t.field(b, 'VOICE') as Gender,
+      t.field(b, 'LANGUAGE') as Language,
+    );
+    while (!s.done) yield 'wait';
   },
   sound_stopall: (t) => t.vm.audio.stopAll(),
   sound_changeeffect: (t, b) => {

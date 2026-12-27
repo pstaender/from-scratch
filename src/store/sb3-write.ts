@@ -80,12 +80,23 @@ const menuValue = (menu: MenuId, v: string): string =>
 const messageId = (name: string): string => `broadcastMsgId-${name}`;
 
 type Json = Record<string, unknown>;
+
+/** Scratch's speech blocks that stand in front of the one that speaks: opcode, slot, menu block and field. */
+const VOICE_BLOCKS: Record<string, [slot: string, menu: string, field: string]> = {
+  text2speech_setVoiceBlock: ['VOICE', 'text2speech_menu_voices', 'voices'],
+  text2speech_setLanguageBlock: ['LANGUAGE', 'text2speech_menu_languages', 'languages'],
+};
+const voiceBlocks = (b: BlockNode): BlockNode[] => [
+  { id: '', op: 'text2speech_setVoiceBlock', fields: { VALUE: b.fields?.VOICE === 'male' ? 'TENOR' : 'ALTO' } },
+  { id: '', op: 'text2speech_setLanguageBlock', fields: { VALUE: b.fields?.LANGUAGE === 'German' ? 'de' : 'en' } },
+];
 type Primitive = [number, ...unknown[]];
 
 class TargetWriter {
   readonly blocks: Record<string, Json | Primitive> = {};
   readonly comments: Record<string, Json> = {};
   usesPen = false;
+  usesSpeech = false;
   private readonly names: Map<string, string>;
 
   constructor(
@@ -125,7 +136,9 @@ class TargetWriter {
     return [b.op === 'data_variable' ? 12 : 13, this.names.get(id) ?? '', id];
   }
 
-  private stack(blocks: readonly BlockNode[], parent: string | null): string | null {
+  private stack(all: readonly BlockNode[], parent: string | null): string | null {
+    // Scratch sets the voice and the language with blocks of their own.
+    const blocks = all.flatMap((b) => (b.op === 'sound_speak' ? [...voiceBlocks(b), b] : [b]));
     const ids = blocks.map(() => uid());
     blocks.forEach((b, i) => this.block(b, ids[i]!, ids[i - 1] ?? parent, ids[i + 1] ?? null));
     return ids[0] ?? null;
@@ -237,10 +250,21 @@ class TargetWriter {
       return;
     }
 
+    const voice = VOICE_BLOCKS[b.op];
+    if (voice) {
+      const [slot, opcode, field] = voice;
+      const menu = uid();
+      inputs[slot] = [1, menu];
+      put(b.op);
+      this.add(menu, opcode, id, { shadow: true, fields: { [field]: [b.fields?.VALUE, null] } });
+      return;
+    }
+
     const theirs = BACK.get(b.op);
     const spec = SPEC_BY_OP.get(b.op);
     if (!theirs || !spec) throw new Error(`Block ${b.op} cannot be written`);
     this.usesPen ||= spec.cat === 'pen';
+    this.usesSpeech ||= b.op === 'sound_speak';
     for (const [ours, slot] of theirs.slots) {
       const arg = spec.args[ours]!;
       if (arg.kind === 'stack') {
@@ -333,11 +357,13 @@ export async function writeSb3(project: Project, measure: Measure): Promise<Uint
   const stage = project.targets[0]!;
   const messages = new Set<string>();
   let usesPen = false;
+  let usesSpeech = false;
 
   const targets = await Promise.all(
     project.targets.map(async (t, layerOrder): Promise<Json> => {
       const w = new TargetWriter(t, stage, messages);
       usesPen ||= w.usesPen;
+      usesSpeech ||= w.usesSpeech;
       return {
         isStage: t.isStage,
         name: t.isStage ? 'Stage' : t.name,
@@ -394,7 +420,7 @@ export async function writeSb3(project: Project, measure: Measure): Promise<Uint
   const json = {
     targets,
     monitors: project.monitors.flatMap((m) => monitor(m, project)),
-    extensions: usesPen ? ['pen'] : [],
+    extensions: [...(usesPen ? ['pen'] : []), ...(usesSpeech ? ['text2speech'] : [])],
     meta: { semver: '3.0.0', vm: '0.2.0', agent: 'From Scratch' },
   };
   return zipSync({ 'project.json': strToU8(JSON.stringify(json)), ...files });

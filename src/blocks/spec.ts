@@ -20,6 +20,8 @@ export type MenuId =
   | 'numberName'
   | 'sound'
   | 'soundEffect'
+  | 'voice'
+  | 'speechLanguage'
   | 'key'
   | 'greaterThan'
   | 'broadcast'
@@ -214,6 +216,11 @@ cat = 'sound';
 def('stack', 'sound_playuntildone', 'playSoundUntilDone', 'play sound {SOUND} until done', { SOUND: m('sound', '') });
 def('stack', 'sound_play', 'startSound', 'start sound {SOUND}', { SOUND: m('sound', '') });
 def('stack', 'sound_stopall', 'stopAllSounds', 'stop all sounds');
+def('stack', 'sound_speak', 'speak', 'say {TEXT} in a {VOICE} {LANGUAGE} voice', {
+  TEXT: s('Hello!'),
+  VOICE: f('voice', 'female'),
+  LANGUAGE: f('speechLanguage', 'English'),
+});
 def('stack', 'sound_changeeffect', 'changeSoundEffect', 'change {EFFECT} effect by {VALUE}', {
   EFFECT: f('soundEffect', 'pitch'),
   VALUE: n(10),

@@ -9,6 +9,7 @@ A block programming editor in the browser, where every script can also be read a
 - `npm run typecheck`
 - `npm run format` – formats all TypeScript and CSS; `npm run format:check` only reports
 - `npm run build && npm run test:e2e` – drives the built app in Chromium or an installed Chrome; screenshots go to `e2e/shots/`
+- `npm run voices` – fetches and shrinks the speech models into `public/voices/` (175 MB, not in git); needed once for the speech block and its browser test
 - `npm run scratch-assets` – updates `public/scratch/`, the "Scratch" collection (46 MB)
 - Pushing to `main` tests, builds and deploys to GitHub Pages (`.github/workflows/pages.yml`)
 - `node e2e/examples.mjs` – opens and runs every project in `sb3-examples/`
@@ -25,6 +26,7 @@ A block programming editor in the browser, where every script can also be read a
 | `src/code/` | `parse-js` / `parse-py` → shared syntax tree (`syntax.ts`) → `lower.ts` → blocks; `print.ts` goes back |
 | `src/vm/` | Runtime: generator-based threads at 30 fps, Canvas 2D renderer, Web Audio |
 | `src/store/` | Zustand store and all project edits, IndexedDB, settings (localStorage), `.sb3` import (`sb3.ts`) and export (`sb3-write.ts`) |
+| `src/speech/` | Voices of the block "say … in a … voice": download, cache, speaking |
 | `src/i18n/` | i18next setup and one JSON file per language |
 | `src/editor/`, `src/ui/`, `src/paint/`, `src/sound/` | React UI |
 
@@ -63,7 +65,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 ## Conventions
 
 - TypeScript strict, `verbatimModuleSyntax`, no `any`. Modern CSS (nesting, custom properties) in the single file `src/styles.css`.
-- No network requests at run time. Blockly's media files are copied to `public/blockly-media/`.
+- No network requests at run time, with one exception: the first use of a voice downloads it from our own site (`src/speech/voices.ts`), which the stage shows with progress and a cancel button (`VoiceStatus`). It then stays in a cache of its own, which the service worker leaves alone. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
 - The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource.
 - TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
@@ -80,6 +82,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Pinching zooms every editor: `listenForPinch` and `usePinchZoom` in `src/ui/pinch.ts`.
 - "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
 - Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.
+- Speech is Kyutai's Pocket TTS, run by `phonon-tts` (WebAssembly in a worker). Models and speakers are chosen in `scripts/voices.mjs`; use only speakers whose licence allows it (not Expresso, EARS or "juergen"). The models stumble over digits, so `src/speech/numbers.ts` writes numbers out; a new language needs that too. In `.sb3` files a speech block becomes Scratch's three: set voice, set language, speak.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

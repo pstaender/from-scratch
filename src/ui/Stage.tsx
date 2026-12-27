@@ -10,6 +10,7 @@ import { toNum } from '../vm/values';
 import { IconButton } from './Icon';
 import { GREEN_FLAG, STOP_ALL } from './icons';
 import { editing } from './keys';
+import { VoiceStatus } from './VoiceStatus';
 
 const KEY_NAMES: Record<string, string> = {
   ' ': 'space',
@@ -123,6 +124,7 @@ export function StagePane() {
           ))}
           <Question />
         </div>
+        <VoiceStatus />
       </div>
     </section>
   );

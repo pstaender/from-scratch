@@ -20,6 +20,6 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator)
     const urls = performance
       .getEntriesByType('resource')
       .map((r) => r.name)
-      .filter((u) => u.startsWith(location.origin));
+      .filter((u) => u.startsWith(location.origin) && !u.includes('/voices/'));
     active?.postMessage({ type: 'precache', urls: [location.href, ...urls] });
   });

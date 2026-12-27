@@ -707,6 +707,47 @@ main {
     pointer-events: auto;
   }
 }
+.voice-status {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 100%;
+  padding: 8px;
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  & .job {
+    width: min(100%, 340px);
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 4px 18px #0000002e;
+    font-size: 13px;
+  }
+  /* Usually over in a moment. */
+  & .starting {
+    animation: appear 0s 0.4s both;
+  }
+  & .amount {
+    min-height: 1.4em;
+    font-variant-numeric: tabular-nums;
+  }
+  & p {
+    color: var(--ink-soft);
+  }
+  & button {
+    justify-self: end;
+  }
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
 .stage-pane.full {
   position: fixed;
   inset: 0;

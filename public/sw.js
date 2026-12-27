@@ -24,6 +24,8 @@ async function precache({ urls, missing }) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
+  // The page keeps the large voice files itself, see src/speech/voices.ts.
+  if (new URL(request.url).pathname.includes('/voices/')) return;
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE);

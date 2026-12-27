@@ -19,6 +19,8 @@ const STATIC: Partial<Record<MenuId, readonly string[]>> = {
   forwardBackward: ['forward', 'backward'],
   numberName: ['number', 'name'],
   soundEffect: ['pitch', 'pan left/right'],
+  voice: ['female', 'male'],
+  speechLanguage: ['English', 'German'],
   key: KEYS,
   greaterThan: ['loudness', 'timer'],
   stop: ['all', 'this script', 'other scripts in sprite'],

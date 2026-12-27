@@ -1,0 +1,16 @@
+{
+  "english": {
+    "model.gguf": 24574176,
+    "tokenizer.json": 245020,
+    "config.json": 737,
+    "female.safetensors": 4458904,
+    "male.safetensors": 4753816
+  },
+  "german": {
+    "model.gguf": 128741024,
+    "tokenizer.json": 245966,
+    "config.json": 708,
+    "female.safetensors": 6686520,
+    "male.safetensors": 7128888
+  }
+}

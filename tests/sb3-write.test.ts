@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { SPECS } from '../src/blocks/spec';
 import { newProject } from '../src/model/factory';
@@ -99,6 +100,29 @@ describe('.sb3 export', () => {
     const blocks = (q: Project) => (plain(q) as Project).targets.map((t) => t.scripts.map((s) => s.blocks));
     expect(blocks(back)).toEqual(blocks(p));
     expect(back.monitors.map((m) => [m.op, m.param])).toEqual(p.monitors.map((m) => [m.op, m.param]));
+  });
+  it('writes speech as three Scratch blocks and reads them back', async () => {
+    const p = newProject('Speech');
+    const speak = (VOICE: string, LANGUAGE: string): BlockNode => ({
+      id: VOICE,
+      op: 'sound_speak',
+      comment: VOICE,
+      inputs: { TEXT: 'Hi' },
+      fields: { VOICE, LANGUAGE },
+    });
+    const blocks = [speak('male', 'German'), speak('female', 'English')];
+    p.targets[1]!.scripts = [{ x: 40, y: 40, blocks }];
+    const json = JSON.parse(strFromU8(unzipSync(await writeSb3(p, measure))['project.json']!)) as {
+      extensions: string[];
+      targets: { blocks: Record<string, { opcode: string }> }[];
+    };
+    expect(json.extensions).toEqual(['text2speech']);
+    const used = Object.values(json.targets[1]!.blocks).map((b) => b.opcode);
+    expect(used.filter((o) => /Block$/.test(o)).length).toBe(6);
+    const { project: back, warnings } = await again(p);
+    expect(warnings).toEqual([]);
+    const scripts = (q: Project) => (plain(q) as Project).targets[1]!.scripts;
+    expect(scripts(back)).toEqual(scripts(p));
   });
   it.each(files)('%s stays the same through export and import', async (file) => {
     const { project } = await importSb3(new Uint8Array(readFileSync(`${DIR}/${file}`)), file, measure);

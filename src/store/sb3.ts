@@ -127,6 +127,7 @@ export const MAP: Record<string, string> = {
   sound_playuntildone: 'sound_playuntildone SOUND_MENU:SOUND',
   sound_play: 'sound_play SOUND_MENU:SOUND',
   sound_stopallsounds: 'sound_stopall',
+  text2speech_speakAndWaitBlock: 'sound_speak WORDS:TEXT',
   sound_changeeffectby: 'sound_changeeffect EFFECT VALUE',
   sound_seteffectto: 'sound_seteffect EFFECT VALUE',
   sound_cleareffects: 'sound_cleareffects',
@@ -235,7 +236,12 @@ class TargetReader {
   private readonly procByCode = new Map<string, ProcDef>();
   private readonly comments = new Map<string, string>();
 
+  /** Voice and language for the speech blocks that follow. */
+  private voice = { VOICE: 'female', LANGUAGE: 'English' };
+
   constructor(private readonly src: SbTarget) {
+    // Often set once, in another script than the one that speaks.
+    for (const b of Object.values(src.blocks).reverse()) if (!isPrimitive(b)) this.setVoice(b);
     for (const c of Object.values(src.comments ?? {}))
       if (c.blockId && c.text.trim()) this.comments.set(c.blockId, c.text);
     for (const b of Object.values(src.blocks))
@@ -279,7 +285,9 @@ class TargetReader {
         const v = this.primitive(b);
         if (isBlock(v)) out.push({ x: Number(b[3]) || 0, y: Number(b[4]) || 0, blocks: [v] });
       } else if (b.topLevel && !b.shadow) {
+        const before = { ...this.voice };
         const blocks = this.stack(id);
+        this.voice = before;
         if (blocks.length) out.push({ x: b.x ?? 0, y: b.y ?? 0, blocks });
       }
     }
@@ -288,6 +296,24 @@ class TargetReader {
     const left = Math.min(...out.map((s) => s.x));
     const top = Math.min(...out.map((s) => s.y));
     return out.map((s) => ({ ...s, x: s.x - left + 40, y: s.y - top + 40 })).sort((a, b) => a.y - b.y || a.x - b.x);
+  }
+
+  /** What a dropdown of Scratch's speech blocks is set to. */
+  private choice(b: SbBlock, input: string): string {
+    const menu = this.src.blocks[String(b.inputs[input]?.[1])];
+    return menu && !isPrimitive(menu) && menu.shadow ? String(Object.values(menu.fields)[0]?.[0] ?? '') : '';
+  }
+  /** Scratch sets voice and language with blocks of their own; ours carry both. */
+  private setVoice(b: SbBlock): boolean {
+    if (b.opcode === 'text2speech_setVoiceBlock') {
+      const v = this.choice(b, 'VOICE');
+      if (v) this.voice.VOICE = v === 'TENOR' || v === 'GIANT' ? 'male' : 'female';
+      return !!v;
+    }
+    const v = b.opcode === 'text2speech_setLanguageBlock' && this.choice(b, 'LANGUAGE');
+    if (v === 'de') this.voice.LANGUAGE = 'German';
+    if (v === 'en') this.voice.LANGUAGE = 'English';
+    return v === 'de' || v === 'en';
   }
 
   private stack(first: string | null): BlockNode[] {
@@ -299,6 +325,12 @@ class TargetReader {
       seen.add(id);
       const b = this.src.blocks[id];
       if (!b || isPrimitive(b)) break;
+      if (this.setVoice(b)) {
+        const note = this.comments.get(id);
+        if (note) carried += `${carried ? '\n' : ''}${note}`;
+        id = b.next;
+        continue;
+      }
       const made = this.block(id, b);
       if (made) {
         if (carried) made.comment = made.comment ? `${carried}\n${made.comment}` : carried;
@@ -380,6 +412,7 @@ class TargetReader {
           : raw;
       } else (node.inputs ??= {})[ours] = this.input(b, theirs) ?? (arg.kind === 'bool' ? null : '');
     }
+    if (op === 'sound_speak') node.fields = { ...this.voice };
     return node;
   }
 }
