@@ -4,6 +4,7 @@ import type { MenuId } from '../spec';
 import { isBuiltIn, menuOptions } from '../menus';
 import { currentTarget, deleteData, renameData, set, useApp } from '../../store/store';
 import { askText } from '../../ui/dialogs';
+import { decimalPoint } from '../../vm/values';
 
 const RENAME = '\u0000rename';
 const DELETE = '\u0000delete';
@@ -82,9 +83,9 @@ export class FieldData extends OpenDropdown {
   }
 }
 
-/** Number slot: only lets number characters in, and may be left blank. */
+/** Number slot: only lets number characters in, takes a decimal comma, and may be left blank. */
 export class FieldNumberText extends Blockly.FieldTextInput {
   constructor(value: string) {
-    super(value, (v: string) => v.replace(/[^\d.eE+-]/g, ''));
+    super(value, (v: string) => decimalPoint(v).replace(/[^\d.eE+-]/g, ''));
   }
 }

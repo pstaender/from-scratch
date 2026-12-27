@@ -20,6 +20,7 @@ import {
 import { costumeUrl } from '../vm/images';
 import { openDialog } from './dialogs';
 import { pickFiles, readCostume } from './files';
+import { decimalPoint } from '../vm/values';
 import { Icon, IconButton } from './Icon';
 
 export const emptyCostume = (name: string): Costume => ({
@@ -49,8 +50,8 @@ export function Field({
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
-    if (draft !== null && draft !== value && (!number || (draft.trim() && Number.isFinite(Number(draft)))))
-      onCommit(draft);
+    const next = number && draft ? decimalPoint(draft) : draft;
+    if (next !== null && next !== value && (!number || (next.trim() && Number.isFinite(Number(next))))) onCommit(next);
     setDraft(null);
   };
   return (

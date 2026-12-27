@@ -332,6 +332,23 @@ try {
         await until(async () => (await text()).includes('function climb(metres) {\n  changeY(metres);\n}'), text);
         await view('Blocks');
       });
+      await step('a decimal comma becomes a point', async () => {
+        const slot = page.locator('.blocklyFlyout .blocklyDraggable', { hasText: /wait.*seconds/ }).first().locator('.slot_num').first();
+        await palette('Control');
+        await page.waitForTimeout(500);
+        const b = await slot.boundingBox();
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        const input = page.locator('.blocklyHtmlInput');
+        await input.fill('');
+        await input.pressSequentially('0,1');
+        await input.press('Enter');
+        await until(async () => (await slot.textContent()).trim() === '0.1', () => slot.textContent());
+        await field('Size').fill('62,5');
+        await field('Size').press('Enter');
+        await until(async () => ['62.5', '63'].includes(await field('Size').inputValue()), () => field('Size').inputValue());
+        await field('Size').fill('100');
+        await field('Size').press('Enter');
+      });
       await step('runs a block that is clicked in the palette', async () => {
         await palette('Motion');
         await page.waitForTimeout(500);

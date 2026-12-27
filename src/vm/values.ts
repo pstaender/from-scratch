@@ -5,6 +5,18 @@ export const toNum = (v: Scalar | undefined): number => {
   const n = Number(v ?? 0);
   return Number.isNaN(n) ? 0 : n;
 };
+/**
+ * Typed numbers with a decimal comma: `0,1` becomes `0.1`. With both signs the last one is the decimal point
+ * (`1.234,5` and `1,234.5`); a comma used several times separates thousands.
+ */
+export function decimalPoint(typed: string): string {
+  const comma = typed.lastIndexOf(',');
+  if (comma < 0) return typed;
+  const isDecimal = comma > typed.lastIndexOf('.') && typed.indexOf(',') === comma;
+  return isDecimal
+    ? `${typed.slice(0, comma).replaceAll('.', '')}.${typed.slice(comma + 1)}`
+    : typed.replaceAll(',', '');
+}
 export const toStr = (v: Scalar | undefined): string => String(v ?? '');
 export const toBool = (v: Scalar | undefined): boolean =>
   typeof v === 'string' ? v !== '' && v !== '0' && v.toLowerCase() !== 'false' : Boolean(v);
