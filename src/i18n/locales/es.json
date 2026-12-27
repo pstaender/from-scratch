@@ -286,7 +286,10 @@
     "Natural colors": "Colores naturales",
     "Add sound": "Añadir sonido",
     "Pixel size": "Tamaño de píxel",
-    "1 is the finest. With larger pixels it becomes pixel art.": "1 es el más fino. Con píxeles más grandes se convierte en pixel art."
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 es el más fino. Con píxeles más grandes se convierte en pixel art.",
+    "Or pixels across, up to {{n}}": "O píxeles de ancho, hasta {{n}}",
+    "Convert all images": "Convertir todas las imágenes",
+    "This Piskel file cannot be read.": "No se puede leer este archivo de Piskel."
   },
   "blocks": {
     "Motion": "Movimiento",

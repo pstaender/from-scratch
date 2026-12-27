@@ -73,6 +73,8 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - A backdrop may be larger than the stage: `width`, `height`, `cx` and `cy` say how it is scaled and which part shows (`src/paint/placing.ts`), its pixels stay as they are. The bitmap editor keeps what lies outside its board. `.sb3` files need whole pixels per stage unit, so `exportSb3File` redraws scaled ones.
 - The stage always has a backdrop: deleting the last one puts "Plain" there.
 - Pixel art is a PNG costume with `pixel`, the number of image pixels per drawn pixel. The file is enlarged, so it is sharp everywhere, also in `.sb3`; `src/paint/pixel-art.ts` converts, `pixels.ts` holds the drawing logic without any DOM, `PixelEditor.tsx` the editor. The bitmap editor and the pixel editor switch by setting or removing `pixel`. The costumes with `pixel` are the frames of the preview.
+- Bitmaps have two pixels per stage unit unless "Convert to Bitmap" was given a width. The board of the bitmap editor is the stage; for finer pictures it is only the picture (`frameOf`), so painting keeps every pixel.
+- Animated GIFs, animated PNGs and Piskel files become one costume per frame: `src/paint/animation.ts` reads the formats without any DOM, `import-frames.ts` makes the costumes.
 - Pinching zooms every editor: `listenForPinch` and `usePinchZoom` in `src/ui/pinch.ts`.
 - "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
 - Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.

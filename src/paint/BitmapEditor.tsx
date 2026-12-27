@@ -33,8 +33,43 @@ const TOOLS: [Tool, IconName, Text][] = [
   ['eraser', 'eraser', 'Eraser'],
   ['marquee', 'marquee', 'Select'],
 ];
-const W = STAGE_W * BITMAP_SCALE;
-const H = STAGE_H * BITMAP_SCALE;
+/** What the board shows, in image pixels. */
+interface Frame {
+  W: number;
+  H: number;
+  /** Image pixels per stage unit. */
+  s: number;
+  /** Where the rotation centre lies. */
+  mx: number;
+  my: number;
+}
+/** Usually the board is the whole stage. */
+const STAGE: Frame = {
+  W: STAGE_W * BITMAP_SCALE,
+  H: STAGE_H * BITMAP_SCALE,
+  s: BITMAP_SCALE,
+  mx: (STAGE_W * BITMAP_SCALE) / 2,
+  my: (STAGE_H * BITMAP_SCALE) / 2,
+};
+/** At the resolution of a very fine picture the stage would be far too large, so the board is just that picture. */
+function frameOf(img: HTMLImageElement, c: Picture): Frame {
+  const s = img.naturalWidth / c.width;
+  if (s < BITMAP_SCALE * 1.1) return STAGE;
+  // Some room to draw around it.
+  const [x, y] =
+    c.width < STAGE_W && c.height < STAGE_H
+      ? [img.naturalWidth, img.naturalHeight].map((v) => Math.round(v * 0.08))
+      : [0, 0];
+  return {
+    W: img.naturalWidth + 2 * x!,
+    H: img.naturalHeight + 2 * y!,
+    s,
+    mx: x! + c.cx * s,
+    my: y! + c.cy * s,
+  };
+}
+/** Fewer steps for huge pictures: together they take at most about 300 MB. */
+const stepsFor = ({ W, H }: Frame): number => Math.max(5, Math.min(25, Math.floor(300e6 / (W * H * 4))));
 const EMPTY: Picture = {
   format: 'png',
   width: 1,
@@ -62,7 +97,7 @@ const sheet = (w: number, h: number): CanvasRenderingContext2D => {
 };
 
 /** Trims empty borders and works out where the centre went. */
-export function cropToPicture(ctx: CanvasRenderingContext2D): Picture {
+function cropToPicture(ctx: CanvasRenderingContext2D, { W, H, s, mx, my }: Frame): Picture {
   const { data } = ctx.getImageData(0, 0, W, H);
   let [x0, y0, x1, y1] = [W, H, -1, -1];
   for (let y = 0; y < H; y++)
@@ -77,14 +112,13 @@ export function cropToPicture(ctx: CanvasRenderingContext2D): Picture {
   const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
   const out = sheet(w, h);
   out.drawImage(ctx.canvas, -x0, -y0);
-  const s = BITMAP_SCALE;
   return {
     format: 'png',
     data: out.canvas.toDataURL('image/png'),
     width: w / s,
     height: h / s,
-    cx: (W / 2 - x0) / s,
-    cy: (H / 2 - y0) / s,
+    cx: (mx - x0) / s,
+    cy: (my - y0) / s,
   };
 }
 
@@ -99,13 +133,13 @@ interface Step {
   rest: Rest | null;
 }
 /** Draws a picture on the board and returns all of it if some lies outside. */
-function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture): Rest | null {
-  const s = BITMAP_SCALE;
-  const [x, y, w, h] = [W / 2 - c.cx * s, H / 2 - c.cy * s, c.width * s, c.height * s];
+function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture, f: Frame): Rest | null {
+  const { W, H, s, mx, my } = f;
+  const [x, y, w, h] = [mx - c.cx * s, my - c.cy * s, c.width * s, c.height * s];
   ctx.clearRect(0, 0, W, H);
   ctx.imageSmoothingEnabled = !c.pixel;
   ctx.drawImage(img, x, y, w, h);
-  if (x > -1 && y > -1 && x + w < W + 1 && y + h < H + 1) return null;
+  if (f !== STAGE || (x > -1 && y > -1 && x + w < W + 1 && y + h < H + 1)) return null;
   const [x0, y0] = [Math.min(0, Math.round(x)), Math.min(0, Math.round(y))];
   const [x1, y1] = [Math.max(W, Math.round(x + w)), Math.max(H, Math.round(y + h))];
   const all = sheet(x1 - x0, y1 - y0);
@@ -114,15 +148,15 @@ function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture): 
   return { canvas: all.canvas, cx: W / 2 - x0, cy: H / 2 - y0 };
 }
 /** The board as a picture, put back into what lies around it. */
-function toPicture(ctx: CanvasRenderingContext2D, rest: Rest | null): Picture {
-  if (!rest) return cropToPicture(ctx);
+function toPicture(ctx: CanvasRenderingContext2D, rest: Rest | null, frame: Frame): Picture {
+  if (!rest) return cropToPicture(ctx, frame);
+  const { W, H, s } = frame;
   const { width, height } = rest.canvas;
   const [x, y] = [rest.cx - W / 2, rest.cy - H / 2];
   const all = sheet(width, height);
   all.drawImage(rest.canvas, 0, 0);
   all.clearRect(x, y, W, H);
   all.drawImage(ctx.canvas, x, y);
-  const s = BITMAP_SCALE;
   return {
     format: 'png',
     data: all.canvas.toDataURL('image/png'),
@@ -141,6 +175,7 @@ const mirrored = (from: HTMLCanvasElement, sx: number, sy: number): HTMLCanvasEl
 };
 
 function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  const { width: W, height: H } = ctx.canvas;
   if (x < 0 || y < 0 || x >= W || y >= H) return;
   const img = ctx.getImageData(0, 0, W, H);
   const px = new Uint32Array(img.data.buffer);
@@ -181,7 +216,9 @@ let clipboard: Floating | null = null;
 export function BitmapEditor({ costume, onChange }: EditorProps) {
   const { t } = useTranslation();
   const view = useRef<HTMLCanvasElement>(null);
-  const [art] = useState(() => sheet(W, H));
+  const [art] = useState(() => sheet(STAGE.W, STAGE.H));
+  const [frame, setFrame] = useState(STAGE);
+  const { W, H } = frame;
   const history = useRef(new History<Step>(25));
   const known = useRef<Picture | null>(null);
   const rest = useRef<Rest | null>(null);
@@ -210,8 +247,8 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     if (f) {
       c.drawImage(f.image, f.x, f.y);
       c.save();
-      c.setLineDash([8, 6]);
-      c.lineWidth = 2;
+      c.setLineDash([4 * unit, 3 * unit]);
+      c.lineWidth = unit;
       c.strokeStyle = '#e4572e';
       c.strokeRect(f.x, f.y, f.w, f.h);
       c.restore();
@@ -220,7 +257,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   };
   const commit = () => {
     history.current.push({ board: art.getImageData(0, 0, W, H), rest: rest.current });
-    const p = toPicture(art, rest.current);
+    const p = toPicture(art, rest.current, frame);
     known.current = p;
     onChange(p);
     paint();
@@ -240,8 +277,14 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     let live = true;
     img.onload = () => {
       if (!live) return;
-      rest.current = lay(art, img, costume);
-      history.current.reset({ board: art.getImageData(0, 0, W, H), rest: rest.current });
+      const f = frameOf(img, costume);
+      // Also clears the board.
+      art.canvas.width = f.W;
+      art.canvas.height = f.H;
+      rest.current = lay(art, img, costume, f);
+      history.current = new History(stepsFor(f));
+      history.current.reset({ board: art.getImageData(0, 0, f.W, f.H), rest: rest.current });
+      setFrame(f);
       paint();
     };
     img.src = costume.data;
@@ -250,12 +293,17 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     };
   }, [costume.data, costume.width, costume.height, costume.cx, costume.cy]);
 
+  // Another size clears the canvas on the page.
+  useEffect(() => paint(), [frame]);
+
   const point = (e: PointerEvent | ReactPointerEvent) => {
     const r = view.current!.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
   const ink = style.fill === NONE ? (style.stroke === NONE ? '#000000' : style.stroke) : style.fill;
-  const size = style.brush * BITMAP_SCALE;
+  /** Image pixels per unit on the board, so brushes look equally large in every picture. */
+  const unit = Math.max(W / STAGE_W, H / STAGE_H);
+  const size = style.brush * unit;
 
   const shape = (
     c: CanvasRenderingContext2D,
@@ -338,8 +386,8 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     } else if (s.mode === 'mark')
       paint((c) => {
         c.save();
-        c.setLineDash([8, 6]);
-        c.lineWidth = 2;
+        c.setLineDash([4 * unit, 3 * unit]);
+        c.lineWidth = unit;
         c.strokeStyle = '#e4572e';
         c.strokeRect(s.x, s.y, p.x - s.x, p.y - s.y);
         c.restore();
@@ -380,7 +428,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     if (!step) return paint();
     art.putImageData(step.board, 0, 0);
     rest.current = step.rest;
-    const p = toPicture(art, rest.current);
+    const p = toPicture(art, rest.current, frame);
     known.current = p;
     onChange(p);
     paint();
@@ -464,7 +512,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
             ref={view}
             width={W}
             height={H}
-            style={{ width: `${zoom * 100}%` }}
+            style={{ width: `calc(${zoom} * min(100cqw, 100cqh * ${W / H}))`, aspectRatio: `${W} / ${H}` }}
             className="bitmap"
             aria-label={t('Drawing area')}
             onPointerDown={down}
@@ -483,8 +531,8 @@ export async function toBitmap(c: Picture, url: string): Promise<Picture> {
   const img = new Image();
   img.src = url;
   await img.decode();
-  const ctx = sheet(W, H);
-  return toPicture(ctx, lay(ctx, img, c));
+  const ctx = sheet(STAGE.W, STAGE.H);
+  return toPicture(ctx, lay(ctx, img, c, STAGE), STAGE);
 }
 export const toVector = (c: Picture): Picture => ({
   ...c,

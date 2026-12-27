@@ -1009,6 +1009,7 @@ main {
       linear-gradient(#66696d99, #66696d99) center / 100% 1px no-repeat;
   }
   &.scroll {
+    container-type: size;
     overflow: auto;
     &::after {
       display: none;
@@ -1016,7 +1017,7 @@ main {
   }
 }
 .bitmap {
-  aspect-ratio: 4 / 3;
+  margin-inline: auto;
   border: 1px solid var(--line);
 }
 .zoom {
@@ -1087,6 +1088,18 @@ main {
 .bitmap-count {
   margin: 6px 0 10px;
   text-align: center;
+}
+.bitmap-width {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  & input {
+    width: 84px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 7px;
+  }
 }
 .group-title {
   margin: 0 0 8px;

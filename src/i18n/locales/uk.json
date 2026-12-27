@@ -286,7 +286,10 @@
     "Natural colors": "Природні кольори",
     "Add sound": "Додати звук",
     "Pixel size": "Розмір пікселя",
-    "1 is the finest. With larger pixels it becomes pixel art.": "1 — найдрібніший. З більшими пікселями вийде піксельна графіка."
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 — найдрібніший. З більшими пікселями вийде піксельна графіка.",
+    "Or pixels across, up to {{n}}": "Або пікселів завширшки, до {{n}}",
+    "Convert all images": "Перетворити всі зображення",
+    "This Piskel file cannot be read.": "Не вдається прочитати цей файл Piskel."
   },
   "blocks": {
     "Motion": "Рух",

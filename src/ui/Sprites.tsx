@@ -5,6 +5,7 @@ import { newTarget } from '../model/factory';
 import { STAGE_H, STAGE_W, uid, type Costume, type RotationStyle, type Target } from '../model/types';
 import {
   addCostume,
+  addCostumes,
   addSprite,
   deleteSprite,
   duplicateSprite,
@@ -20,7 +21,8 @@ import {
 import { costumeUrl } from '../vm/images';
 import { BACKDROP_SIZES, SPRITE_SIZES, emptyPixelArt } from '../paint/pixel-art';
 import { openDialog } from './dialogs';
-import { pickFiles, readCostume } from './files';
+import { readCostumes } from '../paint/import-frames';
+import { pickFiles, stem } from './files';
 import { decimalPoint } from '../vm/values';
 import { Icon, IconButton } from './Icon';
 
@@ -155,13 +157,16 @@ export const newPixelArt = (isStage: boolean, add: (c: Costume) => void): void =
 
 const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : translate('This file cannot be read.') });
 
+const PICTURES = 'image/*,.svg,.gif,.apng,.piskel';
+
 /** Returns how many were added. */
 export async function uploadCostumes(id: string): Promise<number> {
   let added = 0;
-  for (const f of await pickFiles('image/*,.svg', true))
+  for (const f of await pickFiles(PICTURES, true))
     try {
-      addCostume(id, await readCostume(f, id === useApp.getState().project.targets[0]!.id));
-      added++;
+      const costumes = await readCostumes(f, id === useApp.getState().project.targets[0]!.id);
+      addCostumes(id, costumes);
+      added += costumes.length;
     } catch (e) {
       report(e);
     }
@@ -201,11 +206,10 @@ export function SpritesPane() {
     setTab('costumes');
   };
   const uploadSprite = async () => {
-    const [f] = await pickFiles('image/*,.svg');
+    const [f] = await pickFiles(PICTURES);
     if (!f) return;
     try {
-      const c = await readCostume(f);
-      addSprite(newTarget(c.name, [c]));
+      addSprite(newTarget(stem(f.name), await readCostumes(f)));
     } catch (e) {
       report(e);
     }

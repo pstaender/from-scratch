@@ -286,7 +286,10 @@
     "Natural colors": "Natural colors",
     "Add sound": "Add sound",
     "Pixel size": "Pixel size",
-    "1 is the finest. With larger pixels it becomes pixel art.": "1 is the finest. With larger pixels it becomes pixel art."
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 is the finest. With larger pixels it becomes pixel art.",
+    "Or pixels across, up to {{n}}": "Or pixels across, up to {{n}}",
+    "Convert all images": "Convert all images",
+    "This Piskel file cannot be read.": "This Piskel file cannot be read."
   },
   "blocks": {
     "Motion": "Motion",

@@ -9,7 +9,15 @@ export type Dialog =
   | { kind: 'new' }
   | { kind: 'settings' }
   | { kind: 'color' }
-  | { kind: 'bitmap'; picture: Picture; done: (p: Picture) => void }
+  | {
+      kind: 'bitmap';
+      drawing: Picture;
+      /** The drawing as a bitmap of the usual resolution. */
+      picture: Picture;
+      /** Whether there are more drawings to convert. */
+      more: boolean;
+      done: (make: (drawing: Picture, picture: Picture) => Promise<Picture>, all: boolean) => void;
+    }
   | {
       kind: 'pixels';
       title: string;

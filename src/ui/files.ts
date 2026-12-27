@@ -3,7 +3,7 @@ import { STAGE_H, STAGE_W, uid, type Costume, type Project, type Sound } from '.
 import { importSb3, type Measure } from '../store/sb3';
 import { writeSb3 } from '../store/sb3-write';
 import { audioContext } from '../vm/audio';
-import { toBitmap } from '../paint/BitmapEditor';
+import type { Picture } from '../paint/shared';
 import { filling, sizesOf } from '../paint/placing';
 import { costumeUrl } from '../vm/images';
 import { encodeWav } from '../sound/wav';
@@ -50,6 +50,11 @@ export async function imagePixels(url: string): Promise<ImageData> {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/** Image pixels; what is drawn as one pixel counts as one. */
+export async function imageSize(p: Picture): Promise<[w: number, h: number]> {
+  const { width, height } = await measure(p.data, p.format);
+  return [Math.round(width / (p.pixel ?? 1)), Math.round(height / (p.pixel ?? 1))];
+}
 export const asDataUrl = (blob: Blob): Promise<string> =>
   new Promise((done, fail) => {
     const r = new FileReader();
@@ -57,7 +62,7 @@ export const asDataUrl = (blob: Blob): Promise<string> =>
     r.onerror = () => fail(r.error ?? new Error(t('This file cannot be read.')));
     r.readAsDataURL(blob);
   });
-const stem = (name: string): string => name.replace(/\.[^.]+$/, '') || 'file';
+export const stem = (name: string): string => name.replace(/\.[^.]+$/, '') || 'file';
 
 /** Removes scripts and outside references from SVG files before they are kept. */
 export function cleanSvg(source: string): string {
@@ -80,6 +85,34 @@ export function resizeSvg(c: Pick<Costume, 'data' | 'width' | 'height'>, width: 
   root.setAttribute('width', String(width));
   root.setAttribute('height', String(height));
   return new XMLSerializer().serializeToString(doc);
+}
+
+/**
+ * Draws a costume as a bitmap with this many pixels. On the stage it stays as large as it is.
+ * With `part`, only the area that this picture of it shows.
+ */
+export async function redraw(c: Picture, width: number, height: number, part: Picture = c): Promise<Picture> {
+  const [across, down] = [width / part.width, height / part.height];
+  const [w, h] = [c.width * across, c.height * down];
+  const img = new Image();
+  img.src = costumeUrl(c.format === 'svg' ? { format: 'svg', data: resizeSvg(c, w, h) } : c);
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.imageSmoothingEnabled = !c.pixel;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (part.cx - c.cx) * across, (part.cy - c.cy) * down, w, h);
+  return {
+    format: 'png',
+    data: canvas.toDataURL('image/png'),
+    width: part.width,
+    height: part.height,
+    cx: part.cx,
+    cy: part.cy,
+    pixel: undefined,
+  };
 }
 
 /** Backdrops fill the stage; what sticks out can be moved into view later. */
@@ -131,18 +164,20 @@ export const makeSound = async (name: string, samples: Float32Array, rate: numbe
 const FORMAT = 'from-scratch-project';
 
 const fileName = (p: Project): string => p.name.replace(/[\\/:*?"<>|]/g, '_') || 'project';
-/** Scratch only knows pictures with a whole number of pixels per stage unit, so scaled backdrops are redrawn. */
+/** Scratch only knows pictures with a whole number of pixels per stage unit, so others are redrawn. */
 async function wholePixels(c: Costume): Promise<Costume> {
   if (c.format === 'svg') return c;
   const ratio = (await measure(c.data, 'png')).width / c.width;
   const whole = Math.round(ratio);
-  return whole >= 1 && Math.abs(ratio - whole) < 0.01 ? c : { ...c, ...(await toBitmap(c, costumeUrl(c))) };
+  if (whole >= 1 && Math.abs(ratio - whole) < 0.01) return c;
+  const k = Math.max(2, whole);
+  return { ...c, ...(await redraw(c, Math.round(c.width * k), Math.round(c.height * k))) };
 }
 export async function exportSb3File(p: Project): Promise<void> {
-  const [stage, ...sprites] = p.targets;
-  const costumes = await Promise.all(stage!.costumes.map(wholePixels));
-  const bytes = await writeSb3({ ...p, targets: [{ ...stage!, costumes }, ...sprites] }, measure);
-  download(`${fileName(p)}.sb3`, bytes, 'application/x.scratch.sb3');
+  const targets = await Promise.all(
+    p.targets.map(async (t) => ({ ...t, costumes: await Promise.all(t.costumes.map(wholePixels)) })),
+  );
+  download(`${fileName(p)}.sb3`, await writeSb3({ ...p, targets }, measure), 'application/x.scratch.sb3');
 }
 
 export function exportProject(p: Project): void {

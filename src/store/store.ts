@@ -372,20 +372,21 @@ export function reorderSprites(from: string, to: string): void {
 
 // ---- costumes and sounds ----
 
-export function addCostume(targetId: string, costume: Costume): void {
-  updateTarget(targetId, (t) => ({
-    costumes: [
-      ...t.costumes,
-      {
-        ...costume,
+export const addCostume = (targetId: string, costume: Costume): void => addCostumes(targetId, [costume]);
+/** Selects the first of them. */
+export function addCostumes(targetId: string, added: Costume[]): void {
+  updateTarget(targetId, (t) => {
+    const costumes = [...t.costumes];
+    for (const c of added)
+      costumes.push({
+        ...c,
         name: uniqueName(
-          costume.name,
-          t.costumes.map((c) => c.name),
+          c.name,
+          costumes.map((x) => x.name),
         ),
-      },
-    ],
-    costume: t.costumes.length,
-  }));
+      });
+    return { costumes, costume: t.costumes.length };
+  });
 }
 export const updateCostume = (targetId: string, id: string, patch: Partial<Costume>): void =>
   updateTarget(targetId, (t) => ({ costumes: t.costumes.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));

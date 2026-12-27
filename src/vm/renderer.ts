@@ -70,6 +70,9 @@ export class Renderer {
     }
     if (!plain) ctx.globalAlpha = clamp(1 - a.effects.ghost / 100, 0, 1);
     ctx.imageSmoothingEnabled = !costume.pixel;
+    // Very fine pictures would flicker and look jagged when they are scaled down in one simple step.
+    if (!plain && img instanceof HTMLImageElement && img.naturalWidth > costume.width * 4)
+      ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, -costume.cx, -costume.cy, costume.width, costume.height);
     ctx.restore();
   }

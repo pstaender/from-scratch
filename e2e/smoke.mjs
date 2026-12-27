@@ -12,6 +12,16 @@ const server = await preview({ preview: { port: 4317, strictPort: true }, logLev
 const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
 
 let failed = 0;
+/** The sprites of the project saved last, the stage first. Saving takes a moment, so wait for what you expect. */
+const savedTargets = (page) => page.evaluate(() => new Promise((done, fail) => {
+  const open = indexedDB.open('from-scratch');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => {
+    const all = open.result.transaction('projects').objectStore('projects').getAll();
+    all.onerror = () => fail(all.error);
+    all.onsuccess = () => { open.result.close(); done(all.result.sort((a, b) => a.updatedAt - b.updatedAt).at(-1).targets); };
+  };
+}));
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 
 const only = process.argv[2];
@@ -481,6 +491,76 @@ try {
         await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         expect(await page.getByRole('button', { name: 'Convert to Bitmap' }).isVisible(), 'converted after all');
+      });
+      await step('makes and paints very fine bitmaps', async () => {
+        const saved = async () => {
+          const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.assets li.selected').getByRole('button', { name: 'Save to this computer' }).click()]);
+          const png = readFileSync(await file.path());
+          return [png.readUInt32BE(16), png.readUInt32BE(20)];
+        };
+        await page.locator('.assets li').nth(2).locator('.tile').click();
+        await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        await dialog.getByRole('spinbutton').fill('2048');
+        await until(async () => (await dialog.locator('.bitmap-count').innerText()).startsWith('2048 ×'), () => dialog.locator('.bitmap-count').innerText());
+        await shot('38-custom-width');
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await page.locator('.bitmap').waitFor();
+        await page.waitForTimeout(600);
+        const [w, h] = await saved();
+        expect(w === 2048 && h > 2048, `${w} × ${h}`);
+        const b = await page.locator('.bitmap').boundingBox();
+        await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2 + 10, { steps: 3 });
+        await page.mouse.up();
+        await page.waitForTimeout(600);
+        await shot('39-fine-bitmap');
+        const after = await saved();
+        expect(after[0] > 1800 && after[1] > 1800, `${after} after painting`);
+        await key('ControlOrMeta+z');
+      });
+      await step('converts all drawings at once', async () => {
+        const kinds = async () => (await savedTargets(page))[1].costumes.map((c) => c.format + (c.pixel ?? ''));
+        const before = await kinds();
+        const drawings = before.filter((k) => k === 'svg').length;
+        expect(drawings > 1, `${before}`);
+        await page.locator('.assets li').nth(before.indexOf('svg')).locator('.tile').click();
+        await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        await dialog.getByRole('button', { name: '3', exact: true }).click();
+        await dialog.getByLabel('Convert all images').check();
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => !(await kinds()).includes('svg'), kinds);
+        const after = await kinds();
+        // The others stay as they were.
+        expect(before.every((k, i) => after[i] === (k === 'svg' ? 'png3' : k)), `${before} became ${after}`);
+      });
+      await step('animated files become a sprite with all frames', async () => {
+        const sprite = async () => (await savedTargets(page)).at(-1);
+        // Colours in the middle of the 16 × 12 pixels, two of them red or blue in every frame.
+        const pixels = (data) => page.evaluate(async (src) => {
+          const img = new Image(); img.src = src; await img.decode();
+          const c = new OffscreenCanvas(16, 12).getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(img, 0, 0, 16, 12);
+          return [...c.getImageData(0, 0, 16, 12).data];
+        }, data);
+        for (const [name, count, back] of [['walk.gif', 4, 0], ['walk.png', 4, 0], ['walk.piskel', 3, 255]]) {
+          const chooser = page.waitForEvent('filechooser');
+          await page.locator('.sprites .add-menu').hover();
+          await page.getByRole('button', { name: 'Upload a sprite picture' }).click();
+          await (await chooser).setFiles(`tests/fixtures/${name}`);
+          await until(async () => { const s = await sprite(); return s.name.startsWith('walk') && s.costumes.length === count && s.costume === 0; }, `${name} not added`);
+          const { costumes } = await sprite();
+          expect(costumes.every((c) => c.pixel === 12 && c.width === 96 && c.height === 72), `${name}: ${costumes.map((c) => [c.pixel, c.width, c.height])}`);
+          for (const [i, c] of costumes.entries()) {
+            const px = await pixels(c.data);
+            const at = (x, y) => `${px.slice((y * 16 + x) * 4, (y * 16 + x) * 4 + 4)}`;
+            expect(at(1 + i * 3, 2) === '255,0,0,255' && at(i, 11) === '0,0,255,255' && at(i * 3, 2) === `0,${back},0,${back}`, `${name}, frame ${i + 1}: ${at(1 + i * 3, 2)} ${at(i, 11)} ${at(i * 3, 2)}`);
+          }
+          await page.getByRole('button', { name: 'Delete' }).first().waitFor();
+        }
+        await page.getByRole('tab', { name: 'Costumes' }).click();
+        await page.locator('.pixel-preview').waitFor();
+        await shot('40-imported');
+        await page.locator('.sprite-list .tile').first().click();
       });
       await step('edits backdrops', async () => {
         await page.locator('.stage-tile > button').click();

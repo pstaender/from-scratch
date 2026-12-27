@@ -1,7 +1,7 @@
 import { STAGE_H, STAGE_W, uid, type Costume } from '../model/types';
-import { imagePixels } from '../ui/files';
+import { imagePixels, redraw } from '../ui/files';
 import { MAX_CELLS, blockSize, emptyGrid, gridOf, put, reduce, settle, stretch, type Grid } from './pixels';
-import type { Picture } from './shared';
+import { BITMAP_SCALE, type Picture } from './shared';
 
 /** A picture being edited pixel by pixel. */
 export interface Art {
@@ -14,6 +14,8 @@ export interface Art {
   cx: number;
   cy: number;
 }
+/** Longer side of a bitmap in pixels. */
+export const MAX_SIDE = 4096;
 export type Size = [w: number, h: number];
 
 export const SPRITE_SIZES: Size[] = [8, 16, 24, 32, 48, 64, 128].map((n) => [n, n]);
@@ -113,6 +115,22 @@ export async function withPixels(c: Picture, block: number): Promise<Picture> {
     unit: block / perUnit,
     cx: (c.cx * perUnit + x) / block,
     cy: (c.cy * perUnit + y) / block,
+  });
+}
+/**
+ * Redraws a drawing with this many pixels per stage unit: as a smooth bitmap, or as pixel art when they are few.
+ * `bitmap` is the drawing at the usual resolution, without the empty space around it.
+ */
+export async function withDensity(drawing: Picture, bitmap: Picture, density: number): Promise<Picture> {
+  const k = Math.min(density, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const [w, h] = [Math.max(1, Math.round(bitmap.width * k)), Math.max(1, Math.round(bitmap.height * k))];
+  if (k >= BITMAP_SCALE || Math.max(w, h) > MAX_CELLS) return redraw(drawing, w, h, bitmap);
+  return pictureOf({
+    grid: settle(reduce(gridOf(await imagePixels(bitmap.data)), w, h)),
+    block: Math.max(1, Math.round(BITMAP_SCALE / k)),
+    unit: 1 / k,
+    cx: bitmap.cx * k,
+    cy: bitmap.cy * k,
   });
 }
 /** Another number of pixels: either more or less room around the picture, or the picture itself redrawn. */

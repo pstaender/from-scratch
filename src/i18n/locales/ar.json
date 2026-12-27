@@ -286,7 +286,10 @@
     "Natural colors": "ألوان طبيعية",
     "Add sound": "إضافة الصوت",
     "Pixel size": "حجم البكسل",
-    "1 is the finest. With larger pixels it becomes pixel art.": "1 هو الأدق. مع بكسلات أكبر تصبح الصورة فن بكسل."
+    "1 is the finest. With larger pixels it becomes pixel art.": "1 هو الأدق. مع بكسلات أكبر تصبح الصورة فن بكسل.",
+    "Or pixels across, up to {{n}}": "أو عدد البكسلات عرضًا، حتى {{n}}",
+    "Convert all images": "تحويل كل الصور",
+    "This Piskel file cannot be read.": "لا يمكن قراءة ملف Piskel هذا."
   },
   "blocks": {
     "Motion": "الحركة",
