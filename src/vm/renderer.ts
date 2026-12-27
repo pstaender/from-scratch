@@ -141,7 +141,7 @@ export class Renderer {
     const tail = right ? x + 16 : x + w - 16;
     const dir = right ? -1 : 1;
     ctx.fillStyle = '#fff';
-    ctx.strokeStyle = '#1d3b3a55';
+    ctx.strokeStyle = '#00000040';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 10);
@@ -161,7 +161,7 @@ export class Renderer {
       ctx.stroke();
       ctx.fill();
     }
-    ctx.fillStyle = '#26312f';
+    ctx.fillStyle = '#2b2d30';
     ctx.textBaseline = 'middle';
     lines.forEach((l, i) => ctx.fillText(l, x + 10, y + 17 + i * 18));
   }

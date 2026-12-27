@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { uid, uniqueName, type Sound } from '../model/types';
-import { addSound, set, updateSound, updateTarget, useTarget } from '../store/store';
+import { addSound, selectTarget, set, updateSound, updateTarget, useApp, useTarget } from '../store/store';
 import { AssetList } from '../ui/AssetList';
 import { openDialog } from '../ui/dialogs';
 import { download, makeSound, mono, pickFiles, readSound } from '../ui/files';
@@ -70,9 +70,26 @@ export function SoundsTab() {
           />
         }
       />
-      {sound ? <SoundEditor key={sound.id} targetId={t.id} sound={sound} names={t.sounds.filter((s) => s.id !== sound.id).map((s) => s.name)} /> : <p className="empty">No sounds yet. Choose, record or upload one.</p>}
+      {sound ? <SoundEditor key={sound.id} targetId={t.id} sound={sound} names={t.sounds.filter((s) => s.id !== sound.id).map((s) => s.name)} /> : <div className="empty"><p>{t.name || 'This sprite'} has no sounds. Choose, record or upload one.</p><OtherSounds id={t.id} /></div>}
       {recording && <div className="notice recording" role="alert"><Icon name="mic" />Recording…<button onClick={() => recording.stop()}>Stop and keep</button></div>}
     </div>
+  );
+}
+
+/** Sounds belong to one sprite, so point to the others that have some. */
+function OtherSounds({ id }: { id: string }) {
+  const targets = useApp((s) => s.project.targets);
+  const others = targets.filter((t) => t.id !== id && t.sounds.length);
+  if (!others.length) return null;
+  return (
+    <section className="other-sounds">
+      <h3>Sounds in this project</h3>
+      <ul>
+        {others.map((t) => (
+          <li key={t.id}><button onClick={() => selectTarget(t.id)}><strong>{t.name.trim() || 'Unnamed sprite'}</strong><span>{t.sounds.map((s) => s.name).join(', ')}</span></button></li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -109,7 +126,7 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
       c.height = h * dpr;
       const ctx = c.getContext('2d')!;
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = '#c257b4';
+      ctx.fillStyle = '#5f6368';
       const step = audio.samples.length / w;
       for (let x = 0; x < w; x += 3) {
         let peak = 0;
@@ -212,7 +229,7 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
         <span className="divider" />
         <IconButton icon="copy" text label="Copy" disabled={!audio} onClick={() => { if (audio) clipboard = { samples: slice(audio.samples, a, b), rate: audio.rate }; }} />
         <IconButton icon="paste" text label="Paste" disabled={!audio} onClick={() => audio && clipboard && change(splice(audio.samples, sel ? a : b, b, clipboard.samples))} />
-        <IconButton icon="scissors" text label="Keep selection" disabled={!sel} onClick={() => audio && change(slice(audio.samples, a, b))} />
+        <IconButton icon="crop" text label="Keep selection" disabled={!sel} onClick={() => audio && change(slice(audio.samples, a, b))} />
         <IconButton icon="trash" text label="Delete" disabled={!sel} onClick={() => audio && change(splice(audio.samples, a, b))} />
       </div>
       <div className="wave" onPointerDown={mark}>
@@ -225,6 +242,7 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
         {(Object.keys(EFFECTS) as EffectName[]).map((name) => <button key={name} className="secondary" disabled={!audio} onClick={() => effect(name)}>{name}</button>)}
       </div>
       <p className="hint">{sel ? 'Changes apply to the selected part.' : 'Drag across the wave to change just a part of it.'}</p>
+      <OtherSounds id={targetId} />
     </div>
   );
 }

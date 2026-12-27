@@ -97,7 +97,7 @@ export function App() {
         <span className="brand"><img src="./icon.svg" alt="" />From Scratch</span>
         <FileMenu />
         <Field label="Project name" value={name} onCommit={(v) => update({ name: v.trim() || 'Untitled' })} />
-        <span className={`saved ${saved}`} role="status">{{ saved: 'Saved in this browser', saving: 'Saving…', paused: 'Saves when the program stops', error: 'Could not save. Download a copy from the File menu.' }[saved]}</span>
+        <span className={`saved ${saved}`} role="status">{{ saved: 'Saved in this browser', saving: 'Saving…', paused: '', error: 'Could not save. Download a copy from the File menu.' }[saved]}</span>
       </header>
       <main>
         <section className="editor" aria-label="Editor">

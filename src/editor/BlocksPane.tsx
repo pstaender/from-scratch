@@ -3,7 +3,7 @@ import * as En from 'blockly/msg/en';
 import { useEffect, useRef, useState } from 'react';
 import { BUTTONS, buildPalette } from '../blocks/blockly/palette';
 import { fromWorkspace, readStack, toWorkspace } from '../blocks/blockly/convert';
-import { THEME, defineBlocks } from '../blocks/blockly/define';
+import { BLOCK_SCALE, type FixedScaleFlyout, THEME, defineBlocks } from '../blocks/blockly/define';
 import { SPEC_BY_OP, isReporterOp } from '../blocks/spec';
 import { usedProcs } from '../model/procs';
 import { walk, type ProcDef, type Script, type Target } from '../model/types';
@@ -90,9 +90,9 @@ export function BlocksPane() {
       renderer: 'zelos',
       media: './blockly-media/',
       toolbox: buildPalette(s.project, currentTarget(s)),
-      plugins: { flyoutsVerticalToolbox: 'ContinuousFlyout', metricsManager: 'ContinuousMetrics', toolbox: 'ContinuousToolbox' },
-      zoom: { controls: true, wheel: false, pinch: true, startScale: 0.72, minScale: 0.3, maxScale: 2, scaleSpeed: 1.15 },
-      grid: { spacing: 32, length: 2, colour: '#dcdfd8', snap: false },
+      plugins: { flyoutsVerticalToolbox: 'FixedScaleFlyout', metricsManager: 'ContinuousMetrics', toolbox: 'ContinuousToolbox' },
+      zoom: { controls: true, wheel: false, pinch: true, startScale: BLOCK_SCALE, minScale: 0.3, maxScale: 2, scaleSpeed: 1.15 },
+      grid: { spacing: 32, length: 2, colour: '#dddddd', snap: false },
       move: { scrollbars: true, drag: true, wheel: true },
       comments: true, trashcan: false, sounds: false,
     });
@@ -141,7 +141,8 @@ export function BlocksPane() {
       timer = setTimeout(later, 60);
     });
 
-    const flyout = ws.getFlyout()!;
+    const flyout = ws.getFlyout() as FixedScaleFlyout;
+    flyout.afterLayout = () => addTickBoxes(flyout.getWorkspace());
     flyout.getWorkspace().addChangeListener((e) => {
       if (e.type !== Blockly.Events.CLICK) return;
       const { targetType, blockId } = e as Blockly.Events.Click;
@@ -154,7 +155,6 @@ export function BlocksPane() {
       // The toolbox refreshes after a short delay, by which time this workspace may be gone.
       if (wsRef.current !== ws) return;
       show(def);
-      addTickBoxes(flyout.getWorkspace());
     };
 
     const glow = (): void => {

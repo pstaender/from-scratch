@@ -50,6 +50,8 @@ The "every block in the vocabulary" test covers the round trip automatically.
 
 - TypeScript strict, `verbatimModuleSyntax`, no `any`. Modern CSS (nesting, custom properties) in the single file `src/styles.css`.
 - No network requests at run time. Blockly's media files are copied to `public/blockly-media/`.
-- Artwork, icons and sounds are original to this project. Do not add Scratch's logo, characters or media library.
+- Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
+- The UI is neutral grey with one accent colour (`--accent`); only blocks and the green flag are colourful.
+- Artwork and sounds are original to this project. Do not add Scratch's logo, characters or media library.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

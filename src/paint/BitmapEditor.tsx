@@ -312,8 +312,8 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
         <IconButton icon="copy" label="Copy" onClick={keys.copy} />
         <IconButton icon="paste" label="Paste" onClick={keys.paste} />
         <IconButton icon="trash" label="Delete selection" onClick={keys.remove} />
-        <IconButton icon="flipH" label="Flip left to right" onClick={() => flip(-1, 1)} />
-        <IconButton icon="flipV" label="Flip top to bottom" onClick={() => flip(1, -1)} />
+        <IconButton icon="flip" label="Flip left to right" onClick={() => flip(-1, 1)} />
+        <IconButton icon="flip" className="quarter" label="Flip top to bottom" onClick={() => flip(1, -1)} />
       </div>
       <div className="paint-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={(t) => { if (t !== 'marquee') putDown(); setTool(t); }} />

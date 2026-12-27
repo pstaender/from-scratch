@@ -1,5 +1,5 @@
 import * as Blockly from 'blockly/core';
-import { registerContinuousToolbox } from '@blockly/continuous-toolbox';
+import { ContinuousFlyout, registerContinuousToolbox } from '@blockly/continuous-toolbox';
 import { FieldColourHsvSliders } from '@blockly/field-colour-hsv-sliders';
 import type { ProcDef } from '../../model/types';
 import { BLOCK_ICONS } from '../../ui/icons';
@@ -22,8 +22,8 @@ export const THEME = Blockly.Theme.defineTheme('from-scratch', {
   startHats: false,
   fontStyle: { family: '"Avenir Next", "Segoe UI", system-ui, sans-serif', weight: '600', size: 11 },
   componentStyles: {
-    workspaceBackgroundColour: '#fbfaf7', toolboxBackgroundColour: '#ffffff', toolboxForegroundColour: '#41524f',
-    flyoutBackgroundColour: '#f3f1ec', flyoutForegroundColour: '#41524f', flyoutOpacity: 1, scrollbarColour: '#b9c2bd', scrollbarOpacity: 0.7,
+    workspaceBackgroundColour: '#fafafa', toolboxBackgroundColour: '#ffffff', toolboxForegroundColour: '#3c4043',
+    flyoutBackgroundColour: '#f2f2f2', flyoutForegroundColour: '#3c4043', flyoutOpacity: 1, scrollbarColour: '#bdbdbd', scrollbarOpacity: 0.7,
   },
   blockStyles: Object.fromEntries(
     Object.entries(CATEGORIES).flatMap(([id, c]) => [
@@ -147,6 +147,23 @@ function procShape(block: ProcBlock, isDef: boolean): void {
   if (labels.length) flush(block.appendDummyInput());
 }
 
+export const BLOCK_SCALE = 0.72;
+
+/** Zooming the workspace leaves the palette at its normal size. */
+export class FixedScaleFlyout extends ContinuousFlyout {
+  /** Runs whenever the palette has been laid out, which Blockly also does on zoom. */
+  afterLayout: (() => void) | null = null;
+
+  override getFlyoutScale(): number {
+    return BLOCK_SCALE;
+  }
+  protected override layout_(contents: Blockly.FlyoutItem[]): void {
+    super.layout_(contents);
+    this.getWorkspace().scale = BLOCK_SCALE;
+    this.afterLayout?.();
+  }
+}
+
 /** Blockly's comment icon, drawn as a small note and showing its text on hover. */
 class NoteIcon extends Blockly.icons.CommentIcon {
   private tip: SVGTitleElement | null = null;
@@ -176,6 +193,7 @@ export function defineBlocks(): void {
   if (done) return;
   done = true;
   registerContinuousToolbox();
+  Blockly.registry.register(Blockly.registry.Type.FLYOUTS_VERTICAL_TOOLBOX, 'FixedScaleFlyout', FixedScaleFlyout, true);
   Blockly.icons.registry.unregister(Blockly.icons.IconType.COMMENT.toString());
   Blockly.icons.registry.register(Blockly.icons.IconType.COMMENT, NoteIcon);
 

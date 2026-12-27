@@ -167,6 +167,11 @@ try {
     await page.getByRole('button', { name: 'Faster' }).click();
     await until(async () => (await length()) === '0.96 s', `length ${await length()}`);
     await shot('8-sound');
+    // The other sprite has none, but shows the way.
+    await page.locator('.sprite-list .tile').first().click();
+    await shot('13-no-sounds');
+    await page.locator('.other-sounds').getByRole('button', { name: /Submarine/ }).click();
+    await until(async () => (await length()) === '0.96 s', 'did not jump to the sprite with sounds');
   });
     }),
     suite('blocks', async ({ page, step, until, shot, view, text, field }) => {
@@ -204,6 +209,24 @@ try {
         await page.waitForTimeout(300);
         await press();
         await until(async () => (await page.locator('.monitor').count()) === 1, 'monitor did not come back');
+      });
+      await step('zooming leaves the palette alone', async () => {
+        const size = async () => (await page.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox()).width;
+        const grid = () => page.locator('.blocklyGridPattern, [id^=blocklyGridPattern]').first().getAttribute('width');
+        const [before, spacing] = [await size(), await grid()];
+        // Playwright does not see these SVG buttons as clickable, so click by position.
+        const press = async (name) => { const b = await page.locator(`${name} rect`).first().boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+        const tickLeft = async () => (await page.locator('.fsTick').first().boundingBox()).x;
+        const left = await tickLeft();
+        await press('.blocklyZoomIn');
+        await press('.blocklyZoomIn');
+        await until(async () => (await grid()) !== spacing, 'workspace did not zoom');
+        expect(Math.abs((await size()) - before) < 0.5, `palette went from ${before} to ${await size()}`);
+        await page.waitForTimeout(400);
+        expect(Math.abs((await tickLeft()) - left) < 0.5, `tick boxes moved from ${left} to ${await tickLeft()}`);
+        await shot('12-zoomed');
+        await press('.blocklyZoomReset');
+        await until(async () => (await grid()) === spacing, 'zoom did not reset');
       });
       await step('makes a custom block and drags its input into the script', async () => {
         await palette('My Blocks');
@@ -254,7 +277,7 @@ try {
         await type('whenFlagClicked(() => {\n  while (true) {\n    changeX(1);\n    count += 1;\n  }\n});\n\ncount = 0;\n');
         await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
         await page.getByRole('button', { name: 'Green flag' }).click();
-        await until(async () => (await status()) === 'Saves when the program stops', status);
+        await until(async () => (await status()) === '', status);
         const before = await writes();
         const x = await field('x').inputValue();
         await page.waitForTimeout(2000);

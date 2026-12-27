@@ -25,7 +25,7 @@ export function AssetList<T extends { id: string; name: string }>({ label, items
             {i === index && (
               <span className="tile-actions">
                 <IconButton icon="copy" label="Duplicate" onClick={() => onCopy(x)} />
-                <IconButton icon="upload" label="Save to this computer" onClick={() => onSave(x)} />
+                <IconButton icon="download" label="Save to this computer" onClick={() => onSave(x)} />
                 {onDelete && <IconButton icon="trash" label="Delete" onClick={() => onDelete(i)} />}
               </span>
             )}

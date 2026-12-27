@@ -1,4 +1,5 @@
 import type { Sound } from '../model/types';
+import { decodeAdpcm } from '../sound/adpcm';
 import type { Actor } from './actor';
 
 let shared: AudioContext | null = null;
@@ -8,7 +9,14 @@ const decoded = new Map<string, Promise<AudioBuffer>>();
 export function decodeSound(s: Pick<Sound, 'data'>): Promise<AudioBuffer> {
   let p = decoded.get(s.data);
   if (!p) {
-    p = fetch(s.data).then((r) => r.arrayBuffer()).then((b) => audioContext().decodeAudioData(b));
+    p = fetch(s.data).then((r) => r.arrayBuffer()).then((b) => {
+      // Scratch stores many sounds as ADPCM, which most browsers cannot decode.
+      const raw = decodeAdpcm(b);
+      if (!raw) return audioContext().decodeAudioData(b);
+      const buffer = audioContext().createBuffer(1, Math.max(1, raw.samples.length), raw.rate);
+      buffer.copyToChannel(raw.samples, 0);
+      return buffer;
+    });
     p.catch(() => decoded.delete(s.data));
     decoded.set(s.data, p);
     if (decoded.size > 100) decoded.delete(decoded.keys().next().value!);

@@ -520,8 +520,8 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
         <IconButton icon="ungroup" label="Ungroup" disabled={!chosen} onClick={() => b().ungroup()} />
         <IconButton icon="front" label="Bring to front" disabled={!chosen} onClick={() => b().arrange('front')} />
         <IconButton icon="back" label="Send to back" disabled={!chosen} onClick={() => b().arrange('back')} />
-        <IconButton icon="flipH" label="Flip left to right" onClick={() => b().flip(-1, 1)} />
-        <IconButton icon="flipV" label="Flip top to bottom" onClick={() => b().flip(1, -1)} />
+        <IconButton icon="flip" label="Flip left to right" onClick={() => b().flip(-1, 1)} />
+        <IconButton icon="flip" className="quarter" label="Flip top to bottom" onClick={() => b().flip(1, -1)} />
       </div>
       <div className="paint-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={pick} />
