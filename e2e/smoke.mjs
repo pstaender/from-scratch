@@ -283,7 +283,12 @@ try {
         const [before, spacing] = [await size(), await grid()];
         // Playwright does not see these SVG buttons as clickable, so click by position.
         const press = async (name) => { const b = await page.locator(`${name} rect`).first().boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
-        const tickLeft = async () => (await page.locator('.fsTick').first().boundingBox()).x;
+        // The tick boxes are drawn anew with every zoom step, so one may be gone just when it is measured.
+        const tickLeft = async () => {
+          let box = null;
+          await until(async () => (box = await page.locator('.fsTick').first().boundingBox()), 'no tick box');
+          return box.x;
+        };
         const left = await tickLeft();
         await press('.blocklyZoomIn');
         await press('.blocklyZoomIn');
