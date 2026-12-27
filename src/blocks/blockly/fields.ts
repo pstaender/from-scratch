@@ -97,9 +97,8 @@ export class FieldData extends OpenDropdown {
         return null;
       }
       if (v === DELETE) {
-        const name = this.getText();
         // Let the menu close first; deleting reloads the workspace.
-        setTimeout(() => confirm(t('Delete "{{name}}" and every block that uses it?', { name })) && deleteData(id));
+        setTimeout(() => deleteData(id));
         return null;
       }
       return v;

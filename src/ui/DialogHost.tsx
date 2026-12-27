@@ -19,7 +19,7 @@ import {
 } from '../store/store';
 import { closeDialog, openDialog, useDialog, type Dialog } from './dialogs';
 import { IconButton } from './Icon';
-import { startProject } from './actions';
+import { exportSb3, startProject } from './actions';
 import { LibraryDialog } from './Library';
 import { Actions, Modal } from './Modal';
 import { SettingsDialog } from './Settings';
@@ -50,6 +50,31 @@ function TextDialog({ d }: { d: Dialog & { kind: 'text' } }) {
         </label>
         <Actions ok={t('OK')} onCancel={() => finish(null)} />
       </form>
+    </Modal>
+  );
+}
+
+function ExportDialog() {
+  const { t } = useTranslation();
+  return (
+    <Modal title={t('Export as…')}>
+      <div className="export">
+        <button
+          className="format"
+          onClick={() => {
+            closeDialog();
+            void exportSb3();
+          }}
+        >
+          <strong>Scratch 3 (.sb3)</strong>
+          <span>{t('Opens in Scratch.')}</span>
+        </button>
+        <p className="hint">
+          {t(
+            'Scratch does not know everything this editor can do: pixel art, for example, becomes an ordinary picture. "Download project" keeps the project exactly as it is.',
+          )}
+        </p>
+      </div>
     </Modal>
   );
 }
@@ -319,6 +344,8 @@ export function Dialogs() {
     }
     case 'adjust':
       return <AdjustDialog key={d.id} id={d.id} />;
+    case 'export':
+      return <ExportDialog />;
     case 'projects':
       return <ProjectsDialog />;
     case 'library':

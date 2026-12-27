@@ -29,6 +29,7 @@ export type Dialog =
     }
   | { kind: 'busy'; title: string; cancel: () => void }
   | { kind: 'adjust'; id: string }
+  | { kind: 'export' }
   | { kind: 'projects' }
   | { kind: 'library'; what: 'sprites' | 'costumes' | 'sounds' }
   | { kind: 'warnings'; title: string; lines: string[] };

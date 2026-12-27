@@ -16,6 +16,7 @@ import {
 } from '../model/types';
 import { VM } from '../vm/vm';
 import * as db from './db';
+import { EditHistory } from './history';
 import { MAX_KEEP, changeSettings, useSettings } from './settings';
 
 export type Tab = 'code' | 'costumes' | 'sounds';
@@ -39,6 +40,8 @@ interface AppState {
   /** Block to reveal in the code pane. */
   reveal: string | null;
   notice: string | null;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 export const vm = new VM();
@@ -56,6 +59,8 @@ export const useApp = create<AppState>(() => ({
   brokenCode: false,
   reveal: null,
   notice: null,
+  canUndo: false,
+  canRedo: false,
 }));
 const get = useApp.getState;
 export const set = useApp.setState;
@@ -151,13 +156,49 @@ function onThreads(): void {
     if (dirty && autosave()) void flush();
   } else if (dirty) scheduleSave(); // Edits made while it was running.
 }
-function commit(project: Project, byProgram = false): void {
+const history = new EditHistory();
+interface CommitOptions {
+  byProgram?: boolean;
+  /** Quick edits with the same key are undone together. */
+  key?: string | undefined;
+  /** Not a step of its own, such as choosing a costume. */
+  quiet?: boolean;
+  /** Changes to what is shown, made at the same moment. */
+  show?: Partial<Pick<AppState, 'targetId' | 'tab'>>;
+}
+function commit(project: Project, { byProgram = false, key, quiet = byProgram, show }: CommitOptions = {}): void {
   const next = { ...project, updatedAt: Date.now() };
+  if (!quiet) history.record(get().project, next, key);
   vm.sync(next);
   if (!byProgram) dirty = true;
-  set({ project: next });
+  set({ project: next, ...show, canUndo: history.canUndo, canRedo: history.canRedo });
   scheduleSave();
 }
+/** The project with the live values of a program. Every edit starts from here, so that it never rolls them back. */
+function live(): Project {
+  pullLive();
+  return get().project;
+}
+
+/** Takes back the last edit (-1) or makes it again (1), and shows where. */
+function travel(by: -1 | 1): void {
+  settle();
+  const { brokenCode, targetId, tab } = get();
+  if (brokenCode) return;
+  const step = history.travel(by, get().project, targetId);
+  if (!step) return;
+  const { project, place } = step;
+  const at = place?.targetId ?? targetId;
+  commit(project, {
+    quiet: true,
+    show: {
+      targetId: project.targets.some((t) => t.id === at) ? at : project.targets.at(-1)!.id,
+      tab: place?.tab ?? tab,
+    },
+  });
+}
+export const undo = (): void => travel(-1);
+export const redo = (): void => travel(1);
 
 // ---- saving by hand ----
 
@@ -184,8 +225,8 @@ export async function saveNow(): Promise<void> {
 
 /** Copies positions, variables and so on from the running project into the saved one. */
 function pullLive(byProgram = vm.running): void {
-  const live = vm.snapshot();
-  if (live !== get().project) commit(live, byProgram);
+  const now = vm.snapshot();
+  if (now !== get().project) commit(now, { byProgram, key: 'stage' });
 }
 
 export async function boot(): Promise<void> {
@@ -223,8 +264,17 @@ function show(project: Project, saved: AppState['saved']): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
   dirty = false;
+  history.clear();
   vm.load(project);
-  set({ project, targetId: (project.targets[1] ?? project.targets[0]!).id, saved, brokenCode: false, tab: 'code' });
+  set({
+    project,
+    targetId: (project.targets[1] ?? project.targets[0]!).id,
+    saved,
+    brokenCode: false,
+    tab: 'code',
+    canUndo: false,
+    canRedo: false,
+  });
 }
 
 /** False when the user decides to stay with code that has errors. */
@@ -272,17 +322,23 @@ export function toggleFullScreen(): void {
 // ---- edits ----
 
 export const update = (patch: Partial<Project>, byProgram = false): void =>
-  commit({ ...get().project, ...patch }, byProgram);
+  commit({ ...live(), ...patch }, { byProgram });
 
-export function updateTarget(id: string, patch: Partial<Target> | ((t: Target) => Partial<Target>)): void {
-  // Take running values first, so an edit never rolls them back.
-  const project = vm.snapshot();
-  commit({
-    ...project,
-    targets: project.targets.map((t) =>
-      t.id === id ? { ...t, ...(typeof patch === 'function' ? patch(t) : patch) } : t,
-    ),
-  });
+export function updateTarget(
+  id: string,
+  patch: Partial<Target> | ((t: Target) => Partial<Target>),
+  options?: Pick<CommitOptions, 'key' | 'quiet'>,
+): void {
+  const project = live();
+  commit(
+    {
+      ...project,
+      targets: project.targets.map((t) =>
+        t.id === id ? { ...t, ...(typeof patch === 'function' ? patch(t) : patch) } : t,
+      ),
+    },
+    options,
+  );
 }
 
 export function selectTarget(id: string): void {
@@ -296,7 +352,7 @@ export function setView(view: CodeView): void {
 }
 
 export function addSprite(sprite: Target): void {
-  const project = vm.snapshot();
+  const project = live();
   const t = {
     ...sprite,
     name: uniqueName(
@@ -309,7 +365,7 @@ export function addSprite(sprite: Target): void {
 }
 
 export function duplicateSprite(id: string): void {
-  const src = vm.snapshot().targets.find((t) => t.id === id);
+  const src = live().targets.find((t) => t.id === id);
   if (!src || src.isStage) return;
   const copy = structuredClone(src);
   // Fresh ids everywhere, so the copy has its own variables and custom blocks.
@@ -328,7 +384,7 @@ export function duplicateSprite(id: string): void {
 }
 
 export function deleteSprite(id: string): void {
-  const project = vm.snapshot();
+  const project = live();
   const i = project.targets.findIndex((t) => t.id === id);
   if (i < 1) return;
   const targets = project.targets.filter((t) => t.id !== id);
@@ -338,7 +394,7 @@ export function deleteSprite(id: string): void {
 
 /** Renames a sprite and every dropdown that points at it. */
 export function renameSprite(id: string, name: string): void {
-  const project = vm.snapshot();
+  const project = live();
   const old = project.targets.find((t) => t.id === id);
   const clean = name.trim();
   const banned = ['Stage', 'myself', 'edge', 'mouse-pointer', 'random position'];
@@ -361,7 +417,7 @@ export function renameSprite(id: string, name: string): void {
 }
 
 export function reorderSprites(from: string, to: string): void {
-  const project = vm.snapshot();
+  const project = live();
   const [stage, ...rest] = project.targets;
   const a = rest.findIndex((t) => t.id === from);
   const b = rest.findIndex((t) => t.id === to);
@@ -373,6 +429,8 @@ export function reorderSprites(from: string, to: string): void {
 // ---- costumes and sounds ----
 
 export const addCostume = (targetId: string, costume: Costume): void => addCostumes(targetId, [costume]);
+export const selectCostume = (targetId: string, costume: number): void =>
+  updateTarget(targetId, { costume }, { quiet: true });
 /** Selects the first of them. */
 export function addCostumes(targetId: string, added: Costume[]): void {
   updateTarget(targetId, (t) => {
@@ -429,12 +487,14 @@ export function createData(kind: 'variables' | 'lists', name: string, forAll: bo
     return tr('"{{name}}" already exists.', { name: clean });
   const owner = forAll ? project.targets[0]! : target;
   const id = uid();
-  updateTarget(owner.id, (t) =>
-    kind === 'variables'
-      ? { variables: [...t.variables, { id, name: clean, value: 0 }] }
-      : { lists: [...t.lists, { id, name: clean, value: [] }] },
-  );
-  setMonitor(kind === 'variables' ? 'data_variable' : 'data_list', id, owner.id, true);
+  history.together(() => {
+    updateTarget(owner.id, (t) =>
+      kind === 'variables'
+        ? { variables: [...t.variables, { id, name: clean, value: 0 }] }
+        : { lists: [...t.lists, { id, name: clean, value: [] }] },
+    );
+    setMonitor(kind === 'variables' ? 'data_variable' : 'data_list', id, owner.id, true);
+  });
   return null;
 }
 
@@ -475,7 +535,7 @@ export function deleteData(id: string): void {
           : {}),
         ...(b.stacks ? { stacks: Object.fromEntries(Object.entries(b.stacks).map(([k, s]) => [k, prune(s)])) } : {}),
       }));
-  const project = vm.snapshot();
+  const project = live();
   commit({
     ...project,
     monitors: project.monitors.filter((m) => m.param !== id),
@@ -533,5 +593,7 @@ export const updateMonitor = (id: string, patch: Partial<Monitor>): void =>
 export function setVariable(id: string, value: number): void {
   const owner = get().project.targets.find((t) => t.variables.some((v) => v.id === id));
   if (owner)
-    updateTarget(owner.id, (t) => ({ variables: t.variables.map((v) => (v.id === id ? { ...v, value } : v)) }));
+    updateTarget(owner.id, (t) => ({ variables: t.variables.map((v) => (v.id === id ? { ...v, value } : v)) }), {
+      key: `slider ${id}`,
+    });
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Text } from '../i18n';
 import type { Costume } from '../model/types';
-import { Icon, IconButton, type IconName } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 
 export type Picture = Pick<Costume, 'format' | 'data' | 'width' | 'height' | 'cx' | 'cy' | 'pixel'>;
 export const samePicture = (a: Picture | null, b: Picture): boolean =>
@@ -143,29 +143,7 @@ export function ToolColumn<T extends string>({
   );
 }
 
-/** Undo history of whole snapshots. */
-export class History<T> {
-  private items: T[] = [];
-  private at = -1;
-  constructor(private readonly max: number) {}
-  reset(first: T): void {
-    this.items = [first];
-    this.at = 0;
-  }
-  push(x: T): void {
-    this.items = [...this.items.slice(0, this.at + 1), x].slice(-this.max);
-    this.at = this.items.length - 1;
-  }
-  go(by: number): T | undefined {
-    const x = this.items[this.at + by];
-    if (x !== undefined) this.at += by;
-    return x;
-  }
-}
-
 export interface Shortcuts {
-  undo: () => void;
-  redo: () => void;
   copy?: () => void;
   paste?: () => void;
   remove?: () => void;
@@ -177,19 +155,13 @@ export function useShortcuts(actions: Shortcuts): void {
       const mod = e.metaKey || e.ctrlKey;
       const k = e.key.toLowerCase();
       const run =
-        mod && k === 'z'
-          ? e.shiftKey
-            ? actions.redo
-            : actions.undo
-          : mod && k === 'y'
-            ? actions.redo
-            : mod && k === 'c'
-              ? actions.copy
-              : mod && k === 'v'
-                ? actions.paste
-                : k === 'delete' || k === 'backspace'
-                  ? actions.remove
-                  : undefined;
+        mod && k === 'c'
+          ? actions.copy
+          : mod && k === 'v'
+            ? actions.paste
+            : k === 'delete' || k === 'backspace'
+              ? actions.remove
+              : undefined;
       if (!run) return;
       e.preventDefault();
       run();
@@ -197,13 +169,4 @@ export function useShortcuts(actions: Shortcuts): void {
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   });
-}
-export function UndoButtons({ undo, redo }: Shortcuts) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <IconButton icon="undo" label={t('Undo')} onClick={undo} />
-      <IconButton icon="redo" label={t('Redo')} onClick={redo} />
-    </>
-  );
 }

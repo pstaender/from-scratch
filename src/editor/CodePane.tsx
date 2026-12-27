@@ -185,7 +185,7 @@ export function CodePane({ lang }: { lang: Lang }) {
       if (result.ok) {
         const patch = tidy(result.patch, before, t);
         matching.current = patch.scripts!;
-        updateTarget(t.id, patch);
+        updateTarget(t.id, patch, { key: `code ${t.id}` });
         printed.current = { code: source, lines: new Map() };
         ed.dispatch(setDiagnostics(ed.state, []));
         setErrors([]);

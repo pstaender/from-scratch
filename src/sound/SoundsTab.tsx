@@ -23,12 +23,14 @@ export function SoundsTab() {
   const [recording, setRecording] = useState<MediaRecorder | null>(null);
   const at = Math.min(index, t.sounds.length - 1);
   const sound = t.sounds[at];
-  const last = useRef(t.sounds.length);
-  // Show a sound as soon as it is added.
+  const last = useRef(t.sounds);
+  // Show a sound as soon as it is added, changed or brought back.
   useEffect(() => {
-    if (t.sounds.length > last.current) setIndex(t.sounds.length - 1);
-    last.current = t.sounds.length;
-  }, [t.sounds.length]);
+    const before = last.current;
+    last.current = t.sounds;
+    const i = t.sounds.findLastIndex((s) => before.find((x) => x.id === s.id)?.data !== s.data);
+    if (i >= 0) setIndex(i);
+  }, [t.sounds]);
   useEffect(() => () => recording?.stream.getTracks().forEach((x) => x.stop()), [recording]);
 
   const upload = async () => {
@@ -161,13 +163,13 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
   /** Selection as fractions of the length. */
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [playing, setPlaying] = useState<AudioBufferSourceNode | null>(null);
-  const undo = useRef<Samples[]>([]);
-  const redo = useRef<Samples[]>([]);
   const known = useRef('');
 
   useEffect(() => {
     if (known.current === sound.data) return;
     known.current = sound.data;
+    setSel(null);
+    playing?.stop();
     let live = true;
     decodeSound(sound)
       .then((b) => live && setAudio({ samples: mono(b), rate: b.sampleRate }))
@@ -222,17 +224,8 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
   };
   const change = (next: Samples, keep: [number, number] | null = null) => {
     if (!audio || !next.length) return;
-    undo.current.push(audio.samples);
-    redo.current = [];
     setSel(keep);
     store(next, audio.rate);
-  };
-  const travel = (from: { current: Samples[] }, to: { current: Samples[] }) => {
-    const s = from.current.pop();
-    if (!s || !audio) return;
-    to.current.push(audio.samples);
-    setSel(null);
-    store(s, audio.rate);
   };
   const effect = (name: EffectName) => {
     if (!audio) return;
@@ -296,9 +289,6 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
           value={sound.name}
           onCommit={(v) => v.trim() && updateSound(targetId, sound.id, { name: uniqueName(v.trim(), names) })}
         />
-        <IconButton icon="undo" label={t('Undo')} disabled={!undo.current.length} onClick={() => travel(undo, redo)} />
-        <IconButton icon="redo" label={t('Redo')} disabled={!redo.current.length} onClick={() => travel(redo, undo)} />
-        <span className="divider" />
         <IconButton
           icon="copy"
           text

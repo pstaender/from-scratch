@@ -104,6 +104,27 @@ button {
 .hint {
   color: var(--ink-soft);
 }
+.export {
+  display: grid;
+  gap: 14px;
+}
+.format {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  &:hover {
+    background: var(--hover);
+  }
+  & span {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+}
 .divider {
   width: 1px;
   align-self: stretch;
@@ -198,8 +219,12 @@ button {
     border-color: #ffffff66;
     color: #fff;
   }
-  & .icon-button:hover {
+  & .icon-button:hover:not(:disabled) {
     background: #ffffff33;
+  }
+  & .undo-buttons {
+    display: flex;
+    gap: 2px;
   }
   & .saved {
     margin-inline-start: auto;
@@ -1063,6 +1088,12 @@ main {
   &:hover .more,
   &:focus-within .more {
     display: flex;
+  }
+}
+.assets .add-menu {
+  inset-inline: 8px;
+  & .more {
+    flex-wrap: wrap;
   }
 }
 .stage-tile .add-menu {

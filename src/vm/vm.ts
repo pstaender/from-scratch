@@ -183,7 +183,13 @@ export class VM {
     if (prev === next) return;
     const kept = this.actors.filter((a) => next.targets.some((t) => t.id === a.def.id));
     for (const a of this.actors) if (!kept.includes(a)) this.remove(a);
-    for (const t of next.targets) if (!kept.some((a) => a.def.id === t.id)) kept.push(new Actor(t));
+    next.targets.forEach((t, i) => {
+      if (kept.some((a) => a.def.id === t.id)) return;
+      // A sprite brought back by undo belongs below the one it was below before.
+      const above = next.targets[i + 1]?.id;
+      const at = kept.findIndex((a) => !a.isClone && a.def.id === above);
+      kept.splice(at < 0 ? kept.length : at, 0, new Actor(t));
+    });
     this.actors = kept;
     for (const a of kept) {
       const old = a.def;

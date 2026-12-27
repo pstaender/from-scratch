@@ -1,4 +1,5 @@
 import { ICON_PATHS } from './icon-paths';
+import { showCombo } from './keys';
 
 export type IconName = keyof typeof ICON_PATHS;
 
@@ -16,6 +17,7 @@ export function IconButton({
   disabled,
   className = '',
   text,
+  keys,
 }: {
   icon: IconName;
   label: string;
@@ -24,12 +26,14 @@ export function IconButton({
   disabled?: boolean;
   className?: string;
   text?: boolean;
+  /** Shortcut to mention in the tooltip. */
+  keys?: string;
 }) {
   return (
     <button
       type="button"
       className={`icon-button ${text ? 'with-text' : ''} ${className}`}
-      title={label}
+      title={keys ? `${label} (${showCombo(keys)})` : label}
       aria-label={label}
       aria-pressed={active}
       disabled={disabled}

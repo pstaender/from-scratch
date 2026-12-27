@@ -44,6 +44,9 @@ export function showCombo(combo: string, mac = isMac): string {
     .join('');
 }
 
+export const UNDO = 'Mod+Z';
+export const REDO = 'Mod+Shift+Z';
+
 /** Editing keys, and keys that already work the editor's buttons and lists. */
 const TAKEN = new Set([
   'Escape',

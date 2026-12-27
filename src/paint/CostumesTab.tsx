@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { DEFAULT_BACKDROP, spriteCostume } from '../assets/library';
 import { uid, uniqueName, type Costume } from '../model/types';
-import { addCostume, set, updateCostume, updateTarget, useTarget } from '../store/store';
+import { addCostume, selectCostume, set, updateCostume, updateTarget, useTarget } from '../store/store';
 import { AssetList } from '../ui/AssetList';
 import { closeDialog, openDialog } from '../ui/dialogs';
 import { download } from '../ui/files';
@@ -92,7 +92,7 @@ export function CostumesTab() {
           <img src={costumeUrl(x)} className={x.pixel ? 'pixelated' : undefined} alt="" draggable={false} />
         )}
         detail={(x) => `${Math.round(x.width)} × ${Math.round(x.height)}`}
-        onSelect={(i) => updateTarget(t.id, { costume: i })}
+        onSelect={(i) => selectCostume(t.id, i)}
         onReorder={(costumes, costume) => updateTarget(t.id, { costumes, costume })}
         onCopy={(x) => addCostume(t.id, { ...x, id: uid() })}
         onSave={save}

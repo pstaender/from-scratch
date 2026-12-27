@@ -53,6 +53,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Clicking a script starts it but never stops it: the click also selects, and editing must not interrupt the program.
 - A click selects one block, a double click the whole stack from there on; dragging, copying and deleting follow the selection (`src/blocks/blockly/selection.ts`).
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
+- Undo and redo are one history for the whole project (`src/store/history.ts`), filled by `commit`: blocks, sprites, costumes, sounds, paint strokes. Editors have none of their own, except the text of the code editor. A step only takes back what the edit changed; positions and variables a program changed since stay. `key` joins quick edits (typing), `history.together` several calls, and `quiet` leaves an edit out, such as choosing a costume. Because deleting can be undone, it does not ask first; only deleting a stored project does.
 - Only edits are autosaved, never what a program changed (`commit(…, byProgram)`): neither while it runs, nor when it stops or the page closes. Edits made while it runs are saved once it stops. Saving by hand, and the next edit, store the whole project as it is then. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
 - `keep` in the settings limits how many projects are stored; `prune` in the store deletes the surplus after each save. With 0 nothing is ever written (`stores()`), and a download counts as saving.
 - Editors that hold back changes for a moment register with `onSettle`, so saving and exporting include them.
@@ -83,6 +84,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
 - Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.
 - Speech is Kyutai's Pocket TTS, run by `phonon-tts` (WebAssembly in a worker). Models and speakers are chosen in `scripts/voices.mjs`; use only speakers whose licence allows it (not Expresso, EARS or "juergen"). The models stumble over digits, so `src/speech/numbers.ts` writes numbers out; a new language needs that too. In `.sb3` files a speech block becomes Scratch's three: set voice, set language, speak.
+- "Download project" writes `.fscratch`, the project exactly as it is. `.sb3` is an export for Scratch ("Export as…") and loses what Scratch does not know, such as `pixel`.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

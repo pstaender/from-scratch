@@ -11,6 +11,7 @@ import {
   duplicateSprite,
   renameSprite,
   reorderSprites,
+  selectCostume,
   selectTarget,
   set,
   setTab,
@@ -261,7 +262,7 @@ export function SpritesPane() {
                   <IconButton
                     icon="trash"
                     label={tr('Delete {{name}}', { name: t.name })}
-                    onClick={() => confirm(tr('Delete "{{name}}"?', { name: t.name })) && deleteSprite(t.id)}
+                    onClick={() => deleteSprite(t.id)}
                   />
                 </span>
               )}
@@ -310,7 +311,7 @@ export function SpritesPane() {
                   selectTarget(stage.id);
                   // Code with errors may keep the other sprite open.
                   if (useApp.getState().targetId !== stage.id) return;
-                  updateTarget(stage.id, { costume: i });
+                  selectCostume(stage.id, i);
                   setTab('costumes');
                 }}
               >

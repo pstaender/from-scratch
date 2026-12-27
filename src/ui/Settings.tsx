@@ -18,7 +18,7 @@ import { Modal } from './Modal';
 export const ACTION_NAMES: Record<Action, Text> = {
   run: 'Start / stop the project',
   save: 'Save',
-  download: 'Download as .sb3',
+  download: 'Download project',
   fullscreen: 'Full screen on / off',
   newProject: 'New project',
 };

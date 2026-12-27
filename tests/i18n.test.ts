@@ -34,7 +34,7 @@ describe('translations', () => {
   });
   it('switches at once and leaves unknown names alone', () => {
     void i18n.changeLanguage('de');
-    expect(t('Delete "{{name}}"?', { name: 'A & <B>' })).toBe('„A & <B>“ löschen?');
+    expect(t('Delete {{name}}', { name: 'A & <B>' })).toBe('A & <B> löschen');
     expect(tb('say {MESSAGE}')).toBe('sage {MESSAGE}');
     expect(tb('constructor')).toBe('constructor');
     expect([dataName('my variable'), dataName('score')]).toEqual(['meine Variable', 'score']);

@@ -5,15 +5,27 @@ import { BlocksPane } from './editor/BlocksPane';
 import { CodePane } from './editor/CodePane';
 import type { Text } from './i18n';
 import { setMeta } from './store/db';
-import { set, setTab, setView, update, useApp, useTarget, vm, type CodeView, type Tab } from './store/store';
+import {
+  redo,
+  set,
+  setTab,
+  setView,
+  undo,
+  update,
+  useApp,
+  useTarget,
+  vm,
+  type CodeView,
+  type Tab,
+} from './store/store';
 import { useSettings, type Action } from './store/settings';
 import { CostumesTab } from './paint/CostumesTab';
 import { SoundsTab } from './sound/SoundsTab';
-import { RUN, downloadProject, listenForShortcuts, openFile } from './ui/actions';
+import { RUN, listenForShortcuts, openFile } from './ui/actions';
 import { Dialogs } from './ui/DialogHost';
 import { askText, openDialog } from './ui/dialogs';
 import { Icon, IconButton } from './ui/Icon';
-import { showCombo } from './ui/keys';
+import { REDO, UNDO, showCombo } from './ui/keys';
 import { Field, SpritesPane } from './ui/Sprites';
 import { StagePane } from './ui/Stage';
 import { costumeUrl } from './vm/images';
@@ -46,10 +58,10 @@ function FileMenu() {
   const items: [Text, () => void, Action?][] = [
     ['New project…', RUN.newProject, 'newProject'],
     ['My projects…', () => openDialog({ kind: 'projects' })],
-    ['Open a file… (.sb3, .fscratch)', () => void openFile()],
+    ['Open project file…', () => void openFile()],
     ['Save', RUN.save, 'save'],
-    ['Download as .sb3', RUN.download, 'download'],
-    ['Download as .fscratch', downloadProject],
+    ['Download project', RUN.download, 'download'],
+    ['Export as…', () => openDialog({ kind: 'export' })],
     ['Set username…', rename],
   ];
   return (
@@ -124,7 +136,7 @@ function CodeTab() {
 
 export function App() {
   const { t } = useTranslation();
-  const { ready, tab, saved, notice, stageSize } = useApp();
+  const { ready, tab, saved, notice, stageSize, brokenCode, canUndo, canRedo } = useApp();
   const name = useApp((s) => s.project.name);
   const target = useTarget();
   useEffect(() => {
@@ -161,6 +173,10 @@ export function App() {
           <img src={logo} alt="From Scratch" />
         </span>
         <FileMenu />
+        <span className="undo-buttons">
+          <IconButton icon="undo" label={t('Undo')} keys={UNDO} disabled={!canUndo || brokenCode} onClick={undo} />
+          <IconButton icon="redo" label={t('Redo')} keys={REDO} disabled={!canRedo || brokenCode} onClick={redo} />
+        </span>
         <Field label={t('Project name')} value={name} onCommit={(v) => update({ name: v.trim() || t('Untitled') })} />
         <span className={`saved ${saved}`} role="status">
           {status}

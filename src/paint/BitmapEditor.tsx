@@ -2,17 +2,16 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { useTranslation } from 'react-i18next';
 import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
+import { onSettle } from '../store/store';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
 import { parseColor } from '../vm/values';
 import {
   BITMAP_SCALE,
   ColorPick,
-  History,
   NONE,
   SizeField,
   ToolColumn,
-  UndoButtons,
   usePaintStyle,
   samePicture,
   useShortcuts,
@@ -68,8 +67,6 @@ function frameOf(img: HTMLImageElement, c: Picture): Frame {
     my: y! + c.cy * s,
   };
 }
-/** Fewer steps for huge pictures: together they take at most about 300 MB. */
-const stepsFor = ({ W, H }: Frame): number => Math.max(5, Math.min(25, Math.floor(300e6 / (W * H * 4))));
 const EMPTY: Picture = {
   format: 'png',
   width: 1,
@@ -127,10 +124,6 @@ interface Rest {
   canvas: HTMLCanvasElement;
   cx: number;
   cy: number;
-}
-interface Step {
-  board: ImageData;
-  rest: Rest | null;
 }
 /** Draws a picture on the board and returns all of it if some lies outside. */
 function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture, f: Frame): Rest | null {
@@ -219,7 +212,6 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const [art] = useState(() => sheet(STAGE.W, STAGE.H));
   const [frame, setFrame] = useState(STAGE);
   const { W, H } = frame;
-  const history = useRef(new History<Step>(25));
   const known = useRef<Picture | null>(null);
   const rest = useRef<Rest | null>(null);
   const floating = useRef<Floating | null>(null);
@@ -256,7 +248,6 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     preview?.(c);
   };
   const commit = () => {
-    history.current.push({ board: art.getImageData(0, 0, W, H), rest: rest.current });
     const p = toPicture(art, rest.current, frame);
     known.current = p;
     onChange(p);
@@ -282,8 +273,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
       art.canvas.width = f.W;
       art.canvas.height = f.H;
       rest.current = lay(art, img, costume, f);
-      history.current = new History(stepsFor(f));
-      history.current.reset({ board: art.getImageData(0, 0, f.W, f.H), rest: rest.current });
+      floating.current = stroke.current = null;
       setFrame(f);
       paint();
     };
@@ -422,17 +412,6 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     commit();
   };
 
-  const travel = (by: number) => {
-    floating.current = null;
-    const step = history.current.go(by);
-    if (!step) return paint();
-    art.putImageData(step.board, 0, 0);
-    rest.current = step.rest;
-    const p = toPicture(art, rest.current, frame);
-    known.current = p;
-    onChange(p);
-    paint();
-  };
   const flip = (sx: number, sy: number) => {
     putDown();
     const copy = mirrored(art.canvas, sx, sy);
@@ -448,8 +427,6 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     commit();
   };
   const keys = {
-    undo: () => travel(-1),
-    redo: () => travel(1),
     copy: () => {
       if (floating.current) clipboard = { ...floating.current };
     },
@@ -469,13 +446,18 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   useShortcuts(keys);
   const finish = useRef(putDown);
   finish.current = putDown;
-  // Leaving with a floating piece must not lose it.
-  useEffect(() => () => finish.current(), []);
+  // Leaving, saving or undoing with a floating piece must not lose it.
+  useEffect(() => {
+    const off = onSettle(() => finish.current());
+    return () => {
+      off();
+      finish.current();
+    };
+  }, []);
 
   return (
     <>
       <div className="paint-bar">
-        <UndoButtons {...keys} />
         <ColorPick label={t('Color')} value={style.fill} onChange={(fill) => setStyle({ fill })} />
         {tool !== 'fill' && tool !== 'marquee' && (
           <SizeField

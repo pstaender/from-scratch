@@ -8,11 +8,9 @@ import { IconButton, type IconName } from '../ui/Icon';
 import { listenForPinch } from '../ui/pinch';
 import {
   ColorPick,
-  History,
   NONE,
   SizeField,
   ToolColumn,
-  UndoButtons,
   usePaintStyle,
   samePicture,
   useShortcuts,
@@ -45,7 +43,6 @@ class Board {
   readonly scope = new paper.PaperScope();
   readonly content: paper.Layer;
   private readonly guides: paper.Layer;
-  readonly history = new History<string>(60);
   selected: paper.Item[] = [];
   private reshaping: paper.Path | null = null;
   tool: Tool = 'select';
@@ -115,7 +112,6 @@ class Board {
       root.translate(new paper.Point(STAGE_W / 2 - cx, STAGE_H / 2 - cy));
       this.content.addChildren(root instanceof paper.Group ? [...root.children] : [root]);
     }
-    this.history.reset(this.snapshot());
     this.guide();
   }
   toPicture() {
@@ -145,27 +141,7 @@ class Board {
       data: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${w}" height="${h}" viewBox="${n(box.x)} ${n(box.y)} ${w} ${h}">${body}</svg>`,
     };
   }
-  private snapshot(): string {
-    this.scope.project.deselectAll();
-    return this.content.exportJSON();
-  }
   commit(): void {
-    this.history.push(this.snapshot());
-    this.guide();
-    this.onCommit();
-  }
-  travel(by: number): void {
-    const json = this.history.go(by);
-    if (json === undefined) return;
-    this.use();
-    this.content.removeChildren();
-    this.content.importJSON(json);
-    // importJSON on a layer can nest the restored layer inside it.
-    for (const c of [...this.content.children])
-      if (c instanceof paper.Layer) this.content.addChildren(c.removeChildren());
-    for (const c of [...this.content.children]) if (c instanceof paper.Layer) c.remove();
-    this.select([]);
-    this.reshaping = null;
     this.guide();
     this.onCommit();
   }
@@ -620,8 +596,6 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
   };
   const b = () => board.current!;
   const keys = {
-    undo: () => b().travel(-1),
-    redo: () => b().travel(1),
     copy: () => b().copy(),
     paste: () => {
       setTool('select');
@@ -635,7 +609,6 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
   return (
     <>
       <div className="paint-bar">
-        <UndoButtons {...keys} />
         <ColorPick label={t('Fill')} value={style.fill} onChange={(fill) => restyle({ fill })} />
         {!brushy && <ColorPick label={t('Outline')} value={style.stroke} onChange={(stroke) => restyle({ stroke })} />}
         {!brushy && (

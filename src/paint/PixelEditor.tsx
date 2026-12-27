@@ -31,17 +31,7 @@ import {
   type Area,
   type Grid,
 } from './pixels';
-import {
-  ColorPick,
-  History,
-  NONE,
-  ToolColumn,
-  UndoButtons,
-  samePicture,
-  useShortcuts,
-  type EditorProps,
-  type Picture,
-} from './shared';
+import { ColorPick, NONE, ToolColumn, samePicture, useShortcuts, type EditorProps, type Picture } from './shared';
 import { usePinchZoom } from '../ui/pinch';
 import { ZOOM, Zoom } from './VectorEditor';
 
@@ -115,7 +105,6 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
   const [zoom, setZoom] = useState(1);
   const [room, setRoom] = useState({ w: 400, h: 400 });
   const known = useRef<Picture | null>(null);
-  const history = useRef(new History<Art>(80));
   const wrap = useRef<HTMLDivElement>(null);
   usePinchZoom(wrap, zoom, setZoom, ZOOM);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -137,7 +126,7 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
     let live = true;
     void artOf(costume).then((a) => {
       if (!live) return;
-      history.current.reset(a);
+      stroke.current = null;
       lifted.current = null;
       setSelection(null);
       setDraft(null);
@@ -167,16 +156,12 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
     c.getContext('2d')!.drawImage(gridCanvas(shown), 0, 0);
   }, [shown]);
 
-  const show = (a: Art) => {
+  const commit = (a: Art) => {
     const p = pictureOf(a);
     known.current = p;
     setArt(a);
     setDraft(null);
     onChange(p);
-  };
-  const commit = (a: Art) => {
-    history.current.push(a);
-    show(a);
   };
   const keep = (grid: Grid) => art && commit({ ...art, grid });
   const drop = () => {
@@ -187,14 +172,6 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
     if (x !== 'move' && x !== 'marquee') drop();
     change({ tool: x });
   };
-  const travel = (by: number) => {
-    if (stroke.current) return;
-    const a = history.current.go(by);
-    if (!a) return;
-    drop();
-    show(a);
-  };
-
   // ---- drawing ----
 
   const cell = art ? Math.max(0.5, Math.min((room.w - 24) / art.grid.w, (room.h - 24) / art.grid.h)) * zoom : 1;
@@ -349,8 +326,6 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
 
   const swap = () => change({ first: second, second: first });
   const keys = {
-    undo: () => travel(-1),
-    redo: () => travel(1),
     copy: () => {
       if (!art) return;
       clipboard = selection
@@ -438,7 +413,6 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
   return (
     <>
       <div className="paint-bar">
-        <UndoButtons {...keys} />
         <ColorPick label={t('Color')} value={first} onChange={(c) => change({ first: c })} />
         <IconButton icon="swap" label={`${t('Swap the colors')} (X)`} onClick={swap} />
         <ColorPick label={t('Right button')} value={second} onChange={(c) => change({ second: c })} />

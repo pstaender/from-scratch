@@ -22,6 +22,8 @@ import { usedProcs } from '../model/procs';
 import { walk, type ProcDef, type Script, type Target } from '../model/types';
 import { useSettings } from '../store/settings';
 import {
+  redo,
+  undo,
   currentTarget,
   findMonitor,
   onSettle,
@@ -42,6 +44,16 @@ const MESSAGES: Record<Locale, object> = { ar: Ar, de: De, en: En, es: Es, fr: F
 function registerMenus(): void {
   const registry = Blockly.ContextMenuRegistry.registry;
   if (registry.getItem('fsShowJs')) return;
+  // Blocks share one history with everything else in the project.
+  for (const [id, can, run] of [
+    ['undoWorkspace', 'canUndo', undo],
+    ['redoWorkspace', 'canRedo', redo],
+  ] as const) {
+    const item = registry.getItem(id);
+    if (!item || !('callback' in item)) continue;
+    item.preconditionFn = () => (useApp.getState()[can] ? 'enabled' : 'disabled');
+    item.callback = run;
+  }
   for (const [id, view, text] of [
     ['fsShowJs', 'js', 'Show as JavaScript'],
     ['fsShowPy', 'py', 'Show as Python'],
@@ -163,6 +175,7 @@ export function BlocksPane() {
       trashcan: false,
       sounds: false,
     });
+    ws.MAX_UNDO = 0;
     wsRef.current = ws;
     const plus = document.createElement('div');
     plus.className = 'more-categories';
@@ -176,12 +189,16 @@ export function BlocksPane() {
 
     let timer: ReturnType<typeof setTimeout> | undefined;
     let owner = '';
+    /** The input being typed into, or empty once something else has changed as well. */
+    let typing: string | null = null;
     const save = (): void => {
       clearTimeout(timer);
       timer = undefined;
       const { scripts, notes, procs } = fromWorkspace(ws);
       own.current = scripts;
-      updateTarget(owner, (t) => ({ scripts, notes, ...adopt(t, scripts, procs) }));
+      const key = typing || undefined;
+      typing = null;
+      updateTarget(owner, (t) => ({ scripts, notes, ...adopt(t, scripts, procs) }), { key });
     };
     const showValue = (block: Blockly.BlockSvg, blocks = readStack(block, new Map())): void => {
       const { id } = currentTarget(useApp.getState());
@@ -211,6 +228,12 @@ export function BlocksPane() {
       }
       if (e.isUiEvent || e.type === Blockly.Events.FINISHED_LOADING) return;
       owner = useApp.getState().targetId;
+      const field =
+        e.type === Blockly.Events.BLOCK_FIELD_INTERMEDIATE_CHANGE ||
+        (e instanceof Blockly.Events.BlockChange && e.element === 'field')
+          ? `field ${(e as Blockly.Events.BlockChange).blockId} ${(e as Blockly.Events.BlockChange).name}`
+          : '';
+      typing = typing === null || typing === field ? field : '';
       clearTimeout(timer);
       const later = () => {
         if (ws.isDragging()) timer = setTimeout(later, 60);
@@ -270,11 +293,10 @@ export function BlocksPane() {
     Blockly.Events.disable();
     try {
       ws.clear();
-      Blockly.serialization.workspaces.load(toWorkspace(target, ws), ws, { recordUndo: false });
+      Blockly.serialization.workspaces.load(toWorkspace(target, ws), ws);
     } finally {
       Blockly.Events.enable();
     }
-    ws.clearUndo();
     if (!same && ws.getTopBlocks(false).length) requestAnimationFrame(() => wsRef.current === ws && scrollHome(ws));
   }, [target]);
 

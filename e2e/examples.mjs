@@ -19,7 +19,7 @@ try {
       await page.goto('http://localhost:4318/');
       const chooser = page.waitForEvent('filechooser');
       await page.getByRole('button', { name: 'File' }).click();
-      await page.getByRole('menuitem', { name: /Open a file/ }).click();
+      await page.getByRole('menuitem', { name: 'Open project file…' }).click();
       const t0 = Date.now();
       await (await chooser).setFiles(`${DIR}/${file}`);
       await page.waitForFunction((n) => document.querySelector('.top-bar input').value === n, file.replace(/\.sb3$/, ''), { timeout: 15000 });

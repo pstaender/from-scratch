@@ -1,10 +1,22 @@
 import { t } from '../i18n';
 import { newProject } from '../model/factory';
-import { downloaded, openProject, stores, saveNow, set, settle, toggleFullScreen, useApp, vm } from '../store/store';
+import {
+  downloaded,
+  openProject,
+  redo,
+  stores,
+  saveNow,
+  set,
+  settle,
+  toggleFullScreen,
+  undo,
+  useApp,
+  vm,
+} from '../store/store';
 import { useSettings, type Action } from '../store/settings';
 import { openDialog, useDialog } from './dialogs';
 import { exportProject, exportSb3File, importProject, pickFiles } from './files';
-import { comboOf, editing } from './keys';
+import { REDO, UNDO, comboOf, editing } from './keys';
 
 const complain = (e: unknown): void => {
   console.error(e);
@@ -23,7 +35,8 @@ export async function openFile(file?: File): Promise<void> {
   }
 }
 
-export async function downloadSb3(): Promise<void> {
+/** For Scratch. What it does not know, such as pixel art, becomes something similar. */
+export async function exportSb3(): Promise<void> {
   settle();
   try {
     await exportSb3File(useApp.getState().project);
@@ -55,7 +68,7 @@ function startOrStop(): void {
 export const RUN: Record<Action, () => void> = {
   run: startOrStop,
   save: () => void saveNow(),
-  download: () => void downloadSb3(),
+  download: downloadProject,
   fullscreen: toggleFullScreen,
   newProject: () => openDialog({ kind: 'new' }),
 };
@@ -79,6 +92,14 @@ export function listenForShortcuts(): () => void {
     if (e.key === 'Tab' || (e.key.startsWith('Arrow') && !vm.running)) byKeyboard = true;
     const combo = comboOf(e);
     if (!combo) return;
+    const travel = combo === UNDO ? undo : combo === REDO || combo === 'Mod+Y' ? redo : null;
+    if (travel) {
+      // Text fields and the code editor have their own. In full screen all keys belong to the game.
+      if (editing(e.target) || useDialog.getState().dialog || useApp.getState().stageSize === 'full') return;
+      e.preventDefault();
+      e.stopPropagation();
+      return travel();
+    }
     const hit = Object.entries(useSettings.getState().shortcuts).find(([, c]) => c === combo);
     if (!hit) return;
     // Plain keys belong to the text being typed; combinations work everywhere.

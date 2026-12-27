@@ -888,10 +888,12 @@ try {
         await isSize('1404×468');
         await page.waitForTimeout(400);
         const before = await look();
-        const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: 'Export as…' }).click();
+        const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Scratch 3/ }).click()]);
         const open = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: /Open a file/ }).click();
+        await page.getByRole('menuitem', { name: 'Open project file…' }).click();
         await (await open).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
         await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
         await page.waitForTimeout(500);
@@ -1358,6 +1360,131 @@ try {
         await until(async () => (await writes()) === before + 1, 'drag not saved');
       });
     }),
+    suite('undo', async ({ page, step, until, shot, view, text, type, field }) => {
+      const mod = 'ControlOrMeta';
+      const undo = page.getByRole('button', { name: 'Undo', exact: true });
+      const redo = page.getByRole('button', { name: 'Redo', exact: true });
+      const sprites = async () => (await page.locator('.sprite-list li').allInnerTexts()).map((x) => x.trim()).join();
+      const assets = () => page.locator('.assets li').count();
+      const tab = (name) => page.getByRole('tab', { name, exact: true });
+      const selected = () => page.locator('.tabs [aria-selected=true]').innerText();
+      await step('there is nothing to undo at first, also after a program has run', async () => {
+        expect((await undo.isDisabled()) && (await redo.isDisabled()), 'enabled');
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  move(50);\n});\n');
+        await until(() => undo.isEnabled(), 'typing cannot be undone');
+        await undo.click();
+        await until(async () => !(await text()).includes('move'), text);
+        expect(await undo.isDisabled(), 'more than one step');
+        await redo.click();
+        await until(async () => (await text()).includes('move(50)'), text);
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        await until(async () => (await field('x').inputValue()) === '50', () => field('x').inputValue());
+        // The program moved the sprite; undo takes back the code only.
+        await undo.click();
+        await until(async () => !(await text()).includes('move'), text);
+        expect((await field('x').inputValue()) === '50', await field('x').inputValue());
+        await redo.click();
+      });
+      await step('blocks: deleting with the keyboard, undo with the shortcut', async () => {
+        await view('Blocks');
+        const blocks = page.locator('.blocklySvg > g .blocklyBlockCanvas').first().locator('.blocklyDraggable:not(.blocklyInsertionMarker)');
+        await until(async () => (await blocks.count()) >= 2, 'no blocks');
+        const n = await blocks.count();
+        await blocks.nth(1).click({ position: { x: 8, y: 8 } });
+        await page.keyboard.press('Delete');
+        await until(async () => (await blocks.count()) < n, 'not deleted');
+        await page.waitForTimeout(200);
+        await page.keyboard.press(`${mod}+z`);
+        await until(async () => (await blocks.count()) === n, async () => `${await blocks.count()} instead of ${n}`);
+        await page.waitForTimeout(200);
+        expect(await redo.isEnabled(), 'loading the blocks again counted as an edit');
+        await page.keyboard.press(`${mod}+Shift+z`);
+        await until(async () => (await blocks.count()) < n, 'not deleted again');
+        await undo.click();
+        await until(async () => (await blocks.count()) === n, 'not back');
+      });
+      await step('a deleted sprite comes back with everything', async () => {
+        const before = await sprites();
+        await page.getByRole('button', { name: /^Delete / }).click();
+        await until(async () => (await sprites()) === '', sprites);
+        await shot('45-undo');
+        await undo.click();
+        await until(async () => (await sprites()) === before, sprites);
+        expect((await field('x').inputValue()) === '50', 'it is somewhere else');
+        await view('JavaScript');
+        await until(async () => (await text()).includes('move(50)'), text);
+      });
+      await step('a deleted costume comes back and is shown', async () => {
+        await tab('Costumes').click();
+        const n = await assets();
+        await page.locator('.assets li').nth(1).locator('button').first().click();
+        const name = await page.locator('.paint-head input').first().inputValue();
+        await page.locator('.assets li.selected').getByRole('button', { name: /^Delete/ }).click();
+        await until(async () => (await assets()) === n - 1, 'not deleted');
+        await tab('Code').click();
+        await undo.click();
+        await until(async () => (await selected()) === 'Costumes', selected);
+        await until(async () => (await assets()) === n, 'not back');
+        expect((await page.locator('.paint-head input').first().inputValue()) === name, 'another one is selected');
+      });
+      await step('strokes can be undone after switching the costume', async () => {
+        const size = () => page.locator('.assets li.selected small').innerText();
+        await page.locator('.assets li').first().locator('button').first().click();
+        await page.waitForTimeout(300);
+        const before = await size();
+        await page.locator('.tools').getByRole('button', { name: 'Rectangle' }).click();
+        const b = await page.locator('.board').boundingBox();
+        for (const d of [20, 60]) {
+          await page.mouse.move(b.x + d, b.y + d);
+          await page.mouse.down();
+          await page.mouse.move(b.x + 200, b.y + 160, { steps: 4 });
+          await page.mouse.up();
+          await page.waitForTimeout(100);
+        }
+        await until(async () => (await size()) !== before, size);
+        await page.locator('.assets li').nth(1).locator('button').first().click();
+        await undo.click();
+        await undo.click();
+        await until(async () => (await size()) === before, size);
+        expect(await redo.isEnabled(), 'cannot redo');
+      });
+      await step('a deleted sound and a deleted backdrop come back', async () => {
+        await tab('Sounds').click();
+        await page.waitForTimeout(200);
+        await page.getByRole('button', { name: 'Choose a Sound' }).click();
+        await page.getByRole('button', { name: 'Chime', exact: true }).click();
+        await page.getByRole('button', { name: 'Add sound' }).click();
+        await until(async () => (await assets()) === 1, 'no sound');
+        const sounds = await assets();
+        await page.locator('.assets li.selected').getByRole('button', { name: /^Delete/ }).click();
+        await until(async () => (await assets()) === sounds - 1, 'sound not deleted');
+        await undo.click();
+        await until(async () => (await assets()) === sounds, 'sound not back');
+        await page.locator('.stage-tile button').first().click();
+        await tab('Backdrops').click();
+        await page.locator('.assets .add-menu').hover();
+        await page.locator('.assets').getByRole('button', { name: 'Paint', exact: true }).click();
+        await shot('46-add-backdrop');
+        await until(async () => (await assets()) === 2, 'not added');
+        await page.locator('.assets li.selected').getByRole('button', { name: /^Delete/ }).click();
+        await until(async () => (await assets()) === 1, 'not deleted');
+        await page.keyboard.press(`${mod}+z`);
+        await until(async () => (await assets()) === 2, 'not back');
+      });
+      await step('code with errors blocks undo, a new project clears it', async () => {
+        await tab('Code').click();
+        await view('JavaScript');
+        await type('whenFlagClicked((');
+        await until(() => undo.isDisabled(), 'enabled');
+        await page.getByRole('button', { name: 'Undo to last working code' }).click();
+        await until(() => undo.isEnabled(), 'still disabled');
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: 'New project…' }).click();
+        await page.locator('dialog .primary').click();
+        await until(() => undo.isDisabled(), 'history of the old project');
+      });
+    }),
     suite('settings', async ({ page, step, until, shot, view, text, type, field }) => {
       const mod = 'ControlOrMeta';
       const status = () => page.locator('.saved').innerText();
@@ -1515,12 +1642,17 @@ try {
         await view('JavaScript');
         await until(async () => (await text()).includes('move(8);'), text);
       });
-      await step('downloads an .sb3 file that opens again', async () => {
-        const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
+      await step('downloads the project file, and exports an .sb3 file that opens again', async () => {
+        const [own] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
+        expect(own.suggestedFilename() === 'f.fscratch', own.suggestedFilename());
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: 'Export as…' }).click();
+        await shot('44-export');
+        const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Scratch 3/ }).click()]);
         expect(file.suggestedFilename() === 'f.sb3', file.suggestedFilename());
         const chooser = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: /Open a file/ }).click();
+        await page.getByRole('menuitem', { name: 'Open project file…' }).click();
         await (await chooser).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
         await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
         await view('Blocks');
@@ -1705,7 +1837,7 @@ try {
         expect(!(await names()).length, 'stored anyway');
         const download = page.waitForEvent('download');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'Download as .fscratch' }).click();
+        await page.getByRole('menuitem', { name: 'Download project' }).click();
         await download;
         await until(async () => (await status()) !== 'Not saved', 'the download does not count');
         await reload();
@@ -1725,7 +1857,7 @@ try {
   await step('opens an .sb3 file', async () => {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'File' }).click();
-    await page.getByRole('menuitem', { name: /Open a file/ }).click();
+    await page.getByRole('menuitem', { name: 'Open project file…' }).click();
     await (await chooser).setFiles({ name: 'Sample.sb3', mimeType: 'application/zip', buffer: Buffer.from(sampleSb3()) });
     await page.getByRole('dialog').getByText('music_playDrumForBeats').waitFor();
     await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();

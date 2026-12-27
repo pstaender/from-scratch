@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-Opens `.sb3` projects through **File → Open a file**. From Scratch is an independent project; it is not affiliated with the Scratch Foundation.
+Opens `.sb3` projects through **File → Open project file…**. From Scratch is an independent project; it is not affiliated with the Scratch Foundation.
 
 Every push to `main` is tested and published on GitHub Pages (`.github/workflows/pages.yml`).
 
