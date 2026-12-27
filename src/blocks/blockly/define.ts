@@ -16,7 +16,7 @@ import {
   type MenuId,
 } from '../spec';
 import { selectWholeStacks } from './selection';
-import { FieldData, FieldMenu, FieldNumberText } from './fields';
+import { FieldData, FieldMenu, FieldLines, FieldNumberText } from './fields';
 
 export const SLOT_NUM = 'slot_num';
 export const SLOT_TEXT = 'slot_text';
@@ -291,7 +291,7 @@ export function defineBlocks(): void {
     };
   };
   slot(SLOT_NUM, null, () => new FieldNumberText(''));
-  slot(SLOT_TEXT, null, () => new Blockly.FieldTextInput(''));
+  slot(SLOT_TEXT, null, () => new FieldLines(''));
   slot(SLOT_COLOR, null, () => new FieldColourHsvSliders('#2e7bd6'));
   for (const spec of SPECS)
     for (const arg of Object.values(spec.args))

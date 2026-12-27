@@ -129,3 +129,36 @@ export class FieldNumberText extends Blockly.FieldTextInput {
     super(value, (v: string) => decimalPoint(v).replace(/[^\d.eE+-]/g, ''));
   }
 }
+
+/** Stands for a line break, as text in a block has only one line. */
+const BREAK = '↵';
+
+/** Text slot. Several lines can be pasted; each break shows as a sign, which can be deleted like a letter. */
+export class FieldLines extends Blockly.FieldTextInput {
+  protected override getEditorText_(value: unknown): string {
+    return String(value ?? '').replaceAll('\n', BREAK);
+  }
+  protected override getValueFromEditorText_(text: string): string {
+    return text.replaceAll(BREAK, '\n');
+  }
+  protected override getText_(): string {
+    return super.getText_() ?? this.getEditorText_(this.getValue());
+  }
+  protected override bindInputEvents_(input: HTMLElement): void {
+    super.bindInputEvents_(input);
+    // The input goes away with the editor, and this listener with it.
+    if (input instanceof HTMLInputElement) input.addEventListener('paste', pasteLines);
+  }
+}
+
+/** Browsers drop line breaks in fields of one line. */
+function pasteLines(e: ClipboardEvent): void {
+  const input = e.currentTarget as HTMLInputElement;
+  const text = e.clipboardData?.getData('text/plain').replace(/\r\n?/g, '\n') ?? '';
+  // Copying a whole line often brings its end along.
+  const lines = text.replace(/\n+$/, '');
+  if (!lines.includes('\n')) return;
+  e.preventDefault();
+  input.setRangeText(lines.replaceAll('\n', BREAK), input.selectionStart ?? 0, input.selectionEnd ?? 0, 'end');
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+}

@@ -1316,7 +1316,7 @@ try {
         await until(async () => Number(await field('x').inputValue()) > 80, 'sprite did not move');
       });
     }),
-    suite('text', async ({ page, step, until, shot, view, type }) => {
+    suite('text', async ({ page, step, until, shot, view, type, text }) => {
       // How many pixels of the stage are close to a colour.
       const count = (rgb) => page.locator('.stage canvas').first().evaluate((c, rgb) => {
         const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -1412,6 +1412,40 @@ try {
         await redo.click();
         await until(async () => (await count(RED)) > before * 2.5, 'redo does not show');
         await shot('74-text-edited');
+      });
+      await step('several lines can be pasted into a text', async () => {
+        await view('JavaScript');
+        await run('showText("Hi", 0, 0, "Arial", "bold", 60, "#ff0000", "center", "no effect");');
+        await view('Blocks');
+        await page.waitForTimeout(500);
+        const slot = page.locator('.blocklySvg > g .blocklyBlockCanvas .slot_text').first();
+        const input = page.locator('.blocklyHtmlInput');
+        const open = async () => { const b = await slot.boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await input.waitFor(); };
+        const before = await count(RED);
+        await open();
+        // Pressing the keys needs access to the clipboard, so the event stands in for it.
+        await input.evaluate((i) => {
+          i.select();
+          const data = new DataTransfer();
+          data.setData('text/plain', 'One\r\nTwo\r\nThree\r\n');
+          i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        });
+        expect((await input.inputValue()) === 'One↵Two↵Three', await input.inputValue());
+        await until(async () => (await count(RED)) > before * 2.5, 'does not show at once');
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        expect((await slot.textContent()).includes('One↵Two↵Three'), await slot.textContent());
+        await shot('76-text-lines');
+        // Opening and leaving it changes nothing, typing keeps the lines.
+        await open();
+        await page.keyboard.press('End');
+        await page.keyboard.type('!');
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        for (const [name, start] of [['JavaScript', 'showText('], ['Python', 'show_text(']]) {
+          await view(name);
+          await until(async () => (await text()).includes(`${start}"One\\nTwo\\nThree!"`), text);
+        }
       });
       await step('so does the position of a sprite', async () => {
         await view('JavaScript');
