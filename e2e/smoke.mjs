@@ -26,8 +26,10 @@ const savedTargets = (page) => page.evaluate(() => new Promise((done, fail) => {
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 
 const only = process.argv[2];
-// No more suites at once than processor cores, or time limits are missed on small machines such as GitHub's.
-let free = Math.max(2, Number(process.env.E2E_CORES) || availableParallelism());
+// All suites share one browser, which draws in software. Half as many suites as cores leave it room.
+let free = Math.max(2, Math.floor((Number(process.env.E2E_CORES) || availableParallelism()) / 2));
+// GitHub's machines still stall for seconds now and then. This is only how long a step may wait for what it expects.
+const PATIENCE = process.env.CI ? 4 : 1;
 const waiting = [];
 const turn = () => (free > 0 ? void free-- : new Promise((go) => waiting.push(go)));
 const done = () => (waiting.length ? waiting.shift()() : free++);
@@ -43,7 +45,7 @@ async function suite(title, run) {
 async function runSuite(title, run) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 860 } });
   const page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(5000 * PATIENCE);
   const problems = [];
   const outside = [];
   let offline = false;
@@ -68,7 +70,7 @@ async function runSuite(title, run) {
     }
   };
   const until = async (read, message) => {
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 80 * PATIENCE; i++) {
       if (await read()) return;
       await page.waitForTimeout(50);
     }
