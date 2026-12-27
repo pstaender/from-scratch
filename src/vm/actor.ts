@@ -1,4 +1,4 @@
-import type { Mark } from './lasting';
+import type { Chain } from './lasting';
 import type { Costume, Project, RotationStyle, Scalar, Target } from '../model/types';
 
 export type EffectName = 'color' | 'fisheye' | 'whirl' | 'pixelate' | 'mosaic' | 'brightness' | 'ghost';
@@ -67,8 +67,8 @@ export class Actor {
   vars = new Map<string, Scalar>();
   lists = new Map<string, Scalar[]>();
   dead = false;
-  /** Which block changed what last, see `lasting.ts`. */
-  readonly marks = new Map<string, Mark>();
+  /** Which blocks changed what, see `lasting.ts`. */
+  readonly marks = new Map<string, Chain>();
 
   constructor(
     public def: Target,

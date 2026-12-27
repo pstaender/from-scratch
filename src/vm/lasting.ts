@@ -1,12 +1,15 @@
+import { isHatOp } from '../blocks/spec';
 import type { BlockNode, Scalar } from '../model/types';
 import type { Actor } from './actor';
 import { placesOf } from './places';
 import { COMMANDS, SETTLE, argsOf } from './primitives';
+import { wrapDirection } from './values';
 import type { Thread, VM } from './vm';
 
 /**
- * Edits show on the stage at once, also when the block has already run: what it did is taken back and it runs again
- * with its new values. That only happens to what nothing else has changed since.
+ * Edits show on the stage at once, also when the block has already run: what it did is taken back and, unless it was
+ * deleted, it runs again with its new values. What other blocks did afterwards is put on top again. Anything changed
+ * by hand since then is left alone.
  */
 
 /** Something a block changes: a property of an actor, or an entry in one of its groups. */
@@ -31,11 +34,25 @@ export interface Mark {
   block: BlockNode;
   call: Call | null;
   version: number;
-  slots: { slot: Slot; before: unknown; after: unknown }[];
+  changes: Change[];
   /** Order in which the blocks ran. */
   at: number;
-  /** The block was deleted; undo may bring it back. */
+  /** The block was deleted or taken out of its script; undo may bring it back. */
   gone: boolean;
+}
+export interface Change {
+  mark: Mark;
+  slot: Slot;
+  before: unknown;
+  after: unknown;
+}
+/** What blocks did to one slot, each block once, in the order of their last run. */
+export interface Chain {
+  changes: Change[];
+  /** The value before any of them ran, also before the earlier passes of a loop. */
+  base: unknown;
+  /** All blocks are gone and the slot is back at `base`; this is what it was without their last pass. */
+  empty: { value: unknown } | null;
 }
 
 type Slots = (t: Thread, b: BlockNode) => Slot[];
@@ -59,7 +76,7 @@ const variable: Slots = (t, b) => {
   return [{ owner: t.actor.vars.has(name) ? t.actor : t.vm.stage, group: 'vars', name }];
 };
 
-/** Every block with inputs that leaves something behind belongs here. */
+/** Every block that leaves something behind belongs here. */
 export const LASTING: Record<string, Slots> = {
   motion_move: place,
   motion_turnright: own('direction'),
@@ -74,25 +91,34 @@ export const LASTING: Record<string, Slots> = {
   motion_setx: own('x'),
   motion_changey: own('y'),
   motion_sety: own('y'),
+  motion_bounce: own('x', 'y', 'direction'),
   motion_rotationstyle: own('rotationStyle'),
   looks_say: own('bubble'),
   looks_think: own('bubble'),
   looks_switchcostume: own('costume'),
+  looks_nextcostume: own('costume'),
   looks_switchbackdrop: backdrop,
   looks_switchbackdropwait: backdrop,
+  looks_nextbackdrop: backdrop,
   looks_changesize: own('size'),
   looks_setsize: own('size'),
   looks_changeeffect: chosen('effects'),
   looks_seteffect: chosen('effects'),
+  looks_cleareffects: part('effects', 'color', 'fisheye', 'whirl', 'pixelate', 'mosaic', 'brightness', 'ghost'),
+  looks_show: own('visible'),
+  looks_hide: own('visible'),
   looks_gotofrontback: part('layer', ''),
   looks_golayers: part('layer', ''),
   sound_changeeffect: soundEffect,
   sound_seteffect: soundEffect,
+  sound_cleareffects: part('soundEffects', 'pitch', 'pan'),
   sound_changevolume: own('volume'),
   sound_setvolume: own('volume'),
   sensing_dragmode: own('draggable'),
   data_set: variable,
   data_change: variable,
+  pen_down: part('pen', 'down'),
+  pen_up: part('pen', 'down'),
   pen_setcolor: ink,
   pen_changeparam: ink,
   pen_setparam: ink,
@@ -100,8 +126,12 @@ export const LASTING: Record<string, Slots> = {
   pen_setsize: part('pen', 'size'),
   text_show: own('text'),
 };
-/** What exists only because of its block, and so goes with it. */
-const WRITING = new Set(['looks_say', 'looks_think', 'text_show']);
+/** Blocks that add to what is there, rather than setting it. */
+const ADDING = new Set([
+  ...['motion_move', 'motion_turnright', 'motion_turnleft', 'motion_changex', 'motion_changey'],
+  ...['looks_changesize', 'looks_changeeffect', 'looks_golayers', 'sound_changeeffect', 'sound_changevolume'],
+  ...['data_change', 'pen_changeparam', 'pen_changesize'],
+]);
 
 const keyOf = (s: Slot): string => s.group + s.name;
 type Bag = Record<string, unknown>;
@@ -128,22 +158,34 @@ export function begin(t: Thread, b: BlockNode): Mark | null {
   const slots = LASTING[b.op];
   if (!slots || t.loose) return null;
   const block = t.latest(b);
-  return {
-    thread: t,
-    block,
-    call: t.call,
-    version: versionOf(t.call),
-    slots: slots(t, block).map((slot) => ({ slot, before: read(t.vm, slot), after: undefined })),
-    at: 0,
-    gone: false,
-  };
+  const mark: Mark = { thread: t, block, call: t.call, version: versionOf(t.call), changes: [], at: 0, gone: false };
+  mark.changes = slots(t, block).map((slot) => ({ mark, slot, before: read(t.vm, slot), after: undefined }));
+  return mark;
 }
 export function end(m: Mark): void {
   m.at = ++clock;
-  for (const s of m.slots) {
-    s.after = read(m.thread.vm, s.slot);
-    s.slot.owner.marks.set(keyOf(s.slot), m);
+  for (const c of m.changes) {
+    c.after = read(m.thread.vm, c.slot);
+    const chain = chainOf(c.slot);
+    const { changes } = chain;
+    // Something else came in between, so there is no way back any further.
+    if (changes.length && !Object.is(changes.at(-1)!.after, c.before)) changes.length = 0;
+    if (!changes.length) chain.base = c.before;
+    // In a loop only the last pass counts. This also keeps the chain short.
+    const earlier = changes.findIndex((x) => x.mark.block.id === m.block.id);
+    const another = earlier >= 0 && changes[earlier]!.mark.thread !== m.thread;
+    changes.splice(0, earlier + 1);
+    // Started once more: this run begins with what the one before has left.
+    if (another) chain.base = changes[0]?.before ?? c.before;
+    changes.push(c);
+    chain.empty = null;
   }
+}
+function chainOf(s: Slot): Chain {
+  const key = keyOf(s);
+  let chain = s.owner.marks.get(key);
+  if (!chain) s.owner.marks.set(key, (chain = { changes: [], base: undefined, empty: null }));
+  return chain;
 }
 
 /** What a block does depends on this; not on its comment or on what is inside its mouths. */
@@ -152,6 +194,16 @@ export const wording = (b: BlockNode): string =>
 const sameWording = (a: BlockNode, b: BlockNode): boolean => a === b || wording(a) === wording(b);
 
 const nodeNow = (t: Thread, b: BlockNode): BlockNode | undefined => placesOf(t.actor.def.scripts).get(b.id)?.node;
+/** The block as it is now, or nothing once it is deleted or taken out of the script that ran it. */
+function stillThere(t: Thread, b: BlockNode): BlockNode | undefined {
+  const places = placesOf(t.actor.def.scripts);
+  const place = places.get(b.id);
+  const start = t.blocks[0]!.id;
+  // Put below another start block it is still in use, and so it is when only the first block of its script is gone.
+  const out = place && place.head.id !== start && places.has(start) && !isHatOp(place.head.op);
+  return out ? undefined : place?.node;
+}
+const callsThere = (t: Thread, c: Call | null): boolean => !c || (!!stillThere(t, c.block) && callsThere(t, c.outer));
 
 /** Runs something as if the thread were inside this call. */
 function inside(t: Thread, call: Call | null, act: () => void): void {
@@ -181,38 +233,104 @@ function refresh(t: Thread, call: Call | null): void {
   call.version++;
 }
 
+/** The part of a chain from this change on, if nothing but these blocks has touched the slot since. */
+function since(vm: VM, c: Change): Change[] | null {
+  const { changes } = chainOf(c.slot);
+  const from = changes.indexOf(c);
+  if (from < 0) return null;
+  const rest = changes.slice(from);
+  const whole = rest.every((x, i) => Object.is(x.after, i + 1 < rest.length ? rest[i + 1]!.before : read(vm, c.slot)));
+  return whole ? rest.slice(1) : null;
+}
+/** Puts what later blocks did on top of a new value. */
+function follow(vm: VM, slot: Slot, later: readonly Change[], start: unknown): void {
+  let value = start;
+  for (const c of later) {
+    const by = ADDING.has(c.mark.block.op) ? Number(c.after) - Number(c.before) : NaN;
+    c.before = value;
+    if (Number.isNaN(by)) value = c.after;
+    else {
+      const sum = (Number(value) || 0) + by;
+      value = slot.name === 'direction' ? wrapDirection(sum) : sum;
+    }
+    c.after = value;
+  }
+  write(vm, slot, value);
+}
+
+/** Sets the slot and everything in its chain to one value, when no block is left that did something to it. */
+function level(vm: VM, c: Change, value: unknown): void {
+  for (const x of chainOf(c.slot).changes) x.before = x.after = value;
+  write(vm, c.slot, value);
+}
+
 function again(m: Mark): boolean {
   const { thread: t } = m;
   const { vm } = t;
-  const now = nodeNow(t, m.block);
-  const version = versionOf(m.call);
-  if (now ? !m.gone && version === m.version && sameWording(now, m.block) : m.gone || !WRITING.has(m.block.op)) {
+  const now = callsThere(t, m.call) ? stillThere(t, m.block) : undefined;
+  if (now ? !m.gone && versionOf(m.call) === m.version && sameWording(now, m.block) : m.gone) {
     if (now) m.block = now;
     return false;
   }
   if (now && now.op !== m.block.op) return false;
-  const mine = (s: Mark['slots'][number]) =>
-    s.slot.owner.marks.get(keyOf(s.slot)) === m && Object.is(read(vm, s.slot), s.after);
-  const back = m.slots.filter(mine);
-  if (!back.length) return false;
-  const others = m.slots
-    .filter((s) => !back.includes(s))
-    .map(({ slot }) => ({ slot, value: read(vm, slot), mark: slot.owner.marks.get(keyOf(slot)) }));
-  for (const s of back) write(vm, s.slot, s.before);
+  if (now)
+    for (const c of m.changes) {
+      const chain = chainOf(c.slot);
+      if (chain.empty && since(vm, c)) level(vm, c, chain.empty.value);
+      chain.empty = null;
+    }
+  const old = m.changes.map((c) => ({ c, later: since(vm, c), value: read(vm, c.slot) }));
+  if (!old.some((o) => o.later)) return false;
+  for (const { c, later } of old) if (later) write(vm, c.slot, c.before);
   if (!now) {
-    for (const s of back) s.after = s.before;
+    for (const { c, later } of old)
+      if (later) {
+        c.after = c.before;
+        follow(vm, c.slot, later, c.before);
+      }
     m.gone = true;
+    for (const { c, later } of old) {
+      const chain = chainOf(c.slot);
+      if (!later || !chain.changes.every((x) => x.mark.gone)) continue;
+      chain.empty = { value: read(vm, c.slot) };
+      level(vm, c, chain.base);
+    }
     return true;
   }
+  let fresh: Mark = m;
   inside(t, m.call, () => {
-    const mark = begin(t, now)!;
+    fresh = begin(t, now)!;
     (SETTLE[now.op] ?? COMMANDS[now.op]!)(t, now);
-    end(mark);
   });
-  for (const { slot, value, mark } of others) {
-    write(vm, slot, value);
-    if (mark) slot.owner.marks.set(keyOf(slot), mark);
-  }
+  const same = (a: Slot, b: Slot) => a.owner === b.owner && keyOf(a) === keyOf(b);
+  const done = fresh.changes.map((c) => ({ ...c, mark: m, after: read(vm, c.slot) }));
+  m.changes = done.map((c) => {
+    const o = old.find((x) => same(x.c.slot, c.slot));
+    if (!o) {
+      const chain = chainOf(c.slot);
+      if (!chain.changes.length) chain.base = c.before;
+      chain.changes.push(c);
+      return c;
+    }
+    if (!o.later) {
+      write(vm, c.slot, o.value);
+      return o.c;
+    }
+    const { changes } = chainOf(c.slot);
+    changes[changes.indexOf(o.c)] = c;
+    follow(vm, c.slot, o.later, c.after);
+    return c;
+  });
+  // It now changes something else, such as another variable.
+  for (const { c, later } of old)
+    if (later && !done.some((d) => same(d.slot, c.slot))) {
+      const { changes } = chainOf(c.slot);
+      changes.splice(changes.indexOf(c), 1);
+      follow(vm, c.slot, later, c.before);
+    }
+  m.block = now;
+  m.version = fresh.version;
+  m.gone = false;
   return true;
 }
 
@@ -220,12 +338,19 @@ function again(m: Mark): boolean {
 export function applyEdits(vm: VM, edited: ReadonlySet<string>): boolean {
   const affects = (t: Thread) => !t.loose && !t.actor.dead && edited.has(t.actor.def.id);
   for (const t of vm.threads) if (affects(t)) refresh(t, t.call);
-  const marks = new Set(vm.actors.flatMap((a) => [...a.marks.values()]).filter((m) => affects(m.thread)));
+  const marks = new Set(
+    vm.actors
+      .flatMap((a) => [...a.marks.values()].flatMap((x) => x.changes.map((c) => c.mark)))
+      .filter((m) => affects(m.thread)),
+  );
   let changed = false;
   for (const m of [...marks].sort((a, b) => a.at - b.at)) {
     refresh(m.thread, m.call);
     changed = again(m) || changed;
   }
-  if (changed) vm.redraw();
+  if (changed) {
+    for (const a of vm.actors) vm.audio.update(a);
+    vm.redraw();
+  }
   return changed;
 }

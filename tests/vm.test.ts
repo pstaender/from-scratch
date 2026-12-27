@@ -255,17 +255,18 @@ describe('edits show at once', () => {
   };
   const text = (t: string, more = '0, 0, "Arial", "bold", 40, "#ff0000", "no effect"') => `show_text("${t}", ${more})`;
 
-  it('covers every block that takes a value', async () => {
+  it('covers every block', async () => {
     const { LASTING } = await import('../src/vm/lasting');
     // Read their values while they run, or do something once that cannot be taken back. Think twice before adding one.
     const others = [
       ...['looks_sayfor', 'looks_thinkfor', 'control_wait', 'control_repeat', 'control_repeatuntil', 'sensing_ask'],
       ...['control_if', 'control_ifelse', 'control_waituntil', 'control_stop', 'control_createclone'],
       ...['sound_play', 'sound_playuntildone', 'sound_speak', 'event_broadcast', 'event_broadcastwait'],
+      ...['sound_stopall', 'sensing_resettimer', 'pen_clear', 'pen_stamp'],
       ...['data_show', 'data_hide', 'data_showlist', 'data_hidelist'],
       ...['data_add', 'data_delete', 'data_deleteall', 'data_insert', 'data_replace'],
     ];
-    const open = SPECS.filter((s) => s.shape === 'stack' && Object.values(s.args).some((a) => a.kind !== 'stack'));
+    const open = SPECS.filter((s) => s.shape === 'stack');
     expect(open.map((s) => s.op).filter((op) => !LASTING[op] && !others.includes(op))).toEqual([]);
   });
   it('for text, in every attribute, after the program has ended', () => {
@@ -299,6 +300,70 @@ describe('edits show at once', () => {
     ['set_size(100)\nset_size(80)', 'set_size(50)\nset_size(80)', { size: 80 }],
   ])('%s becomes %s', (before, after, now) => {
     expect(edit(before, after).sprite).toMatchObject(now);
+  });
+  it.each([
+    ['move(10)', 'pass', { x: 0 }],
+    ['move(10)\nmove(20)', 'move(20)', { x: 20 }],
+    ['set_x(10)\nchange_x(5)', 'change_x(5)', { x: 5 }],
+    ['set_x(10)\nchange_x(5)', 'set_x(30)\nchange_x(5)', { x: 35 }],
+    ['set_x(10)\nset_x(70)', 'set_x(70)', { x: 70 }],
+    ['set_x(10)\nset_x(70)', 'set_x(10)', { x: 10 }],
+    ['hide()', 'pass', { visible: true }],
+    ['set_size(100)\nset_size(50)', 'set_size(100)', { size: 100 }],
+    ['turn_right(100)\nturn_right(50)', 'turn_right(50)', { direction: 140 }],
+    ['say("a")\nsay("b")', 'say("a")', { bubble: { text: 'a', think: false } }],
+    ['next_costume()', 'pass', { costume: 0 }],
+    ['if 1 < 2:\n    set_x(9)', 'pass', { x: 0 }],
+    ['for i in range(3):\n    move(10)', 'pass', { x: 0 }],
+    ['for i in range(3):\n    hide()\n    set_y(4)', 'pass', { visible: true, y: 0 }],
+  ])('deleting: %s becomes %s', (before, after, now) => {
+    const { vm, step } = run(flag(before), 10);
+    const old = vm.snapshot();
+    const r = compile(flag(after), old, old.targets[1]!, 'py');
+    if (!r.ok) throw new Error(r.errors[0]!.message);
+    const was = Object.fromEntries(Object.keys(now).map((k) => [k, vm.actors[1]![k as keyof (typeof vm.actors)[1]]]));
+    vm.sync({ ...old, targets: [old.targets[0]!, { ...old.targets[1]!, ...r.patch }] });
+    expect(vm.actors[1]).toMatchObject(now);
+    // Undo brings the same blocks back, and with them what they did.
+    const gone = vm.snapshot();
+    vm.sync({ ...gone, targets: [gone.targets[0]!, { ...gone.targets[1]!, scripts: old.targets[1]!.scripts }] });
+    expect(vm.actors[1]).toMatchObject(was);
+    step(1);
+  });
+  it('and undo brings back what a deleted block did', () => {
+    const { vm, sprite } = run(flag('set_x(10)\nhide()'));
+    const before = vm.snapshot();
+    const without = (n: number) => ({
+      ...before,
+      targets: before.targets.map((t, i) =>
+        i ? { ...t, scripts: t.scripts.map((s) => ({ ...s, blocks: s.blocks.slice(0, n) })) } : t,
+      ),
+    });
+    vm.sync(without(1));
+    expect([sprite.x, sprite.visible]).toEqual([0, true]);
+    vm.sync({
+      ...vm.snapshot(),
+      targets: vm.snapshot().targets.map((t, i) => ({ ...t, scripts: before.targets[i]!.scripts })),
+    });
+    expect([sprite.x, sprite.visible]).toEqual([10, false]);
+    // Taken out of the script, but still lying around.
+    const now = vm.snapshot();
+    vm.sync({
+      ...now,
+      targets: now.targets.map((t, i) => {
+        const [s] = t.scripts;
+        return i && s
+          ? {
+              ...t,
+              scripts: [
+                { ...s, blocks: s.blocks.slice(0, 2) },
+                { ...s, y: 300, blocks: s.blocks.slice(2) },
+              ],
+            }
+          : t;
+      }),
+    });
+    expect([sprite.x, sprite.visible]).toEqual([10, true]);
   });
   it('for variables and effects', () => {
     const { sprite, get } = edit(

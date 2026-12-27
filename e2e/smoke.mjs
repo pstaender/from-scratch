@@ -1091,6 +1091,36 @@ try {
         const dragged = await moving();
         expect(dragged === 'false,false', `after dragging the loop out: ${dragged}`);
       });
+      await step('deleting a block that has run shows at once, and so does undoing it', async () => {
+        await field('x').fill('0');
+        await field('x').press('Enter');
+        await field('Direction').fill('90');
+        await field('Direction').press('Enter');
+        await load('whenFlagClicked(() => {\n  setX(40);\n  turnRight(30);\n  changeX(5);\n});\n');
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        const now = async () => `${await field('x').inputValue()} ${await field('Direction').inputValue()}`;
+        await until(async () => (await now()) === '45 120', now);
+        const undo = () => page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await pick('turn');
+        await page.keyboard.press('Delete');
+        await until(async () => (await now()) === '45 90', now);
+        await undo();
+        await until(async () => (await now()) === '45 120', now);
+        await page.waitForTimeout(400);
+        await pick('set x');
+        await page.keyboard.press('Delete');
+        await until(async () => (await now()) === '5 120', now);
+        await undo();
+        await until(async () => (await now()) === '45 120', now);
+        await page.waitForTimeout(400);
+        // Dragged out of the script it no longer counts either.
+        const b = await blocks('turn').last().boundingBox();
+        await page.mouse.move(b.x + 10, b.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(b.x + 220, b.y + 250, { steps: 8 });
+        await page.mouse.up();
+        await until(async () => (await now()) === '45 90', now);
+      });
       await step('a click selects one block, with or without modifier keys', async () => {
         for (const modifier of [undefined, 'Alt', 'Shift']) {
           await load(STACK);
