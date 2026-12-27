@@ -31,6 +31,7 @@ const STATIC: Partial<Record<MenuId, readonly string[]>> = {
   // What to use where one is missing: src/vm/fonts.ts.
   font: ['Arial', 'Verdana', 'Trebuchet MS', 'Times New Roman', 'Georgia', 'Courier New', 'Comic Sans MS', 'Impact'],
   textStyle: ['regular', 'bold', 'italic', 'strikethrough'],
+  textAlign: ['left', 'center', 'right'],
   textEffect: ['no effect', 'drop shadow', 'white border'],
 };
 

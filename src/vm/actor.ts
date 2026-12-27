@@ -31,6 +31,8 @@ export interface ShownText {
   y: number;
   size: number;
   color: string;
+  /** Where x is in each line: at its start, middle or end. */
+  align: 'left' | 'center' | 'right';
   effect: string;
 }
 

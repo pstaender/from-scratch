@@ -228,7 +228,8 @@ if 9 in bag:
 });
 
 describe('show text', () => {
-  const show = (text: string) => `show_text("${text}", 10, -20, "Arial", "bold", 40, "#ff0000", "white border")`;
+  const show = (text: string) =>
+    `show_text("${text}", 10, -20, "Arial", "bold", 40, "#ff0000", "center", "white border")`;
   it('stays when the program stops and goes at the next start', () => {
     const { vm, sprite } = run(flag(show('Hi')));
     expect(sprite.text).toMatchObject({ text: 'Hi', x: 10, y: -20, style: 'bold', size: 40, color: 'rgb(255 0 0)' });
@@ -256,7 +257,8 @@ describe('edits show at once', () => {
     to(after);
     return { ...r, to };
   };
-  const text = (t: string, more = '0, 0, "Arial", "bold", 40, "#ff0000", "no effect"') => `show_text("${t}", ${more})`;
+  const text = (t: string, more = '0, 0, "Arial", "bold", 40, "#ff0000", "center", "no effect"') =>
+    `show_text("${t}", ${more})`;
 
   it('covers every block', async () => {
     const { LASTING } = await import('../src/vm/lasting');
@@ -275,12 +277,12 @@ describe('edits show at once', () => {
   it('for text, in every attribute, after the program has ended', () => {
     const { vm, sprite, to } = edit(
       text('Hi'),
-      text('Ho', '30, 40, "Georgia", "italic", 50, "#00ff00", "drop shadow"'),
+      text('Ho', '30, 40, "Georgia", "italic", 50, "#00ff00", "right", "drop shadow"'),
     );
     expect(vm.running).toBe(false);
     expect(sprite.text).toEqual({
       ...{ text: 'Ho', x: 30, y: 40, font: 'Georgia', style: 'italic', size: 50 },
-      ...{ color: 'rgb(0 255 0)', effect: 'drop shadow' },
+      ...{ color: 'rgb(0 255 0)', align: 'right', effect: 'drop shadow' },
     });
     to('pass');
     expect(sprite.text).toBeNull();
@@ -408,7 +410,7 @@ describe('edits show at once', () => {
   });
   it('through the inputs of a custom block', () => {
     const code = (word: string) =>
-      `def shout(word):\n    show_text(word, 0, 0, "Arial", "bold", 40, "#ff0000", "no effect")\n\n${flag(`shout("${word}")`)}`;
+      `def shout(word):\n    show_text(word, 0, 0, "Arial", "bold", 40, "#ff0000", "center", "no effect")\n\n${flag(`shout("${word}")`)}`;
     expect(edit(code('one'), code('two')).sprite.text?.text).toBe('two');
   });
 });

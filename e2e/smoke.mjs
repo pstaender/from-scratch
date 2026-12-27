@@ -1344,25 +1344,43 @@ try {
       });
       await step('writes on the stage, also for a hidden sprite and after the program', async () => {
         await view('JavaScript');
-        await run('showText("Game over", 0, 0, "Impact", "regular", 60, "#ff0000", "drop shadow");');
+        await run('showText("Game over", 0, 0, "Impact", "regular", 60, "#ff0000", "center", "drop shadow");');
         await until(async () => (await count(RED)) > 3000, async () => `${await count(RED)} red pixels`);
         await page.waitForTimeout(300);
         expect((await count(RED)) > 3000, 'gone after the program');
         await shot('71-text-shadow');
       });
       await step('has styles, a border and several lines', async () => {
-        await run('show();\n  setSize(300);\n  showText("A longer text that needs more than one line", 0, 0, "Georgia", "strikethrough", 48, "#ff0000", "white border");');
+        await run('show();\n  setSize(300);\n  showText("A longer text that needs more than one line", 0, 0, "Georgia", "strikethrough", 48, "#ff0000", "center", "white border");');
         await page.waitForTimeout(500);
         expect((await count(RED)) > 3000, 'no text');
         await shot('72-text-border');
       });
+      await step('is aligned to x: it starts there, is centered on it or ends there', async () => {
+        const edges = () => page.locator('.stage canvas').first().evaluate((c) => {
+          const { width: w, height: h } = c;
+          const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+          let [min, max] = [Infinity, -Infinity];
+          for (let i = 0; i < d.length; i += 4) if (d[i] > 243 && d[i + 1] < 12 && d[i + 2] < 12) { const x = (i / 4) % w; min = Math.min(min, x); max = Math.max(max, x); }
+          return [min, max].map((x) => Math.round((x / w) * 480 - 240));
+        });
+        const near = (a, b) => Math.abs(a - b) <= 8;
+        for (const [align, fits] of [['left', ([a, b]) => near(a, 20) && b > 80], ['right', ([a, b]) => near(b, 20) && a < -40], ['center', ([a, b]) => near((a + b) / 2, 20)]]) {
+          // Struck through, as the bar has to follow.
+          await run(`showText("Hello Hi", 20, 0, "Arial", "strikethrough", 60, "#ff0000", "${align}", "no effect");`);
+          await until(async () => fits(await edges()), async () => `${align}: ${await edges()}`);
+        }
+        await run('showText("A longer text that needs more than one line", 200, 0, "Arial", "bold", 40, "#ff0000", "right", "no effect");');
+        await page.waitForTimeout(500);
+        await shot('75-text-right');
+      });
       await step('an empty text removes it', async () => {
-        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");\n  wait(0.5);\n  showText("", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");');
+        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "center", "no effect");\n  wait(0.5);\n  showText("", 0, 0, "Arial", "bold", 80, "#ff0000", "center", "no effect");');
         await until(async () => (await count(RED)) > 1000, 'no text');
         await until(async () => (await count(RED)) === 0, 'still there');
       });
       await step('becomes blocks', async () => {
-        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");');
+        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "center", "no effect");');
         await until(async () => (await count(RED)) > 1000, 'no text');
         await view('Blocks');
         await page.waitForTimeout(500);

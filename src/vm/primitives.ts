@@ -1,7 +1,7 @@
 import { OTHER_SCRIPTS, PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type BlockNode, type RotationStyle, type Scalar } from '../model/types';
 import type { Gender, Language } from '../speech/voices';
-import type { EffectName } from './actor';
+import type { EffectName, ShownText } from './actor';
 import {
   clamp,
   compare,
@@ -454,6 +454,7 @@ export const COMMANDS: Record<string, Command> = {
           style: t.field(b, 'STYLE'),
           size: clamp(t.num(b, 'SIZE'), 1, 1000),
           color: `rgb(${parseColor(t.value(b, 'COLOR')).join(' ')})`,
+          align: t.field(b, 'ALIGN') as ShownText['align'],
           effect: t.field(b, 'EFFECT'),
         }
       : null;

@@ -37,6 +37,7 @@ export type MenuId =
   | 'penParam'
   | 'font'
   | 'textStyle'
+  | 'textAlign'
   | 'textEffect';
 
 export type Arg =
@@ -394,7 +395,7 @@ def(
   'stack',
   'text_show',
   'showText',
-  'show text {TEXT} at x: {X} y: {Y}\nwith font {FONT} in {STYLE}\nwith size {SIZE} in color {COLOR}\nwith {EFFECT}',
+  'show text {TEXT} at x: {X} y: {Y}\nwith font {FONT} in {STYLE}\nwith size {SIZE} in color {COLOR}\naligned {ALIGN} with {EFFECT}',
   {
     TEXT: s('Hello!'),
     X: n(0),
@@ -403,6 +404,7 @@ def(
     STYLE: f('textStyle', 'regular'),
     SIZE: n(40),
     COLOR: c('#029ae5'),
+    ALIGN: f('textAlign', 'center'),
     EFFECT: f('textEffect', 'no effect'),
   },
 );

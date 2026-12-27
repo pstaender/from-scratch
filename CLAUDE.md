@@ -74,7 +74,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - No network requests at run time, with one exception: the first use of a voice downloads it from our own site (`src/speech/voices.ts`), which the stage shows with progress and a cancel button (`VoiceStatus`). It then stays in a cache of its own, which the service worker leaves alone. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
 - The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource. "show text" bundles none: it offers common system fonts with fallbacks (`font` in `menus.ts`, `src/vm/fonts.ts`).
-- "show text" writes in front of everything, at its own x and y, also while the sprite is hidden. Each sprite and the stage has one text. An empty text removes it; it stays when the program stops and goes at the next green flag. In `.sb3` files it becomes "say".
+- "show text" writes in front of everything, at its own x and y ("aligned" says whether x is the start, the middle or the end of the lines), also while the sprite is hidden. Each sprite and the stage has one text. An empty text removes it; it stays when the program stops and goes at the next green flag. In `.sb3` files it becomes "say".
 - TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with the logo's blue for the top bar (`--bar`) and its orange as the accent (`--accent`); otherwise only blocks and the green flag are colourful.

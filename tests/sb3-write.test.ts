@@ -126,7 +126,7 @@ describe('.sb3 export', () => {
   });
   it('writes shown text as a speech bubble', async () => {
     const p = newProject('Text');
-    const fields = { FONT: 'Arial', STYLE: 'bold', EFFECT: 'no effect' };
+    const fields = { FONT: 'Arial', STYLE: 'bold', ALIGN: 'center', EFFECT: 'no effect' };
     const inputs = { TEXT: 'Hi', SIZE: '40', COLOR: '#ff0000' };
     for (const t of p.targets) t.scripts = [{ x: 40, y: 40, blocks: [{ id: 'a', op: 'text_show', fields, inputs }] }];
     const { project: back, warnings } = await again(p);

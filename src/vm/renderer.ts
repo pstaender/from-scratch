@@ -167,10 +167,10 @@ export class Renderer {
     });
   }
 
-  private drawText(ctx: Ctx, { text, x: left, y: up, font, style, size, color, effect }: ShownText): void {
+  private drawText(ctx: Ctx, { text, x: left, y: up, font, style, size, color, align, effect }: ShownText): void {
     ctx.save();
     ctx.font = cssFont(font, style, size);
-    ctx.textAlign = 'center';
+    ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     const lines = wrap(ctx, text.slice(0, 1000), STAGE_W - 16).map((l) => l.trimEnd());
@@ -183,7 +183,7 @@ export class Renderer {
         else ctx.fillText(l, x, at);
         if (style !== 'strikethrough') return;
         const w = ctx.measureText(l).width;
-        const bar = [x - w / 2, at - size * 0.03, w, size * 0.07] as const;
+        const bar = [x - w * { left: 0, center: 0.5, right: 1 }[align], at - size * 0.03, w, size * 0.07] as const;
         if (outline) ctx.strokeRect(...bar);
         else ctx.fillRect(...bar);
       });
