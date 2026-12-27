@@ -1,4 +1,5 @@
 import { uid, type BlockNode, type Note, type Project, type Script, type Target } from '../model/types';
+import { keepIds } from '../model/ids';
 import { lower } from './lower';
 import { parseJs } from './parse-js';
 import { parsePy } from './parse-py';
@@ -44,10 +45,12 @@ export function compile(source: string, project: Project, target: Target, lang: 
       ...(target.notes[i] ?? { id: uid(), x: 420, y: 40 + i * 180, width: 220, height: 140 }),
       text,
     }));
+    const scripts = place(out.scripts, target.scripts);
+    keepIds(target.scripts, scripts);
     return {
       ok: true,
       patch: {
-        scripts: place(out.scripts, target.scripts),
+        scripts,
         notes,
         variables: out.variables,
         lists: out.lists,

@@ -15,6 +15,7 @@ import {
   type BlockSpec,
   type MenuId,
 } from '../spec';
+import { selectWholeStacks } from './selection';
 import { FieldData, FieldMenu, FieldNumberText } from './fields';
 
 export const SLOT_NUM = 'slot_num';
@@ -242,6 +243,7 @@ export function defineBlocks(): void {
   if (done) return;
   done = true;
   registerContinuousToolbox();
+  selectWholeStacks();
   Blockly.registry.register(Blockly.registry.Type.FLYOUTS_VERTICAL_TOOLBOX, 'FixedScaleFlyout', FixedScaleFlyout, true);
   Blockly.icons.registry.unregister(Blockly.icons.IconType.COMMENT.toString());
   Blockly.icons.registry.register(Blockly.icons.IconType.COMMENT, NoteIcon);

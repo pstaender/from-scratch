@@ -249,6 +249,104 @@ try {
         await goOffline(false);
       });
     }),
+    suite('editing blocks', async ({ page, step, until, shot, view, text, type, field }) => {
+      const mod = 'ControlOrMeta';
+      const on = (kind) => page.locator(`.blocklySvg > g .blocklyBlockCanvas .${kind}`);
+      const blocks = (kind) => page.locator('.blocklySvg > g .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow)', kind ? { hasText: kind } : {});
+      const load = async (code) => {
+        await view('JavaScript');
+        await type(code);
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        await view('Blocks');
+        await page.waitForTimeout(400);
+      };
+      const code = async () => {
+        await view('JavaScript');
+        const now = await text();
+        await view('Blocks');
+        await page.waitForTimeout(400);
+        return now;
+      };
+      // Clicking a block also runs its script, so these only turn the sprite.
+      const STACK = 'whenKeyPressed("a", () => {\n  turnRight(1);\n  turnLeft(2);\n  setSize(100);\n});\n';
+      const pick = async (kind, modifiers = []) => {
+        const b = await blocks(kind).last().boundingBox();
+        for (const m of modifiers) await page.keyboard.down(m);
+        await page.mouse.click(b.x + 10, b.y + 12);
+        for (const m of modifiers) await page.keyboard.up(m);
+        await page.waitForTimeout(150);
+      };
+      const outlined = () => page.evaluate(() => [...document.querySelectorAll('.blocklySvg > g .blocklyBlockCanvas .blocklyDraggable:not(.blocklyShadow) > .blocklyPath:not(.blocklyPathSelected)')].filter((p) => getComputedStyle(p).stroke === 'rgb(255, 229, 0)').length);
+      await step('typing into a block changes the running program', async () => {
+        await load('whenFlagClicked(() => {\n  while (true) {\n    setX(5);\n  }\n});\n');
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        await until(async () => (await field('x').inputValue()) === '5', () => field('x').inputValue());
+        const b = await on('slot_num').first().boundingBox();
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        await page.locator('.blocklyHtmlInput').fill('77');
+        // Not confirmed with Enter yet.
+        await until(async () => (await field('x').inputValue()) === '77', async () => `x is ${await field('x').inputValue()}`);
+        await page.keyboard.press('Enter');
+        expect(await page.locator('.halt.active').count(), 'the program stopped');
+      });
+      await step('so does editing the code', async () => {
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  while (true) {\n    setX(5);\n    setY(33);\n  }\n});\n');
+        await until(async () => (await field('y').inputValue()) === '33' && (await field('x').inputValue()) === '5', async () => `y is ${await field('y').inputValue()}`);
+        await page.getByRole('button', { name: 'Stop all' }).click();
+      });
+      await step('a selected block takes the ones below along', async () => {
+        await load(STACK);
+        await pick('turn');
+        await pick('turn');
+        await shot('25-whole-stack');
+        const n = await outlined();
+        expect(n === 1, `${n} attached blocks outlined below the second turn`);
+        await page.keyboard.press('Delete');
+        await until(async () => (await blocks().count()) === 2, async () => `${await blocks().count()} blocks left`);
+        // Blockly records changes for undo a moment later.
+        await page.waitForTimeout(100);
+        await page.keyboard.press(`${mod}+z`);
+        await until(async () => (await blocks().count()) === 4, 'undo did not bring them back');
+      });
+      await step('copies the whole stack', async () => {
+        await pick('when');
+        await page.keyboard.press(`${mod}+c`);
+        await page.keyboard.press(`${mod}+v`);
+        await until(async () => (await blocks().count()) === 8, async () => `${await blocks().count()} blocks`);
+      });
+      await step('with Option it is only the one block', async () => {
+        await load(STACK);
+        await pick('set size');
+        await pick('turn', ['Alt']);
+        expect((await outlined()) === 0, 'others outlined');
+        await shot('26-single-block');
+        await page.keyboard.press('Delete');
+        await until(async () => (await blocks().count()) === 3, async () => `${await blocks().count()} blocks left`);
+        const now = await code();
+        expect(now.includes('setSize(100)') && now.includes('turnRight(1)') && !now.includes('turnLeft'), now);
+      });
+      await step('dragging: whole stack, or one block with Option', async () => {
+        const drag = async (kind, modifier) => {
+          const b = await blocks(kind).last().boundingBox();
+          if (modifier) await page.keyboard.down(modifier);
+          await page.mouse.move(b.x + 10, b.y + 12);
+          await page.mouse.down();
+          await page.mouse.move(b.x + 200, b.y + 160, { steps: 8 });
+          await page.mouse.up();
+          if (modifier) await page.keyboard.up(modifier);
+          await page.waitForTimeout(300);
+        };
+        await load(STACK);
+        await drag('turn', 'Alt');
+        const one = await code();
+        expect(/turnRight\(1\);\n  setSize\(100\);\n\}\);\n\nturnLeft\(2\);\n?$/.test(one), one);
+        await load(STACK);
+        await drag('turn');
+        const all = await code();
+        expect(/turnRight\(1\);\n\}\);\n\nturnLeft\(2\);\nsetSize\(100\);\n?$/.test(all), all);
+      });
+    }),
     suite('blocks', async ({ page, step, until, shot, view, text, field }) => {
       const palette = (name) => page.locator('.blocklyToolboxCategory', { hasText: name }).click();
       const drag = async (from, x, y) => {

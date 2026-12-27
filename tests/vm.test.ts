@@ -145,4 +145,56 @@ if 9 in bag:
     expect([sprite.x, sprite.y, get('score')]).toEqual([42, 7, '5']);
     expect(vm.snapshot().targets[1]).toMatchObject({ x: 42, y: 7 });
   });
+
+  describe('edits during a run', () => {
+    /** Starts one version, swaps in another one, and lets that go on. */
+    const edit = (before: string, after: string, frames = 5) => {
+      const r = run(before, 3);
+      const p = r.vm.project;
+      const c = compile(after, p, p.targets[1]!, 'py');
+      if (!c.ok) throw new Error(c.errors[0]!.message);
+      r.vm.sync({ ...p, targets: p.targets.map((t, i) => (i === 1 ? { ...t, ...c.patch } : t)) });
+      const { x, y } = r.sprite;
+      r.step(frames);
+      return { ...r, dx: r.sprite.x - x, dy: r.sprite.y - y };
+    };
+    it('uses new values in a running loop', () => {
+      const { dx, dy } = edit(flag('while True:\n    change_x(1)'), flag('while True:\n    change_x(-3)'));
+      expect([dx, dy]).toEqual([-15, 0]);
+    });
+    it('runs blocks that were added and skips removed ones', () => {
+      expect(
+        edit(flag('while True:\n    change_x(1)'), flag('while True:\n    change_x(1)\n    change_y(2)')),
+      ).toMatchObject({ dx: 5, dy: 10 });
+      expect(
+        edit(flag('while True:\n    change_x(1)\n    change_y(2)'), flag('while True:\n    change_y(2)')),
+      ).toMatchObject({ dx: 0, dy: 10 });
+      expect(edit(flag('while True:\n    pass'), flag('while True:\n    change_y(1)'))).toMatchObject({ dy: 5 });
+    });
+    it('goes on behind a waiting block', () => {
+      const { dx } = edit(flag('wait(0.2)'), flag('wait(0.2)\nchange_x(50)'), 10);
+      expect(dx).toBe(50);
+    });
+    it('looks at changed conditions', () => {
+      const { get } = edit(flag('n = 0\nwait_until(n > 5)\nn = 9'), flag('n = 0\nwait_until(n < 5)\nn = 9'));
+      expect(get('n')).toBe('9');
+    });
+    it('ends a loop that was deleted, and goes on after it', () => {
+      const { dx, dy, vm } = edit(flag('for _ in range(1000):\n    change_x(1)\nhide()'), flag('change_y(5)\nhide()'));
+      expect(dx).toBeLessThanOrEqual(1);
+      expect(dy).toBe(0);
+      expect(vm.running).toBe(false);
+    });
+    it('follows custom blocks', () => {
+      const code = (n: number) => `${flag('while True:\n    hop(1)')}\ndef hop(n):\n    change_y(${n})\n`;
+      expect(edit(code(1), code(4)).dy).toBe(20);
+    });
+    it('reaches clones', () => {
+      const code = (n: number) =>
+        `${flag('create_clone_of("myself")')}\n@when_i_start_as_clone\ndef c():\n    while True:\n        change_x(${n})\n`;
+      const r = edit(code(1), code(10));
+      const clone = r.vm.actors.find((a) => a.isClone)!;
+      expect(clone.x).toBeGreaterThanOrEqual(50);
+    });
+  });
 });

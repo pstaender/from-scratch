@@ -1,7 +1,8 @@
 import { PROC_DEF, isReporterOp } from '../blocks/spec';
-import { type BlockNode, type Project, type Scalar, type Target } from '../model/types';
+import { type BlockNode, type Project, type Scalar, type Script, type Target } from '../model/types';
 import { Actor, LIVE_PROPS, noEffects } from './actor';
 import { AudioEngine } from './audio';
+import { placesOf } from './places';
 import { COMMANDS, REPORTERS } from './primitives';
 import { Renderer } from './renderer';
 import { toBool, toNum, toStr } from './values';
@@ -26,14 +27,32 @@ export class Thread {
   done = false;
   waiting = false;
   run!: Run;
+  /** The scripts as they were at the start. As long as they are the same, there is nothing to look up. */
+  private readonly origin: readonly Script[];
+  /** Not part of the sprite's scripts, such as a block clicked in the palette. */
+  private readonly loose: boolean;
   constructor(
     readonly vm: VM,
     readonly actor: Actor,
     readonly blocks: readonly BlockNode[],
-  ) {}
+  ) {
+    this.origin = actor.def.scripts;
+    this.loose = !blocks[0] || !placesOf(this.origin).has(blocks[0].id);
+  }
+
+  /** The block as it is now: edits count at once, also in the middle of a run. */
+  latest(b: BlockNode): BlockNode {
+    const { scripts } = this.actor.def;
+    return scripts === this.origin || this.loose ? b : (placesOf(scripts).get(b.id)?.node ?? b);
+  }
+  /** False once the block has been deleted, which ends its loop. */
+  exists(b: BlockNode): boolean {
+    const { scripts } = this.actor.def;
+    return scripts === this.origin || this.loose || placesOf(scripts).has(b.id);
+  }
 
   value(b: BlockNode, name: string): Scalar {
-    const v = b.inputs?.[name];
+    const v = this.latest(b).inputs?.[name];
     if (v === null || v === undefined) return '';
     if (typeof v === 'string') return v;
     return this.report(v);
@@ -48,17 +67,36 @@ export class Thread {
     return toBool(this.value(b, name));
   }
   field(b: BlockNode, name: string): string {
-    return b.fields?.[name] ?? '';
+    return this.latest(b).fields?.[name] ?? '';
   }
   report(b: BlockNode): Scalar {
     return REPORTERS[b.op]?.(this, b) ?? '';
   }
 
-  *stack(blocks: readonly BlockNode[] | undefined): Run {
+  /** Runs the blocks in one mouth of a C-shaped block. */
+  mouth(b: BlockNode, name: string): Run {
+    return this.stack(this.latest(b).stacks?.[name]);
+  }
+  *stack(blocks: readonly BlockNode[] | undefined, from = 0): Run {
     if (!blocks) return;
-    for (const b of blocks) {
+    let list = blocks;
+    let seen = this.actor.def.scripts;
+    for (let i = from; i < list.length; i++) {
+      const b = list[i]!;
       const run = COMMANDS[b.op]?.(this, b);
       if (run) yield* run;
+      const { scripts } = this.actor.def;
+      if (scripts === seen || this.loose) continue;
+      // The scripts were edited meanwhile: go on after this block, or after a deleted one with what is left.
+      const now = placesOf(scripts);
+      const home = placesOf(seen).get(b.id)?.home;
+      const stayed = (x: BlockNode) => now.get(x.id)?.home === home;
+      const here = stayed(b) ? b : list.slice(i + 1).find(stayed);
+      if (!here) return;
+      const place = now.get(here.id)!;
+      list = place.list;
+      i = here === b ? place.index : place.index - 1;
+      seen = scripts;
     }
   }
 

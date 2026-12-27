@@ -462,6 +462,11 @@ main {
     stroke-linejoin: round;
   }
 }
+/* Everything attached to the selected block is selected with it, unless only the one block was picked. */
+.blockly-host:not(.fsSingle) .blocklySelected .blocklyDraggable:not(.blocklyShadow) > .blocklyPath {
+  stroke: #ffe500;
+  stroke-width: 2.5;
+}
 .fsRunning > .blocklyPath {
   filter: drop-shadow(0 0 5px #ffb300) drop-shadow(0 0 2px #ffb300);
 }

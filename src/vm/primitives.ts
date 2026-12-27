@@ -264,25 +264,25 @@ export const COMMANDS: Record<string, Command> = {
   // Control
   control_wait: (t, b) => t.sleep(t.num(b, 'DURATION') * 1000),
   *control_repeat(t, b) {
-    for (let n = Math.round(t.num(b, 'TIMES')); n > 0; n--) {
-      yield* t.stack(b.stacks?.SUBSTACK);
+    for (let n = Math.round(t.num(b, 'TIMES')); n > 0 && t.exists(b); n--) {
+      yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
   },
   *control_forever(t, b) {
-    for (;;) {
-      yield* t.stack(b.stacks?.SUBSTACK);
+    while (t.exists(b)) {
+      yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
   },
-  control_if: (t, b) => (t.bool(b, 'CONDITION') ? t.stack(b.stacks?.SUBSTACK) : undefined),
-  control_ifelse: (t, b) => t.stack(t.bool(b, 'CONDITION') ? b.stacks?.SUBSTACK : b.stacks?.SUBSTACK2),
+  control_if: (t, b) => (t.bool(b, 'CONDITION') ? t.mouth(b, 'SUBSTACK') : undefined),
+  control_ifelse: (t, b) => t.mouth(b, t.bool(b, 'CONDITION') ? 'SUBSTACK' : 'SUBSTACK2'),
   *control_waituntil(t, b): Run {
-    while (!t.bool(b, 'CONDITION')) yield 'wait';
+    while (t.exists(b) && !t.bool(b, 'CONDITION')) yield 'wait';
   },
   *control_repeatuntil(t, b) {
-    while (!t.bool(b, 'CONDITION')) {
-      yield* t.stack(b.stacks?.SUBSTACK);
+    while (t.exists(b) && !t.bool(b, 'CONDITION')) {
+      yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
   },
@@ -391,7 +391,7 @@ export const COMMANDS: Record<string, Command> = {
     try {
       // Give endless recursion a chance to be stopped.
       if (t.inProcedure > 100) yield* t.loop();
-      yield* t.stack(script.blocks.slice(1));
+      yield* t.stack(script.blocks, 1);
     } catch (e) {
       if (!(e instanceof StopProcedure)) throw e;
     } finally {

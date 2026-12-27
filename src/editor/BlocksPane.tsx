@@ -28,6 +28,7 @@ import {
   useTarget,
   vm,
 } from '../store/store';
+import { listenForSingle } from '../blocks/blockly/selection';
 import { openDialog } from '../ui/dialogs';
 import { editing } from '../ui/keys';
 
@@ -221,6 +222,7 @@ export function BlocksPane() {
       for (const b of ws.getTopBlocks(false)) b.getSvgRoot().classList.toggle('fsRunning', running.has(b.id));
     };
     const offThreads = vm.on('threads', glow);
+    const offSingle = listenForSingle(host.current!);
     const offPinch = listenForPinch(host.current!, ws);
     const offSettle = onSettle(() => timer && save());
     const resize = new ResizeObserver(() => Blockly.svgResize(ws));
@@ -230,6 +232,7 @@ export function BlocksPane() {
       offThreads();
       offSettle();
       offPinch();
+      offSingle();
       resize.disconnect();
       wsRef.current = null;
       own.current = null;
