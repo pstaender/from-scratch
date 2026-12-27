@@ -3,6 +3,8 @@ import { STAGE_H, STAGE_W, uid, type Costume, type Project, type Sound } from '.
 import { importSb3, type Measure } from '../store/sb3';
 import { writeSb3 } from '../store/sb3-write';
 import { audioContext } from '../vm/audio';
+import { toBitmap } from '../paint/BitmapEditor';
+import { filling, sizesOf } from '../paint/placing';
 import { costumeUrl } from '../vm/images';
 import { encodeWav } from '../sound/wav';
 
@@ -58,32 +60,41 @@ export function cleanSvg(source: string): string {
   return new XMLSerializer().serializeToString(doc);
 }
 
-export async function readCostume(file: File): Promise<Costume> {
+/** Gives a drawing another size, without touching what is in it. */
+export function resizeSvg(c: Pick<Costume, 'data' | 'width' | 'height'>, width: number, height: number): string {
+  const doc = new DOMParser().parseFromString(c.data, 'image/svg+xml');
+  const root = doc.documentElement;
+  if (!root.hasAttribute('viewBox')) root.setAttribute('viewBox', `0 0 ${c.width} ${c.height}`);
+  root.setAttribute('width', String(width));
+  root.setAttribute('height', String(height));
+  return new XMLSerializer().serializeToString(doc);
+}
+
+/** Backdrops fill the stage; what sticks out can be moved into view later. */
+export async function readCostume(file: File, isBackdrop = false): Promise<Costume> {
   const name = stem(file.name);
   if (file.type === 'image/svg+xml' || file.name.endsWith('.svg')) {
     const data = cleanSvg(await file.text());
     const { width, height } = await measure(data, 'svg');
+    if (isBackdrop) {
+      const sizes = sizesOf(filling(width, height));
+      const filled = resizeSvg({ data, width, height }, sizes.width, sizes.height);
+      return { id: uid(), name, format: 'svg', data: filled, ...sizes };
+    }
     return { id: uid(), name, format: 'svg', data, width, height, cx: width / 2, cy: height / 2 };
   }
   // Photos are far larger than the stage; keep two pixels per stage unit.
   const bitmap = await createImageBitmap(file);
-  const fit = Math.min(1, (STAGE_W * 2) / bitmap.width, (STAGE_H * 2) / bitmap.height);
+  const [across, down] = [(STAGE_W * 2) / bitmap.width, (STAGE_H * 2) / bitmap.height];
+  const fit = Math.min(1, isBackdrop ? Math.max(across, down) : Math.min(across, down));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * fit));
   canvas.height = Math.max(1, Math.round(bitmap.height * fit));
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const width = canvas.width / 2;
   const height = canvas.height / 2;
-  return {
-    id: uid(),
-    name,
-    format: 'png',
-    data: canvas.toDataURL('image/png'),
-    width,
-    height,
-    cx: width / 2,
-    cy: height / 2,
-  };
+  const sizes = isBackdrop ? sizesOf(filling(width, height)) : { width, height, cx: width / 2, cy: height / 2 };
+  return { id: uid(), name, format: 'png', data: canvas.toDataURL('image/png'), ...sizes };
 }
 
 export async function readSound(file: File): Promise<Sound> {
@@ -108,8 +119,19 @@ export const makeSound = async (name: string, samples: Float32Array, rate: numbe
 const FORMAT = 'from-scratch-project';
 
 const fileName = (p: Project): string => p.name.replace(/[\\/:*?"<>|]/g, '_') || 'project';
-export const exportSb3File = async (p: Project): Promise<void> =>
-  download(`${fileName(p)}.sb3`, await writeSb3(p, measure), 'application/x.scratch.sb3');
+/** Scratch only knows pictures with a whole number of pixels per stage unit, so scaled backdrops are redrawn. */
+async function wholePixels(c: Costume): Promise<Costume> {
+  if (c.format === 'svg') return c;
+  const ratio = (await measure(c.data, 'png')).width / c.width;
+  const whole = Math.round(ratio);
+  return whole >= 1 && Math.abs(ratio - whole) < 0.01 ? c : { ...c, ...(await toBitmap(c, costumeUrl(c))) };
+}
+export async function exportSb3File(p: Project): Promise<void> {
+  const [stage, ...sprites] = p.targets;
+  const costumes = await Promise.all(stage!.costumes.map(wholePixels));
+  const bytes = await writeSb3({ ...p, targets: [{ ...stage!, costumes }, ...sprites] }, measure);
+  download(`${fileName(p)}.sb3`, bytes, 'application/x.scratch.sb3');
+}
 
 export function exportProject(p: Project): void {
   download(`${fileName(p)}.fscratch`, JSON.stringify({ format: FORMAT, version: 1, project: p }), 'application/json');

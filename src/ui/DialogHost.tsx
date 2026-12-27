@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import { CATEGORIES } from '../blocks/palette';
+import { AdjustDialog, ColorBackdropDialog } from '../paint/BackdropDialogs';
 import { applyProc } from '../model/procs';
 import { uid, uniqueName, type ProcDef, type ProcPart, type Project } from '../model/types';
 import { deleteProject, listProjects } from '../store/db';
@@ -291,6 +292,10 @@ export function Dialogs() {
       return <NewDialog />;
     case 'settings':
       return <SettingsDialog />;
+    case 'color':
+      return <ColorBackdropDialog />;
+    case 'adjust':
+      return <AdjustDialog key={d.id} id={d.id} />;
     case 'projects':
       return <ProjectsDialog />;
     case 'library':

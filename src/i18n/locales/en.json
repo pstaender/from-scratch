@@ -241,7 +241,21 @@
     "Collection": "Collection",
     "Default": "Default",
     "All": "All",
-    "\"{{name}}\" could not be loaded.": "\"{{name}}\" could not be loaded."
+    "\"{{name}}\" could not be loaded.": "\"{{name}}\" could not be loaded.",
+    "Color or gradient": "Color or gradient",
+    "Plain color": "Plain color",
+    "Gradient": "Gradient",
+    "Second color": "Second color",
+    "Top to bottom": "Top to bottom",
+    "Left to right": "Left to right",
+    "Diagonal": "Diagonal",
+    "From the center": "From the center",
+    "Add": "Add",
+    "Size and position": "Size and position",
+    "Drag the picture or use the arrow keys to move it.": "Drag the picture or use the arrow keys to move it.",
+    "Fill the stage": "Fill the stage",
+    "Show the whole picture": "Show the whole picture",
+    "Center": "Center"
   },
   "blocks": {
     "Motion": "Motion",

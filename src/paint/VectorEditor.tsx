@@ -13,7 +13,9 @@ import {
   ToolColumn,
   UndoButtons,
   usePaintStyle,
+  samePicture,
   useShortcuts,
+  type Picture,
   type EditorProps,
   type PaintStyle,
 } from './shared';
@@ -531,7 +533,7 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const board = useRef<Board | null>(null);
-  const known = useRef('');
+  const known = useRef<Picture | null>(null);
   const [tool, setTool] = useState<Tool>('select');
   const [style, setStyle] = usePaintStyle();
   const [zoom, setZoom] = useState(1);
@@ -544,7 +546,7 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
     board.current = b;
     b.onCommit = () => {
       const p = b.toPicture();
-      known.current = p.data;
+      known.current = p;
       change.current(p);
     };
     b.onSelect = () => redraw((n) => n + 1);
@@ -561,10 +563,10 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
     return () => watch.disconnect();
   }, [zoom]);
   useEffect(() => {
-    if (known.current === costume.data) return;
-    known.current = costume.data;
+    if (samePicture(known.current, costume)) return;
+    known.current = costume;
     board.current!.load(costume.data, costume.cx, costume.cy);
-  }, [costume.data]);
+  }, [costume]);
   if (board.current) board.current.style = style;
   useEffect(() => {
     board.current!.style = style;

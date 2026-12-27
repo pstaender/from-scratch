@@ -241,7 +241,21 @@
     "Collection": "Koleksiyon",
     "Default": "Varsayılan",
     "All": "Tümü",
-    "\"{{name}}\" could not be loaded.": "\"{{name}}\" yüklenemedi."
+    "\"{{name}}\" could not be loaded.": "\"{{name}}\" yüklenemedi.",
+    "Color or gradient": "Renk veya renk geçişi",
+    "Plain color": "Düz renk",
+    "Gradient": "Renk geçişi",
+    "Second color": "İkinci renk",
+    "Top to bottom": "Yukarıdan aşağıya",
+    "Left to right": "Soldan sağa",
+    "Diagonal": "Çapraz",
+    "From the center": "Merkezden dışa",
+    "Add": "Ekle",
+    "Size and position": "Boyut ve konum",
+    "Drag the picture or use the arrow keys to move it.": "Taşımak için resmi sürükle veya ok tuşlarını kullan.",
+    "Fill the stage": "Sahneyi doldur",
+    "Show the whole picture": "Resmin tamamını göster",
+    "Center": "Ortala"
   },
   "blocks": {
     "Motion": "Hareket",

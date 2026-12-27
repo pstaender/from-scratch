@@ -70,7 +70,9 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - The code is MIT. `logo/` holds the project's logo; the top bar shows `logo/logo-text.svg`.
 - Our own artwork and sounds are original. Everything from Scratch stays unchanged in `public/scratch/` under CC BY-SA 2.0 (`LICENSE.txt` there); do not use Scratch's logo or characters for the app itself. The green flag and stop icons are from an old BSD-licensed scratch-gui; its current version is AGPL, so copy nothing from there.
 - New projects start with Robbi. Its costumes are cut from `sprite.svg` by `npm run robbi`.
-- Pixel art backdrops are kept in their original size (240 × 180) in `src/assets/backdrops/` and enlarged without smoothing when added.
+- A backdrop may be larger than the stage: `width`, `height`, `cx` and `cy` say how it is scaled and which part shows (`src/paint/placing.ts`), its pixels stay as they are. The bitmap editor keeps what lies outside its board. `.sb3` files need whole pixels per stage unit, so `exportSb3File` redraws scaled ones.
+- The stage always has a backdrop: deleting the last one puts "Plain" there.
+- Pixel art backdrops are kept in their original size (180 pixels high) in `src/assets/backdrops/` and enlarged without smoothing when added.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

@@ -14,6 +14,7 @@ import {
   ToolColumn,
   UndoButtons,
   usePaintStyle,
+  samePicture,
   useShortcuts,
   type EditorProps,
   type Picture,
@@ -86,6 +87,56 @@ export function cropToPicture(ctx: CanvasRenderingContext2D): Picture {
   };
 }
 
+/** The whole of a picture that is larger than the board, with the board's middle at (cx, cy). */
+interface Rest {
+  canvas: HTMLCanvasElement;
+  cx: number;
+  cy: number;
+}
+interface Step {
+  board: ImageData;
+  rest: Rest | null;
+}
+/** Draws a picture on the board and returns all of it if some lies outside. */
+function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture): Rest | null {
+  const s = BITMAP_SCALE;
+  const [x, y, w, h] = [W / 2 - c.cx * s, H / 2 - c.cy * s, c.width * s, c.height * s];
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(img, x, y, w, h);
+  if (x > -1 && y > -1 && x + w < W + 1 && y + h < H + 1) return null;
+  const [x0, y0] = [Math.min(0, Math.round(x)), Math.min(0, Math.round(y))];
+  const [x1, y1] = [Math.max(W, Math.round(x + w)), Math.max(H, Math.round(y + h))];
+  const all = sheet(x1 - x0, y1 - y0);
+  all.drawImage(img, x - x0, y - y0, w, h);
+  return { canvas: all.canvas, cx: W / 2 - x0, cy: H / 2 - y0 };
+}
+/** The board as a picture, put back into what lies around it. */
+function toPicture(ctx: CanvasRenderingContext2D, rest: Rest | null): Picture {
+  if (!rest) return cropToPicture(ctx);
+  const { width, height } = rest.canvas;
+  const [x, y] = [rest.cx - W / 2, rest.cy - H / 2];
+  const all = sheet(width, height);
+  all.drawImage(rest.canvas, 0, 0);
+  all.clearRect(x, y, W, H);
+  all.drawImage(ctx.canvas, x, y);
+  const s = BITMAP_SCALE;
+  return {
+    format: 'png',
+    data: all.canvas.toDataURL('image/png'),
+    width: width / s,
+    height: height / s,
+    cx: rest.cx / s,
+    cy: rest.cy / s,
+  };
+}
+const mirrored = (from: HTMLCanvasElement, sx: number, sy: number): HTMLCanvasElement => {
+  const to = sheet(from.width, from.height);
+  to.translate(sx < 0 ? from.width : 0, sy < 0 ? from.height : 0);
+  to.scale(sx, sy);
+  to.drawImage(from, 0, 0);
+  return to.canvas;
+};
+
 function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
   if (x < 0 || y < 0 || x >= W || y >= H) return;
   const img = ctx.getImageData(0, 0, W, H);
@@ -128,8 +179,9 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const { t } = useTranslation();
   const view = useRef<HTMLCanvasElement>(null);
   const [art] = useState(() => sheet(W, H));
-  const history = useRef(new History<ImageData>(25));
-  const known = useRef('');
+  const history = useRef(new History<Step>(25));
+  const known = useRef<Picture | null>(null);
+  const rest = useRef<Rest | null>(null);
   const floating = useRef<Floating | null>(null);
   const stroke = useRef<{
     x: number;
@@ -162,9 +214,9 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     preview?.(c);
   };
   const commit = () => {
-    history.current.push(art.getImageData(0, 0, W, H));
-    const p = cropToPicture(art);
-    known.current = p.data;
+    history.current.push({ board: art.getImageData(0, 0, W, H), rest: rest.current });
+    const p = toPicture(art, rest.current);
+    known.current = p;
     onChange(p);
     paint();
   };
@@ -177,23 +229,21 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   };
 
   useEffect(() => {
-    if (known.current === costume.data) return;
-    known.current = costume.data;
+    if (samePicture(known.current, costume)) return;
+    known.current = costume;
     const img = new Image();
     let live = true;
     img.onload = () => {
       if (!live) return;
-      const s = BITMAP_SCALE;
-      art.clearRect(0, 0, W, H);
-      art.drawImage(img, W / 2 - costume.cx * s, H / 2 - costume.cy * s, costume.width * s, costume.height * s);
-      history.current.reset(art.getImageData(0, 0, W, H));
+      rest.current = lay(art, img, costume);
+      history.current.reset({ board: art.getImageData(0, 0, W, H), rest: rest.current });
       paint();
     };
     img.src = costume.data;
     return () => {
       live = false;
     };
-  }, [costume.data]);
+  }, [costume.data, costume.width, costume.height, costume.cx, costume.cy]);
 
   const point = (e: PointerEvent | ReactPointerEvent) => {
     const r = view.current!.getBoundingClientRect();
@@ -321,24 +371,27 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
 
   const travel = (by: number) => {
     floating.current = null;
-    const img = history.current.go(by);
-    if (!img) return paint();
-    art.putImageData(img, 0, 0);
-    const p = cropToPicture(art);
-    known.current = p.data;
+    const step = history.current.go(by);
+    if (!step) return paint();
+    art.putImageData(step.board, 0, 0);
+    rest.current = step.rest;
+    const p = toPicture(art, rest.current);
+    known.current = p;
     onChange(p);
     paint();
   };
   const flip = (sx: number, sy: number) => {
     putDown();
-    const copy = sheet(W, H);
-    copy.drawImage(art.canvas, 0, 0);
+    const copy = mirrored(art.canvas, sx, sy);
     art.clearRect(0, 0, W, H);
-    art.save();
-    art.translate(sx < 0 ? W : 0, sy < 0 ? H : 0);
-    art.scale(sx, sy);
-    art.drawImage(copy.canvas, 0, 0);
-    art.restore();
+    art.drawImage(copy, 0, 0);
+    const r = rest.current;
+    if (r)
+      rest.current = {
+        canvas: mirrored(r.canvas, sx, sy),
+        cx: sx < 0 ? r.canvas.width - r.cx : r.cx,
+        cy: sy < 0 ? r.canvas.height - r.cy : r.cy,
+      };
     commit();
   };
   const keys = {
@@ -426,9 +479,7 @@ export async function toBitmap(c: Picture, url: string): Promise<Picture> {
   img.src = url;
   await img.decode();
   const ctx = sheet(W, H);
-  const s = BITMAP_SCALE;
-  ctx.drawImage(img, W / 2 - c.cx * s, H / 2 - c.cy * s, c.width * s, c.height * s);
-  return cropToPicture(ctx);
+  return toPicture(ctx, lay(ctx, img, c));
 }
 export const toVector = (c: Picture): Picture => ({
   ...c,

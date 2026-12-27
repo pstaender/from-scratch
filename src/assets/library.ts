@@ -129,6 +129,26 @@ const backdrop = (name: string, body: string): Art => ({ name, width: STAGE_W, h
 
 export const DEFAULT_BACKDROP: Art = backdrop('Plain', `<rect width="${STAGE_W}" height="${STAGE_H}" fill="#ffffff"/>`);
 
+export const GRADIENTS = ['down', 'right', 'diagonal', 'center'] as const;
+export type Gradient = (typeof GRADIENTS)[number];
+/** One colour, or two that run into each other. */
+export function colorBackdrop(from: string, gradient?: { to: string; direction: Gradient }): Art {
+  const area = (fill: string) => `<rect width="${STAGE_W}" height="${STAGE_H}" fill="${fill}"/>`;
+  if (!gradient) return backdrop('Color', area(from));
+  const [w, h] = [STAGE_W, STAGE_H];
+  const line = {
+    down: `x1="0" y1="0" x2="0" y2="${h}"`,
+    right: `x1="0" y1="0" x2="${w}" y2="0"`,
+    diagonal: `x1="0" y1="0" x2="${w}" y2="${h}"`,
+    center: `cx="${w / 2}" cy="${h / 2}" r="${Math.hypot(w, h) / 2}"`,
+  }[gradient.direction];
+  const tag = gradient.direction === 'center' ? 'radialGradient' : 'linearGradient';
+  return backdrop(
+    'Gradient',
+    `<defs><${tag} id="g" gradientUnits="userSpaceOnUse" ${line}><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${gradient.to}"/></${tag}></defs>${area('url(#g)')}`,
+  );
+}
+
 export const BACKDROP_LIBRARY: Art[] = [
   DEFAULT_BACKDROP,
   backdrop(

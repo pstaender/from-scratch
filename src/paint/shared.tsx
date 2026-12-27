@@ -5,6 +5,8 @@ import type { Costume } from '../model/types';
 import { Icon, IconButton, type IconName } from '../ui/Icon';
 
 export type Picture = Pick<Costume, 'format' | 'data' | 'width' | 'height' | 'cx' | 'cy'>;
+export const samePicture = (a: Picture | null, b: Picture): boolean =>
+  !!a && a.data === b.data && a.width === b.width && a.height === b.height && a.cx === b.cx && a.cy === b.cy;
 export interface EditorProps {
   costume: Costume;
   onChange: (p: Picture) => void;

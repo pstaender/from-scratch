@@ -241,7 +241,21 @@
     "Collection": "Collection",
     "Default": "Par défaut",
     "All": "Tout",
-    "\"{{name}}\" could not be loaded.": "« {{name}} » n’a pas pu être chargé."
+    "\"{{name}}\" could not be loaded.": "« {{name}} » n’a pas pu être chargé.",
+    "Color or gradient": "Couleur ou dégradé",
+    "Plain color": "Couleur unie",
+    "Gradient": "Dégradé",
+    "Second color": "Deuxième couleur",
+    "Top to bottom": "De haut en bas",
+    "Left to right": "De gauche à droite",
+    "Diagonal": "En diagonale",
+    "From the center": "Depuis le centre",
+    "Add": "Ajouter",
+    "Size and position": "Taille et position",
+    "Drag the picture or use the arrow keys to move it.": "Fais glisser l'image ou utilise les flèches du clavier pour la déplacer.",
+    "Fill the stage": "Remplir la scène",
+    "Show the whole picture": "Afficher toute l'image",
+    "Center": "Centrer"
   },
   "blocks": {
     "Motion": "Mouvement",

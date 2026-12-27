@@ -241,7 +241,21 @@
     "Collection": "Коллекция",
     "Default": "Стандартная",
     "All": "Все",
-    "\"{{name}}\" could not be loaded.": "Не удалось загрузить «{{name}}»."
+    "\"{{name}}\" could not be loaded.": "Не удалось загрузить «{{name}}».",
+    "Color or gradient": "Цвет или градиент",
+    "Plain color": "Один цвет",
+    "Gradient": "Градиент",
+    "Second color": "Второй цвет",
+    "Top to bottom": "Сверху вниз",
+    "Left to right": "Слева направо",
+    "Diagonal": "По диагонали",
+    "From the center": "От центра",
+    "Add": "Добавить",
+    "Size and position": "Размер и положение",
+    "Drag the picture or use the arrow keys to move it.": "Перетащи картинку или двигай её клавишами со стрелками.",
+    "Fill the stage": "Заполнить сцену",
+    "Show the whole picture": "Показать всю картинку",
+    "Center": "По центру"
   },
   "blocks": {
     "Motion": "Движение",

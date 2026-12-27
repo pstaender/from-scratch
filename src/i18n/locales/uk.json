@@ -241,7 +241,21 @@
     "Collection": "Колекція",
     "Default": "Стандартна",
     "All": "Усі",
-    "\"{{name}}\" could not be loaded.": "Не вдалося завантажити «{{name}}»."
+    "\"{{name}}\" could not be loaded.": "Не вдалося завантажити «{{name}}».",
+    "Color or gradient": "Колір або градієнт",
+    "Plain color": "Один колір",
+    "Gradient": "Градієнт",
+    "Second color": "Другий колір",
+    "Top to bottom": "Згори вниз",
+    "Left to right": "Зліва направо",
+    "Diagonal": "По діагоналі",
+    "From the center": "Від центру",
+    "Add": "Додати",
+    "Size and position": "Розмір і положення",
+    "Drag the picture or use the arrow keys to move it.": "Перетягни зображення або рухай його клавішами зі стрілками.",
+    "Fill the stage": "Заповнити сцену",
+    "Show the whole picture": "Показати все зображення",
+    "Center": "По центру"
   },
   "blocks": {
     "Motion": "Рух",

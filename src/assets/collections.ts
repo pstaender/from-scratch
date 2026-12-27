@@ -1,4 +1,3 @@
-import bushes from './backdrops/bushes.png?inline';
 import waterfall from './backdrops/waterfall.png?inline';
 import { newTarget } from '../model/factory';
 import { STAGE_H, STAGE_W, uid, type Costume, type Sound, type Target } from '../model/types';
@@ -38,7 +37,10 @@ const drawing = (a: Art): Item<Costume> => ({
   make: () => Promise.resolve(spriteCostume(a)),
 });
 
-/** Pixel art in its original size. It is enlarged without smoothing to two pixels per stage unit, so it stays sharp. */
+/**
+ * Pixel art in its original size, as high as the stage and at least as wide. It is enlarged without smoothing to two
+ * pixels per stage unit, so it stays sharp. The left part is on the stage; the rest can be moved there.
+ */
 const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
   name,
   preview: data,
@@ -47,8 +49,8 @@ const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
     img.src = data;
     await img.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = STAGE_W * 2;
     canvas.height = STAGE_H * 2;
+    canvas.width = Math.round((img.naturalWidth * canvas.height) / img.naturalHeight);
     const ctx = canvas.getContext('2d')!;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -57,7 +59,7 @@ const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
       name,
       format: 'png',
       data: canvas.toDataURL('image/png'),
-      width: STAGE_W,
+      width: canvas.width / 2,
       height: STAGE_H,
       cx: STAGE_W / 2,
       cy: STAGE_H / 2,
@@ -72,7 +74,7 @@ const own = (): Assets => ({
     make: () => Promise.resolve(newTarget(s.name, s.costumes.map(spriteCostume), somewhere())),
   })),
   costumes: SPRITE_LIBRARY.flatMap((s) => s.costumes).map(drawing),
-  backdrops: [...BACKDROP_LIBRARY.map(drawing), pixelBackdrop('Bushes', bushes), pixelBackdrop('Waterfall', waterfall)],
+  backdrops: [...BACKDROP_LIBRARY.map(drawing), pixelBackdrop('Waterfall', waterfall)],
   sounds: SOUND_LIBRARY.map((s) => ({
     name: s.name,
     preview: '',

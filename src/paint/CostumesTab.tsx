@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { DEFAULT_BACKDROP, spriteCostume } from '../assets/library';
 import { uid, uniqueName } from '../model/types';
 import { addCostume, updateCostume, updateTarget, useTarget } from '../store/store';
 import { AssetList } from '../ui/AssetList';
@@ -24,6 +25,13 @@ export function CostumesTab() {
     const bytes = Uint8Array.from(atob(x.data.slice(x.data.indexOf(',') + 1)), (ch) => ch.charCodeAt(0));
     download(`${x.name}.png`, bytes, 'image/png');
   };
+  /** Without any backdrop the stage is plain white. */
+  const plain = spriteCostume(DEFAULT_BACKDROP);
+  const removable = t.costumes.length > 1 || (t.isStage && c.data !== plain.data);
+  const remove = (i: number) => {
+    const costumes = t.costumes.filter((_, j) => j !== i);
+    updateTarget(t.id, { costumes: costumes.length ? costumes : [plain], costume: Math.max(0, i - 1) });
+  };
   const Editor = c.format === 'svg' ? VectorEditor : BitmapEditor;
   return (
     <div className="asset-tab">
@@ -37,11 +45,7 @@ export function CostumesTab() {
         onReorder={(costumes, costume) => updateTarget(t.id, { costumes, costume })}
         onCopy={(x) => addCostume(t.id, { ...x, id: uid() })}
         onSave={save}
-        onDelete={
-          t.costumes.length > 1
-            ? (i) => updateTarget(t.id, { costumes: t.costumes.filter((_, j) => j !== i), costume: Math.max(0, i - 1) })
-            : null
-        }
+        onDelete={removable ? remove : null}
         add={
           <AddMenu
             label={tr(noun)}
@@ -56,6 +60,15 @@ export function CostumesTab() {
                 label: tr('Paint'),
                 run: () => addCostume(t.id, emptyCostume(`${noun.toLowerCase()}1`)),
               },
+              ...(t.isStage
+                ? [
+                    {
+                      icon: 'gradient' as const,
+                      label: tr('Color or gradient'),
+                      run: () => openDialog({ kind: 'color' }),
+                    },
+                  ]
+                : []),
               {
                 icon: 'upload',
                 label: tr(t.isStage ? 'Upload a backdrop' : 'Upload a costume'),
@@ -83,6 +96,11 @@ export function CostumesTab() {
           <button className="secondary" onClick={() => void convert()}>
             {tr(c.format === 'svg' ? 'Convert to Bitmap' : 'Convert to Vector')}
           </button>
+          {t.isStage && c.width > 1 && (
+            <button className="secondary" onClick={() => openDialog({ kind: 'adjust', id: c.id })}>
+              {tr('Size and position')}
+            </button>
+          )}
         </div>
         <Editor key={`${c.id}:${c.format}`} costume={c} onChange={(p) => updateCostume(t.id, c.id, p)} />
       </div>

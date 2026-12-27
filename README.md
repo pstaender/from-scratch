@@ -18,5 +18,5 @@ The code is under the [MIT License](LICENSE). These parts are not:
 - **`public/scratch/`**, the "Scratch" collection of sprites, backdrops and sounds: [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). It comes from [Scratch](https://scratch.mit.edu), a project of the Scratch Foundation in collaboration with the Lifelong Kindergarten Group at the MIT Media Lab. The Scratch Cat, Gobo, Pico, Nano, Tera and Giga are trademarks of the Scratch Foundation.
 - **The green flag and stop icons**, from scratch-gui: BSD 3-Clause (`public/licenses/scratch-gui.txt`).
 - **The fscratch logo and the robot Robbi** (`logo/`, `sprite.svg`, `src/assets/robbi.ts`, `public/favicon.png`).
-- **The backdrops "Bushes" and "Waterfall"** (`src/assets/backdrops/`), which are generated images.
+- **The backdrop "Waterfall"** (`src/assets/backdrops/`), which is a generated image.
 - **`sb3-examples/`**, which belong to their authors.

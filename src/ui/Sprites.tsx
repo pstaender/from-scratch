@@ -147,7 +147,7 @@ const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : tr
 export async function uploadCostumes(id: string): Promise<void> {
   for (const f of await pickFiles('image/*,.svg', true))
     try {
-      addCostume(id, await readCostume(f));
+      addCostume(id, await readCostume(f, id === useApp.getState().project.targets[0]!.id));
     } catch (e) {
       report(e);
     }
@@ -257,6 +257,14 @@ export function SpritesPane() {
                 selectTarget(stage.id);
                 addCostume(stage.id, emptyCostume('backdrop1'));
                 setTab('costumes');
+              },
+            },
+            {
+              icon: 'gradient',
+              label: tr('Color or gradient'),
+              run: () => {
+                selectTarget(stage.id);
+                openDialog({ kind: 'color' });
               },
             },
             { icon: 'upload', label: tr('Upload a backdrop'), run: () => void uploadCostumes(stage.id) },

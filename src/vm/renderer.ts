@@ -261,8 +261,10 @@ export class Renderer {
 
 /** Per-pixel graphic effects. Runs only when an effect changes; the result is cached by the caller. */
 function applyEffects(img: CanvasImageSource, w: number, h: number, fx: Record<EffectName, number>): HTMLCanvasElement {
-  const width = Math.max(1, Math.round(w * 1.5));
-  const height = Math.max(1, Math.round(h * 1.5));
+  // Backdrops can be far larger than the stage.
+  const scale = Math.min(1.5, 1620 / Math.max(w, h));
+  const width = Math.max(1, Math.round(w * scale));
+  const height = Math.max(1, Math.round(h * scale));
   const [, srcCtx] = canvas(width, height);
   const [out, outCtx] = canvas(width, height);
   srcCtx.drawImage(img, 0, 0, width, height);
@@ -271,7 +273,7 @@ function applyEffects(img: CanvasImageSource, w: number, h: number, fx: Record<E
   const d = dst.data;
 
   const mosaic = clamp(Math.round((Math.abs(fx.mosaic) + 10) / 10), 1, 512);
-  const pixel = (Math.abs(fx.pixelate) / 10) * 1.5;
+  const pixel = (Math.abs(fx.pixelate) / 10) * scale;
   const whirl = (-fx.whirl * Math.PI) / 180;
   const fish = Math.max(0, (fx.fisheye + 100) / 100);
   const hue = (((fx.color / 200) % 1) + 1) % 1;

@@ -1,5 +1,5 @@
 // Drives the built app in a real browser. Needs `npm run build` first.
-// Each suite has its own browser profile, so they run side by side.
+// Each suite has its own browser profile, so they run side by side. `node e2e/smoke.mjs backdrops` runs only that one.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -14,7 +14,9 @@ const browser = await chromium.launch().catch(() => chromium.launch({ channel: '
 let failed = 0;
 const expect = (ok, message) => { if (!ok) throw new Error(message); };
 
+const only = process.argv[2];
 async function suite(title, run) {
+  if (only && title !== only) return;
   const context = await browser.newContext({ viewport: { width: 1440, height: 860 } });
   const page = await context.newPage();
   page.setDefaultTimeout(5000);
@@ -223,22 +225,9 @@ try {
       await step('backdrops fill the stage', async () => {
         await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
         await compare('backdrops', 85);
-        expect(own.backdrops === 4, `${own.backdrops} default backdrops`);
         await group().selectOption('default');
-        await until(async () => (await page.locator('.library .card').allInnerTexts()).map((x) => x.trim()).join() === 'Plain,Graph Paper,Bushes,Waterfall', 'other default backdrops');
+        await until(async () => (await page.locator('.library .card').allInnerTexts()).map((x) => x.trim()).join() === 'Plain,Graph Paper,Waterfall', 'other default backdrops');
         await shot('21-default-backdrops');
-        for (const name of ['Bushes', 'Waterfall']) {
-          if (name === 'Waterfall') {
-            await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
-            await group().selectOption('default');
-          }
-          await page.getByRole('button', { name, exact: true }).click();
-          await until(async () => (await page.locator('.assets li.selected').innerText()).includes(name), `${name} not added`);
-          expect((await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', `${name} does not fill the stage`);
-          await page.waitForTimeout(400);
-          await shot(`21-${name.toLowerCase()}`);
-        }
-        await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
         await group().selectOption('scratch');
         await page.getByRole('button', { name: 'Arctic', exact: true }).click();
         await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', () => page.locator('.assets li.selected small').innerText());
@@ -269,6 +258,177 @@ try {
         await page.getByRole('button', { name: 'Zebra', exact: true }).click();
         await until(async () => (await page.locator('.sprite-list li').count()) === 3, 'not added offline');
         await goOffline(false);
+      });
+    }),
+    suite('backdrops', async ({ page, step, until, shot }) => {
+      const mod = 'ControlOrMeta';
+      const menu = async (name) => {
+        await page.locator('.assets .add-menu').hover();
+        await page.locator('.assets').getByRole('button', { name, exact: true }).click();
+      };
+      const dialog = page.getByRole('dialog');
+      const selected = page.locator('.assets li.selected');
+      const detail = async () => (await selected.locator('small').innerText()).replace(/\s/g, '');
+      const isSize = (size) => until(async () => (await detail()) === size, detail);
+      const remove = () => selected.getByRole('button', { name: 'Delete' });
+      // Colours on the stage, measured in stage units from the top left.
+      const at = (x, y) => page.getByRole('img', { name: 'Project output' }).evaluate((c, [x, y]) => [...c.getContext('2d').getImageData(x * 2, y * 2, 1, 1).data].slice(0, 3), [x, y]);
+      const near = (a, b, by = 14) => a.every((v, i) => Math.abs(v - b[i]) <= by);
+      const shows = (x, y, color, by) => until(async () => near(await at(x, y), color, by), async () => `${await at(x, y)} at ${x},${y} instead of ${color}`);
+      const spots = [[20, 30], [60, 200], [440, 60], [460, 300], [400, 150]];
+      const look = () => Promise.all(spots.map(([x, y]) => at(x, y)));
+      // The board shows 24 units more than the stage.
+      const paintedX = (b) => Math.round(240 + 150 / Math.min(b.width / 504, b.height / 384));
+      const slider = (v) => dialog.getByRole('slider').fill(String(v));
+      const adjust = () => page.getByRole('button', { name: 'Size and position' }).click();
+      const ok = () => dialog.getByRole('button', { name: 'OK' }).click();
+      await page.locator('.stage-tile > button').click();
+      await page.getByRole('tab', { name: 'Backdrops' }).click();
+
+      await step('adds a plain color', async () => {
+        await menu('Color or gradient');
+        await dialog.getByLabel('Color', { exact: true }).fill('#336699');
+        await dialog.getByRole('button', { name: 'Add' }).click();
+        await isSize('480×360');
+        await shows(20, 20, [51, 102, 153], 2);
+      });
+      await step('adds a gradient that can be edited', async () => {
+        await menu('Color or gradient');
+        await dialog.getByLabel('Gradient').check();
+        await dialog.getByLabel('Color', { exact: true }).fill('#ff0000');
+        await dialog.getByLabel('Second color').fill('#0000ff');
+        for (const way of ['right', 'diagonal', 'center', 'down']) await dialog.getByLabel('Direction').selectOption(way);
+        await page.waitForTimeout(200);
+        await shot('25-gradient');
+        await dialog.getByRole('button', { name: 'Add' }).click();
+        await shows(20, 3, [255, 0, 0]);
+        await shows(20, 356, [0, 0, 255]);
+        // Drawing on it makes the vector editor write it anew.
+        await page.locator('.paint .tools').getByRole('button', { name: 'Rectangle' }).click();
+        const board = await page.locator('.paint canvas').boundingBox();
+        await page.mouse.move(board.x + board.width / 2 + 120, board.y + board.height / 2 - 20);
+        await page.mouse.down();
+        await page.mouse.move(board.x + board.width / 2 + 180, board.y + board.height / 2 + 20, { steps: 4 });
+        await page.mouse.up();
+        await shows(paintedX(board), 180, [228, 87, 46]);
+        await shows(20, 3, [255, 0, 0]);
+        await shows(20, 356, [0, 0, 255]);
+      });
+      await step('without a backdrop the stage is white', async () => {
+        await remove().click();
+        await remove().click();
+        await until(async () => (await page.locator('.assets li').count()) === 1, 'not removed');
+        expect((await remove().count()) === 0, 'plain white can be removed');
+        await menu('Choose a Backdrop');
+        await dialog.getByRole('button', { name: 'Graph Paper' }).click();
+        await until(async () => (await page.locator('.assets li').count()) === 2, 'not added');
+        await page.locator('.assets li').first().locator('.tile').click();
+        await remove().click();
+        await until(async () => (await selected.innerText()).includes('Graph Paper'), 'graph paper is not next');
+        await remove().click();
+        await until(async () => (await selected.innerText()).includes('Plain'), 'not plain');
+        await shows(240, 100, [255, 255, 255], 0);
+      });
+      await step('moves and scales a backdrop larger than the stage', async () => {
+        await menu('Choose a Backdrop');
+        await dialog.getByRole('button', { name: 'Waterfall' }).click();
+        await isSize('1080×360');
+        await page.waitForTimeout(300);
+        const left = await look();
+        await adjust();
+        const box = await dialog.getByRole('group', { name: 'Backdrop' }).boundingBox();
+        await page.mouse.move(box.x + 300, box.y + 100);
+        await page.mouse.down();
+        await page.mouse.move(box.x + 100, box.y + 160, { steps: 5 });
+        await page.mouse.up();
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(100);
+        await shot('26-adjust');
+        await ok();
+        await isSize('1080×360');
+        // Moved by 200 or 201, depending on whether the keys reach the picture.
+        await until(async () => near(await at(200, 30), left[2], 60) || JSON.stringify(await look()) !== JSON.stringify(left), 'nothing moved');
+        await adjust();
+        await slider(200);
+        await ok();
+        await isSize('2160×720');
+        await adjust();
+        await dialog.getByRole('button', { name: 'Show the whole picture' }).click();
+        await ok();
+        await isSize('480×160');
+        await shows(240, 20, [255, 255, 255], 0);
+        await adjust();
+        await dialog.getByRole('button', { name: 'Fill the stage' }).click();
+        await ok();
+        await isSize('1080×360');
+      });
+      await step('painting keeps what lies outside the stage', async () => {
+        await page.waitForTimeout(400);
+        const before = await look();
+        await page.locator('.paint canvas').click({ position: { x: 200, y: 200 } });
+        await page.waitForTimeout(300);
+        await isSize('1080×360');
+        await page.getByRole('button', { name: 'Flip left to right' }).click();
+        await page.waitForTimeout(300);
+        await isSize('1080×360');
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await page.waitForTimeout(300);
+        const after = await look();
+        expect(before.every((c, i) => near(c, after[i], 4)), `${before} became ${after}`);
+        await adjust();
+        await dialog.getByRole('group', { name: 'Backdrop' }).focus();
+        for (let i = 0; i < 30; i++) await page.keyboard.press('Shift+ArrowLeft');
+        await ok();
+        await page.waitForTimeout(300);
+        await shot('27-moved');
+        // The far right of the picture is brown soil, not white.
+        expect(!near(await at(470, 340), [255, 255, 255], 40), 'the outside is gone');
+      });
+      await step('an uploaded picture fills the stage and survives .sb3', async () => {
+        const chooser = page.waitForEvent('filechooser');
+        await menu('Upload a backdrop');
+        await (await chooser).setFiles('src/assets/backdrops/waterfall.png');
+        await isSize('1080×360');
+        await adjust();
+        await slider(130);
+        await ok();
+        await isSize('1404×468');
+        await page.waitForTimeout(400);
+        const before = await look();
+        const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
+        const open = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: /Open a file/ }).click();
+        await (await open).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
+        await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
+        await page.waitForTimeout(500);
+        const after = await look();
+        expect(before.every((c, i) => near(c, after[i], 25)), `${before} became ${after}`);
+      });
+      await step('scales drawings, too', async () => {
+        await page.locator('.stage-tile > button').click();
+        await page.getByRole('tab', { name: 'Backdrops' }).click();
+        const chooser = page.waitForEvent('filechooser');
+        await menu('Upload a backdrop');
+        await (await chooser).setFiles({ name: 'two.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50"><rect width="100" height="50" fill="#ff0000"/><rect x="100" width="100" height="50" fill="#0000ff"/></svg>') });
+        await isSize('1440×360');
+        await shows(230, 60, [255, 0, 0], 2);
+        await shows(250, 60, [0, 0, 255], 2);
+        await adjust();
+        await dialog.getByRole('group', { name: 'Backdrop' }).focus();
+        for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowRight');
+        await ok();
+        await shows(330, 100, [255, 0, 0], 2);
+        await shows(350, 100, [0, 0, 255], 2);
+        await page.locator('.paint .tools').getByRole('button', { name: 'Rectangle' }).click();
+        const board = await page.locator('.paint canvas').boundingBox();
+        await page.mouse.move(board.x + board.width / 2 + 120, board.y + board.height / 2 - 20);
+        await page.mouse.down();
+        await page.mouse.move(board.x + board.width / 2 + 180, board.y + board.height / 2 + 20, { steps: 4 });
+        await page.mouse.up();
+        await shows(paintedX(board), 180, [228, 87, 46]);
+        await shows(330, 100, [255, 0, 0], 2);
+        await shows(350, 100, [0, 0, 255], 2);
       });
     }),
     suite('editing blocks', async ({ page, step, until, shot, view, text, type, field }) => {

@@ -7,6 +7,8 @@ export type Dialog =
   | { kind: 'proc'; proc: ProcDef | null }
   | { kind: 'new' }
   | { kind: 'settings' }
+  | { kind: 'color' }
+  | { kind: 'adjust'; id: string }
   | { kind: 'projects' }
   | { kind: 'library'; what: 'sprites' | 'costumes' | 'sounds' }
   | { kind: 'warnings'; title: string; lines: string[] };

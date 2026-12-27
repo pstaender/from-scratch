@@ -241,7 +241,21 @@
     "Collection": "المجموعة",
     "Default": "الافتراضية",
     "All": "الكل",
-    "\"{{name}}\" could not be loaded.": "تعذّر تحميل \"{{name}}\"."
+    "\"{{name}}\" could not be loaded.": "تعذّر تحميل \"{{name}}\".",
+    "Color or gradient": "لون أو تدرّج",
+    "Plain color": "لون واحد",
+    "Gradient": "تدرّج",
+    "Second color": "اللون الثاني",
+    "Top to bottom": "من الأعلى إلى الأسفل",
+    "Left to right": "من اليسار إلى اليمين",
+    "Diagonal": "قطري",
+    "From the center": "من المركز",
+    "Add": "إضافة",
+    "Size and position": "الحجم والموضع",
+    "Drag the picture or use the arrow keys to move it.": "اسحب الصورة أو استخدم مفاتيح الأسهم لتحريكها.",
+    "Fill the stage": "ملء المنصة",
+    "Show the whole picture": "إظهار الصورة كاملة",
+    "Center": "توسيط"
   },
   "blocks": {
     "Motion": "الحركة",
