@@ -28,7 +28,7 @@ import {
   useTarget,
   vm,
 } from '../store/store';
-import { listenForSingle } from '../blocks/blockly/selection';
+import { listenForDoubleClick, wholeStackSelected } from '../blocks/blockly/selection';
 import { openDialog } from '../ui/dialogs';
 import { editing } from '../ui/keys';
 
@@ -171,7 +171,7 @@ export function BlocksPane() {
     };
     const showValue = (block: Blockly.BlockSvg, blocks = readStack(block, new Map())): void => {
       const { id } = currentTarget(useApp.getState());
-      if (!isReporterOp(block.type)) return vm.toggle(id, blocks);
+      if (!isReporterOp(block.type)) return vm.toggle(id, blocks, !wholeStackSelected());
       const r = block.pathObject.svgPath.getBoundingClientRect();
       setValue({ text: String(vm.evaluate(id, blocks[0]!)), x: r.x + r.width / 2, y: r.bottom + 6 });
     };
@@ -222,7 +222,7 @@ export function BlocksPane() {
       for (const b of ws.getTopBlocks(false)) b.getSvgRoot().classList.toggle('fsRunning', running.has(b.id));
     };
     const offThreads = vm.on('threads', glow);
-    const offSingle = listenForSingle(host.current!);
+    const offDouble = listenForDoubleClick(host.current!);
     const offPinch = listenForPinch(host.current!, ws);
     const offSettle = onSettle(() => timer && save());
     const resize = new ResizeObserver(() => Blockly.svgResize(ws));
@@ -232,7 +232,7 @@ export function BlocksPane() {
       offThreads();
       offSettle();
       offPinch();
-      offSingle();
+      offDouble();
       resize.disconnect();
       wsRef.current = null;
       own.current = null;

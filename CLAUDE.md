@@ -46,7 +46,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Names with spaces map to identifiers through `code/names.ts`; the variable id is what counts, not the name.
 - Code with errors never touches the blocks. The store's `brokenCode` flag guards navigation.
 - Edits reach running scripts at once. Threads find their blocks again by id (`src/vm/places.ts`), so primitives read slots through `t.value` / `t.field` / `t.mouth`, never `b.inputs` directly, and loops check `t.exists(b)`. `keepIds` carries the ids over when code is compiled.
-- Selecting a block in Blockly means the whole stack from there on (`src/blocks/blockly/selection.ts`).
+- A click selects one block, a double click the whole stack from there on; dragging, copying and deleting follow the selection (`src/blocks/blockly/selection.ts`).
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
 - Only edits are autosaved, never what a program changed (`commit(…, byProgram)`): neither while it runs, nor when it stops or the page closes. Edits made while it runs are saved once it stops. Saving by hand, and the next edit, store the whole project as it is then. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
 - Editors that hold back changes for a moment register with `onSettle`, so saving and exporting include them.

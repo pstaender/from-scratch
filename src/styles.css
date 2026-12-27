@@ -462,8 +462,8 @@ main {
     stroke-linejoin: round;
   }
 }
-/* Everything attached to the selected block is selected with it, unless only the one block was picked. */
-.blockly-host:not(.fsSingle) .blocklySelected .blocklyDraggable:not(.blocklyShadow) > .blocklyPath {
+/* Everything attached to the selected block is selected with it, after a double click. */
+.blockly-host.fsWholeStack .blocklySelected .blocklyDraggable:not(.blocklyShadow) > .blocklyPath {
   stroke: #ffe500;
   stroke-width: 2.5;
 }

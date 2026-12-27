@@ -286,14 +286,14 @@ export class VM {
     this.emit('ask');
   }
 
-  /** Clicking a script starts it, or stops it when it is already running. */
-  toggle(targetId: string, blocks: readonly BlockNode[]): void {
+  /** Clicking a script starts it, or stops it when it is already running. The second click of two never starts it. */
+  toggle(targetId: string, blocks: readonly BlockNode[], start = true): void {
     const actor = this.original(targetId);
     const first = blocks[0];
     if (!actor || !first || first.op === PROC_DEF) return;
     const running = this.threads.filter((t) => t.actor === actor && t.blocks[0]?.id === first.id);
     if (running.length) for (const t of running) t.done = true;
-    else this.spawn(actor, blocks);
+    else if (start) this.spawn(actor, blocks);
     this.emit('threads');
   }
   evaluate(targetId: string, block: BlockNode): Scalar {
