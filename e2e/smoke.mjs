@@ -154,7 +154,9 @@ try {
     const box = await page.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox();
     await page.mouse.move(box.x + 12, box.y + 12);
     await page.mouse.down();
-    await page.mouse.move(box.x + 300, box.y + 100, { steps: 8 });
+    // Well past the palette, which is as wide as its widest block.
+    const palette = await page.locator('.blocklyFlyoutBackground').boundingBox();
+    await page.mouse.move(palette.x + palette.width + 80, box.y + 100, { steps: 8 });
     await page.mouse.up();
     await view('JavaScript');
     await until(async () => (await text()).includes('move(10);'), `code was: ${await text()}`);
