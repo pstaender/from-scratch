@@ -30,14 +30,23 @@ function spot(t: Thread, name: string): { x: number; y: number } | null {
   return t.vm.byName(name) ?? null;
 }
 
-function* glide(t: Thread, secs: number, to: { x: number; y: number } | null): Run {
-  if (!to) return;
+type Point = { x: number; y: number };
+const glideGoal = (t: Thread, b: BlockNode): Point | null => {
+  if (b.op === 'motion_glidexy') return { x: t.num(b, 'X'), y: t.num(b, 'Y') };
+  const p = spot(t, t.str(b, 'TO'));
+  // The mouse and other sprites go on moving, the goal does not.
+  return p && { x: p.x, y: p.y };
+};
+function* glide(t: Thread, b: BlockNode): Run {
+  const secs = t.live(b, () => t.num(b, 'SECS'));
+  const goal = t.live(b, () => glideGoal(t, b));
   const { x, y } = t.actor;
-  const [tx, ty] = [to.x, to.y];
   const start = t.vm.now();
   for (let f = 0; f < 1;) {
-    f = secs > 0 ? Math.min(1, (t.vm.now() - start) / (secs * 1000)) : 1;
-    t.vm.moveTo(t.actor, x + (tx - x) * f, y + (ty - y) * f);
+    const to = goal();
+    if (!to) return;
+    f = secs() > 0 ? Math.min(1, (t.vm.now() - start) / (secs() * 1000)) : 1;
+    t.vm.moveTo(t.actor, x + (to.x - x) * f, y + (to.y - y) * f);
     if (f < 1) yield 'wait';
   }
 }
@@ -51,10 +60,19 @@ function speak(t: Thread, value: Scalar, think: boolean): void {
   t.vm.redraw();
 }
 function* speakFor(t: Thread, b: BlockNode, think: boolean): Run {
-  speak(t, t.value(b, 'MESSAGE'), think);
-  const mine = t.actor.bubble;
+  const message = t.live(b, () => t.value(b, 'MESSAGE'));
+  const secs = t.live(b, () => t.num(b, 'SECS'));
+  let said = message();
+  speak(t, said, think);
+  let mine = t.actor.bubble;
   try {
-    yield* t.sleep(t.num(b, 'SECS') * 1000);
+    yield* t.sleep(() => {
+      if (message() !== said && t.actor.bubble === mine) {
+        speak(t, (said = message()), think);
+        mine = t.actor.bubble;
+      }
+      return secs() * 1000;
+    });
   } finally {
     // Also when the block is removed meanwhile.
     if (t.actor.bubble === mine) speak(t, '', false);
@@ -135,6 +153,27 @@ const turn = (t: Thread, by: number): void => {
   t.vm.redraw();
 };
 
+/** The inputs of a call of a custom block, by name. */
+export function argsOf(t: Thread, b: BlockNode): Record<string, Scalar> | null {
+  const proc = t.actor.def.procs.find((p) => p.id === t.field(b, 'PROC'));
+  if (!proc) return null;
+  const args: Record<string, Scalar> = {};
+  for (const p of proc.parts)
+    if (p.kind === 'arg') args[p.name] = p.type === 'boolean' ? t.bool(b, p.id) : t.value(b, p.id);
+  return args;
+}
+
+const glideOver = (t: Thread, b: BlockNode): void => {
+  const to = glideGoal(t, b);
+  if (to) t.vm.moveTo(t.actor, to.x, to.y);
+};
+/** The outcome of commands that take time, for blocks edited after they are done (`lasting.ts`). */
+export const SETTLE: Record<string, (t: Thread, b: BlockNode) => void> = {
+  motion_glideto: glideOver,
+  motion_glidexy: glideOver,
+  looks_switchbackdropwait: (t, b) => void switchBackdrop(t, t.value(b, 'BACKDROP')),
+};
+
 export const COMMANDS: Record<string, Command> = {
   // Motion
   motion_move: (t, b) => {
@@ -149,8 +188,8 @@ export const COMMANDS: Record<string, Command> = {
     if (p) t.vm.moveTo(t.actor, p.x, p.y);
   },
   motion_gotoxy: (t, b) => t.vm.moveTo(t.actor, t.num(b, 'X'), t.num(b, 'Y')),
-  motion_glideto: (t, b) => glide(t, t.num(b, 'SECS'), spot(t, t.str(b, 'TO'))),
-  motion_glidexy: (t, b) => glide(t, t.num(b, 'SECS'), { x: t.num(b, 'X'), y: t.num(b, 'Y') }),
+  motion_glideto: (t, b) => glide(t, b),
+  motion_glidexy: (t, b) => glide(t, b),
   motion_point: (t, b) => {
     t.actor.direction = wrapDirection(t.num(b, 'DIRECTION'));
     t.vm.redraw();
@@ -279,9 +318,10 @@ export const COMMANDS: Record<string, Command> = {
   },
 
   // Control
-  control_wait: (t, b) => t.sleep(t.num(b, 'DURATION') * 1000),
+  control_wait: (t, b) => t.sleep(t.live(b, () => t.num(b, 'DURATION') * 1000)),
   *control_repeat(t, b) {
-    for (let n = Math.round(t.num(b, 'TIMES')); n > 0; n--) {
+    const times = t.live(b, () => Math.round(t.num(b, 'TIMES')));
+    for (let n = 0; n < times(); n++) {
       yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
@@ -329,13 +369,20 @@ export const COMMANDS: Record<string, Command> = {
   // Sensing
   *sensing_ask(t, b): Run {
     while (t.vm.question) yield 'wait';
-    const text = t.str(b, 'QUESTION');
+    const question = t.live(b, () => t.str(b, 'QUESTION'));
+    let text = question();
     let done = false;
     const visible = t.actor.visible && !t.actor.def.isStage;
     if (visible) speak(t, text, false);
     t.vm.ask(visible ? '' : text, t.actor, () => (done = true));
     try {
-      while (!done) yield 'wait';
+      while (!done) {
+        yield 'wait';
+        if (question() === text || done) continue;
+        text = question();
+        if (visible) speak(t, text, false);
+        else t.vm.reword(text);
+      }
     } finally {
       if (!done) t.vm.cancelQuestion();
       if (visible) speak(t, '', false);
@@ -401,6 +448,8 @@ export const COMMANDS: Record<string, Command> = {
     t.actor.text = text
       ? {
           text,
+          x: t.num(b, 'X'),
+          y: t.num(b, 'Y'),
           font: t.field(b, 'FONT'),
           style: t.field(b, 'STYLE'),
           size: clamp(t.num(b, 'SIZE'), 1, 1000),
@@ -414,15 +463,14 @@ export const COMMANDS: Record<string, Command> = {
   // My Blocks
   *[PROC_CALL](t, b) {
     const id = t.field(b, 'PROC');
+    const args = argsOf(t, b);
     const proc = t.actor.def.procs.find((p) => p.id === id);
     const script = t.actor.def.scripts.find((s) => s.blocks[0]?.op === PROC_DEF && s.blocks[0].fields?.PROC === id);
-    if (!proc || !script) return;
-    const params: Record<string, Scalar> = {};
-    for (const p of proc.parts)
-      if (p.kind === 'arg') params[p.name] = p.type === 'boolean' ? t.bool(b, p.id) : t.value(b, p.id);
-    const outer = t.params;
+    if (!proc || !script || !args) return;
+    const { params: outer, call } = t;
     const warp = proc.warp || t.warp > 0;
-    t.params = params;
+    t.params = args;
+    t.call = { block: t.latest(b), args, outer: call, version: 0 };
     t.inProcedure++;
     if (warp) t.warp++;
     try {
@@ -433,6 +481,7 @@ export const COMMANDS: Record<string, Command> = {
       if (!(e instanceof StopProcedure)) throw e;
     } finally {
       t.params = outer;
+      t.call = call;
       t.inProcedure--;
       if (warp) t.warp--;
     }

@@ -394,9 +394,11 @@ def(
   'stack',
   'text_show',
   'showText',
-  'show text {TEXT} with font {FONT}\nin {STYLE} with size {SIZE}\nin color {COLOR} with {EFFECT}',
+  'show text {TEXT} at x: {X} y: {Y}\nwith font {FONT} in {STYLE}\nwith size {SIZE} in color {COLOR}\nwith {EFFECT}',
   {
     TEXT: s('Hello!'),
+    X: n(0),
+    Y: n(0),
     FONT: f('font', 'Arial'),
     STYLE: f('textStyle', 'regular'),
     SIZE: n(40),

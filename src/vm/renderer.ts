@@ -132,7 +132,7 @@ export class Renderer {
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     this.scene(ctx, actors);
     // Also for hidden sprites, so a sprite can be nothing but its text.
-    for (const a of actors) if (a.text) this.drawText(ctx, a, a.text);
+    for (const a of actors) if (a.text) this.drawText(ctx, a.text);
     for (const a of actors) if (a.bubble && a.visible) this.drawBubble(ctx, a);
     this.dirty = false;
   }
@@ -146,7 +146,7 @@ export class Renderer {
     });
   }
 
-  private drawText(ctx: Ctx, a: Actor, { text, font, style, size, color, effect }: ShownText): void {
+  private drawText(ctx: Ctx, { text, x: left, y: up, font, style, size, color, effect }: ShownText): void {
     ctx.save();
     ctx.font = cssFont(font, style, size);
     ctx.textAlign = 'center';
@@ -154,7 +154,7 @@ export class Renderer {
     ctx.lineJoin = 'round';
     const lines = wrap(ctx, text.slice(0, 1000), STAGE_W - 16).map((l) => l.trimEnd());
     const height = size * 1.25;
-    const [x, y] = a.def.isStage ? [STAGE_W / 2, STAGE_H / 2] : [STAGE_W / 2 + a.x, STAGE_H / 2 - a.y];
+    const [x, y] = [STAGE_W / 2 + left, STAGE_H / 2 - up];
     const paint = (outline: boolean) =>
       lines.forEach((l, i) => {
         const at = y + (i - (lines.length - 1) / 2) * height;

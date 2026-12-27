@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { compile } from '../src/code';
 import { newProject } from '../src/model/factory';
+import { SPECS } from '../src/blocks/spec';
 import type { Scalar, Script } from '../src/model/types';
 import type { VM as VMType } from '../src/vm/vm';
 
@@ -224,10 +225,10 @@ if 9 in bag:
 });
 
 describe('show text', () => {
-  const show = (text: string) => `show_text("${text}", "Arial", "bold", 40, "#ff0000", "white border")`;
+  const show = (text: string) => `show_text("${text}", 10, -20, "Arial", "bold", 40, "#ff0000", "white border")`;
   it('stays when the program stops and goes at the next start', () => {
     const { vm, sprite } = run(flag(show('Hi')));
-    expect(sprite.text).toMatchObject({ text: 'Hi', style: 'bold', size: 40, color: 'rgb(255 0 0)' });
+    expect(sprite.text).toMatchObject({ text: 'Hi', x: 10, y: -20, style: 'bold', size: 40, color: 'rgb(255 0 0)' });
     vm.stopAll();
     expect(sprite.text?.text).toBe('Hi');
     vm.greenFlag();
@@ -235,5 +236,101 @@ describe('show text', () => {
   });
   it('is removed by an empty text', () => {
     expect(run(flag(`${show('Hi')}\n${show('')}`)).sprite.text).toBeNull();
+  });
+});
+
+describe('edits show at once', () => {
+  /** Runs a script, then changes its code and says what the sprite is like without another start. */
+  const edit = (before: string, after: string, frames = 5) => {
+    const r = run(before.includes('def go') ? before : flag(before), frames);
+    const to = (code: string) => {
+      const project = r.vm.snapshot();
+      const target = project.targets[1]!;
+      const c = compile(code.includes('def go') ? code : flag(code), project, target, 'py');
+      if (!c.ok) throw new Error(c.errors[0]!.message);
+      r.vm.sync({ ...project, targets: [project.targets[0]!, { ...target, ...c.patch }] });
+    };
+    to(after);
+    return { ...r, to };
+  };
+  const text = (t: string, more = '0, 0, "Arial", "bold", 40, "#ff0000", "no effect"') => `show_text("${t}", ${more})`;
+
+  it('covers every block that takes a value', async () => {
+    const { LASTING } = await import('../src/vm/lasting');
+    // Read their values while they run, or do something once that cannot be taken back. Think twice before adding one.
+    const others = [
+      ...['looks_sayfor', 'looks_thinkfor', 'control_wait', 'control_repeat', 'control_repeatuntil', 'sensing_ask'],
+      ...['control_if', 'control_ifelse', 'control_waituntil', 'control_stop', 'control_createclone'],
+      ...['sound_play', 'sound_playuntildone', 'sound_speak', 'event_broadcast', 'event_broadcastwait'],
+      ...['data_show', 'data_hide', 'data_showlist', 'data_hidelist'],
+      ...['data_add', 'data_delete', 'data_deleteall', 'data_insert', 'data_replace'],
+    ];
+    const open = SPECS.filter((s) => s.shape === 'stack' && Object.values(s.args).some((a) => a.kind !== 'stack'));
+    expect(open.map((s) => s.op).filter((op) => !LASTING[op] && !others.includes(op))).toEqual([]);
+  });
+  it('for text, in every attribute, after the program has ended', () => {
+    const { vm, sprite, to } = edit(
+      text('Hi'),
+      text('Ho', '30, 40, "Georgia", "italic", 50, "#00ff00", "drop shadow"'),
+    );
+    expect(vm.running).toBe(false);
+    expect(sprite.text).toEqual({
+      ...{ text: 'Ho', x: 30, y: 40, font: 'Georgia', style: 'italic', size: 50 },
+      ...{ color: 'rgb(0 255 0)', effect: 'drop shadow' },
+    });
+    to('pass');
+    expect(sprite.text).toBeNull();
+    to(text('Back'));
+  });
+  it.each([
+    ['set_x(10)', 'set_x(20)', { x: 20 }],
+    ['go_to_xy(10, 10)', 'go_to_xy(10, 50)', { x: 10, y: 50 }],
+    ['go_to_xy(10, 10)\nchange_y(5)', 'go_to_xy(20, 10)\nchange_y(5)', { x: 20, y: 15 }],
+    // As if it had been so from the start, not once more on top.
+    ['move(10)', 'move(50)', { x: 50 }],
+    ['change_x(10)\nchange_x(5)', 'change_x(10)\nchange_x(7)', { x: 17 }],
+    ['turn_right(15)', 'turn_right(30)', { direction: 120 }],
+    ['point_in_direction(0)', 'point_in_direction(45)', { direction: 45 }],
+    ['set_size(100)', 'set_size(50)', { size: 50 }],
+    ['set_volume(100)', 'set_volume(30)', { volume: 30 }],
+    ['say("a")', 'say("b")', { bubble: { text: 'b', think: false } }],
+    ['glide_to_xy(0.01, 10, 0)', 'glide_to_xy(0.01, 60, 0)', { x: 60 }],
+    // A later block decides.
+    ['set_size(100)\nset_size(80)', 'set_size(50)\nset_size(80)', { size: 80 }],
+  ])('%s becomes %s', (before, after, now) => {
+    expect(edit(before, after).sprite).toMatchObject(now);
+  });
+  it('for variables and effects', () => {
+    const { sprite, get } = edit(
+      'global a\na = 1\nset_effect("ghost", 10)',
+      'global a\na = 7\nset_effect("ghost", 60)',
+    );
+    expect([get('a'), sprite.effects.ghost]).toEqual(['7', 60]);
+  });
+  it('leaves alone what has been moved since', () => {
+    const { vm, sprite, to } = edit('set_x(10)', 'set_x(20)');
+    const project = vm.snapshot();
+    vm.sync({ ...project, targets: project.targets.map((t, i) => (i ? { ...t, x: 99 } : t)) });
+    to('set_x(30)');
+    expect(sprite.x).toBe(99);
+  });
+  it('in the middle of blocks that take time', () => {
+    const a = edit('say_for("a", 100)', 'say_for("b", 100)', 3);
+    a.step(1);
+    expect(a.sprite.bubble?.text).toBe('b');
+    a.to('say_for("b", 0)');
+    a.step(2);
+    expect(a.vm.running).toBe(false);
+    const g = edit('glide_to_xy(1, 100, 0)', 'glide_to_xy(1, 0, 100)', 16);
+    g.step(20);
+    expect([g.sprite.x, g.sprite.y]).toEqual([0, 100]);
+    const w = edit('wait(100)\nset_x(5)', 'wait(0)\nset_x(5)', 3);
+    w.step(2);
+    expect(w.sprite.x).toBe(5);
+  });
+  it('through the inputs of a custom block', () => {
+    const code = (word: string) =>
+      `def shout(word):\n    show_text(word, 0, 0, "Arial", "bold", 40, "#ff0000", "no effect")\n\n${flag(`shout("${word}")`)}`;
+    expect(edit(code('one'), code('two')).sprite.text?.text).toBe('two');
   });
 });

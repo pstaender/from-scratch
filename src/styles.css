@@ -1775,11 +1775,24 @@ kbd {
 .warnings li {
   padding: 4px 0;
 }
+.library-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
 .library-group {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 0;
   & select {
     min-width: 160px;
     padding: 6px 10px;

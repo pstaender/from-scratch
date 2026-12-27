@@ -236,6 +236,19 @@ try {
     await page.getByRole('button', { name: 'Gem' }).click();
     await until(async () => (await page.locator('.sprite-list li').count()) === 2, 'no second sprite');
   });
+  await step('imports a sprite from a file in the library', async () => {
+    await page.getByRole('button', { name: 'Choose a Sprite' }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.waitForTimeout(300);
+    await shot('75-import-sprite');
+    await page.getByRole('dialog').getByRole('button', { name: 'Import from file' }).click();
+    await (await chooser).setFiles('tests/fixtures/walk.gif');
+    await page.locator('.sprite-list .tile', { hasText: 'walk' }).waitFor();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await until(async () => (await page.locator('.sprite-list li').count()) === 2, 'still there');
+    await page.locator('.sprite-list .tile', { hasText: 'Gem' }).click();
+  });
   await step('draws a vector costume', async () => {
     await page.getByRole('tab', { name: 'Costumes' }).click();
     await page.waitForTimeout(300);
@@ -1225,27 +1238,74 @@ try {
       });
       await step('writes on the stage, also for a hidden sprite and after the program', async () => {
         await view('JavaScript');
-        await run('showText("Game over", "Impact", "regular", 60, "#ff0000", "drop shadow");');
+        await run('showText("Game over", 0, 0, "Impact", "regular", 60, "#ff0000", "drop shadow");');
         await until(async () => (await count(RED)) > 3000, async () => `${await count(RED)} red pixels`);
         await page.waitForTimeout(300);
         expect((await count(RED)) > 3000, 'gone after the program');
         await shot('71-text-shadow');
       });
       await step('has styles, a border and several lines', async () => {
-        await run('show();\n  setSize(300);\n  showText("A longer text that needs more than one line", "Georgia", "strikethrough", 48, "#ff0000", "white border");');
+        await run('show();\n  setSize(300);\n  showText("A longer text that needs more than one line", 0, 0, "Georgia", "strikethrough", 48, "#ff0000", "white border");');
         await page.waitForTimeout(500);
         expect((await count(RED)) > 3000, 'no text');
         await shot('72-text-border');
       });
       await step('an empty text removes it', async () => {
-        await run('showText("Hi", "Arial", "bold", 80, "#ff0000", "no effect");\n  wait(0.5);\n  showText("", "Arial", "bold", 80, "#ff0000", "no effect");');
+        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");\n  wait(0.5);\n  showText("", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");');
         await until(async () => (await count(RED)) > 1000, 'no text');
         await until(async () => (await count(RED)) === 0, 'still there');
       });
       await step('becomes blocks', async () => {
+        await run('showText("Hi", 0, 0, "Arial", "bold", 80, "#ff0000", "no effect");');
+        await until(async () => (await count(RED)) > 1000, 'no text');
         await view('Blocks');
         await page.waitForTimeout(500);
         await shot('73-text-block');
+      });
+      await step('changing a value in the block shows on the stage at once', async () => {
+        const slot = async (n, value) => {
+          const b = await page.locator('.blocklySvg > g .blocklyBlockCanvas .slot_num').nth(n).boundingBox();
+          await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+          await page.locator('.blocklyHtmlInput').fill(value);
+        };
+        const before = await count(RED);
+        // Size, while still typing.
+        await slot(2, '160');
+        await until(async () => (await count(RED)) > before * 2.5, 'not larger');
+        await page.keyboard.press('Enter');
+        await slot(0, '900');
+        await until(async () => (await count(RED)) === 0, 'did not move away');
+        await page.keyboard.press('Enter');
+        expect(!(await page.locator('.halt.active').count()), 'started the program');
+        await page.waitForTimeout(600);
+        // One step takes back one edit, and the stage follows.
+        const undo = page.getByRole('button', { name: 'Undo', exact: true });
+        await undo.click();
+        await until(async () => (await count(RED)) > before * 2.5, 'undo of x does not show');
+        await undo.click();
+        await until(async () => Math.abs((await count(RED)) - before) < 50, 'undo of the size does not show');
+        const redo = page.getByRole('button', { name: 'Redo', exact: true });
+        await redo.click();
+        await until(async () => (await count(RED)) > before * 2.5, 'redo does not show');
+        await shot('74-text-edited');
+      });
+      await step('so does the position of a sprite', async () => {
+        await view('JavaScript');
+        await run('goToXY(10, 20);');
+        const x = () => page.locator('.sprite-info').getByLabel('x', { exact: true }).inputValue();
+        await until(async () => (await x()) === '10', x);
+        await view('Blocks');
+        await page.waitForTimeout(500);
+        const b = await page.locator('.blocklySvg > g .blocklyBlockCanvas .slot_num').first().boundingBox();
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        await page.locator('.blocklyHtmlInput').fill('70');
+        await until(async () => (await x()) === '70', x);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(600);
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await until(async () => (await x()) === '10', x);
+        await page.getByRole('button', { name: 'Redo', exact: true }).click();
+        await until(async () => (await x()) === '70', x);
       });
     }),
     suite('speech', async ({ page, step, until, shot, view, type, goOffline }) => {

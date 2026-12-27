@@ -8,6 +8,7 @@ import { audioContext, decodeSound } from '../vm/audio';
 import { closeDialog } from './dialogs';
 import { Icon } from './Icon';
 import { Modal } from './Modal';
+import { uploadSprite } from './Sprites';
 
 const ALL = 'all';
 /** The group picked last, kept until the page is closed. */
@@ -123,23 +124,35 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
   }[kind];
   return (
     <Modal title={title} wide>
-      <label className="library-group">
-        {t('Collection')}
-        <select
-          value={group}
-          onChange={(e) => {
-            setChosen(null);
-            setGroup((lastGroup = e.target.value));
-          }}
-        >
-          {COLLECTIONS.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.id === 'default' ? t('Default') : c.name}
-            </option>
-          ))}
-          <option value={ALL}>{t('All')}</option>
-        </select>
-      </label>
+      <div className="library-head">
+        <label className="library-group">
+          {t('Collection')}
+          <select
+            value={group}
+            onChange={(e) => {
+              setChosen(null);
+              setGroup((lastGroup = e.target.value));
+            }}
+          >
+            {COLLECTIONS.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.id === 'default' ? t('Default') : c.name}
+              </option>
+            ))}
+            <option value={ALL}>{t('All')}</option>
+          </select>
+        </label>
+        {kind === 'sprites' && (
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => void uploadSprite().then((ok) => ok && closeDialog())}
+          >
+            <Icon name="upload" />
+            {t('Import from file')}
+          </button>
+        )}
+      </div>
       {/* A new group starts at the top again. */}
       <div key={group} className="library">
         {shown.map((c) => {

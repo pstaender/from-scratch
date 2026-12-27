@@ -50,6 +50,10 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Names with spaces map to identifiers through `code/names.ts`; the variable id is what counts, not the name.
 - Code with errors never touches the blocks. The store's `brokenCode` flag guards navigation.
 - Edits reach running scripts at once. Threads find their blocks again by id (`src/vm/places.ts`), so primitives read slots through `t.value` / `t.field` / `t.mouth`, never `b.inputs` directly. `Thread.stack` ends a block that is removed while it runs; clean up in `finally`. `keepIds` carries the ids over when code is compiled.
+- **Every change to a block must show on the stage at once. This holds for ALL blocks and every attribute**, whether the program runs, waits inside that block or has already ended, and for undo and redo too. It has been forgotten several times, so check it for every new block:
+  - A block that leaves something behind (position, size, text, variable …) goes into `LASTING` in `src/vm/lasting.ts`, with what it changes. After an edit its old effect is taken back and it runs again, unless something else has changed that since.
+  - A block that takes time reads its values through `t.live(b, …)`, never once at the start; `SETTLE` in `primitives.ts` holds its outcome for edits made afterwards.
+  - Only blocks that do something once (play a sound, broadcast, make a clone, change a list, show a monitor) take effect the next time they run. A test in `tests/vm.test.ts` fails for a block that is in none of these groups.
 - Clicking a script starts it but never stops it: the click also selects, and editing must not interrupt the program.
 - A click selects one block, a double click the whole stack from there on; dragging, copying and deleting follow the selection (`src/blocks/blockly/selection.ts`).
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
@@ -69,7 +73,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - No network requests at run time, with one exception: the first use of a voice downloads it from our own site (`src/speech/voices.ts`), which the stage shows with progress and a cancel button (`VoiceStatus`). It then stays in a cache of its own, which the service worker leaves alone. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
 - The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource. "show text" bundles none: it offers common system fonts with fallbacks (`font` in `menus.ts`, `src/vm/fonts.ts`).
-- "show text" writes in front of everything, at the sprite's place even while it is hidden, or in the middle of the stage. An empty text removes it; it stays when the program stops and goes at the next green flag. In `.sb3` files it becomes "say".
+- "show text" writes in front of everything, at its own x and y, also while the sprite is hidden. Each sprite and the stage has one text. An empty text removes it; it stays when the program stops and goes at the next green flag. In `.sb3` files it becomes "say".
 - TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with the logo's blue for the top bar (`--bar`) and its orange as the accent (`--accent`); otherwise only blocks and the green flag are colourful.

@@ -3,6 +3,7 @@ import { type BlockNode, type Project, type Scalar, type Script, type Target } f
 import { Actor, LIVE_PROPS, noEffects } from './actor';
 import { allowVoices } from '../speech/voices';
 import { AudioEngine } from './audio';
+import { applyEdits, begin, end, wording, type Call } from './lasting';
 import { placesOf } from './places';
 import { COMMANDS, REPORTERS } from './primitives';
 import { Renderer } from './renderer';
@@ -23,6 +24,8 @@ export class StopProcedure extends Error {}
 export class Thread {
   /** Values of the innermost custom block's inputs. */
   params: Record<string, Scalar> = {};
+  /** The custom block it is in. */
+  call: Call | null = null;
   inProcedure = 0;
   warp = 0;
   done = false;
@@ -31,7 +34,7 @@ export class Thread {
   /** The scripts as they were at the start. As long as they are the same, there is nothing to look up. */
   private readonly origin: readonly Script[];
   /** Not part of the sprite's scripts, such as a block clicked in the palette. */
-  private readonly loose: boolean;
+  readonly loose: boolean;
   constructor(
     readonly vm: VM,
     readonly actor: Actor,
@@ -76,6 +79,18 @@ export class Thread {
     return REPORTERS[b.op]?.(this, b) ?? '';
   }
 
+  /** A value that is worked out once, and again only when the block is edited while it runs. */
+  live<T>(b: BlockNode, read: () => T): () => T {
+    let node = this.latest(b);
+    let value = read();
+    return () => {
+      const now = this.latest(b);
+      if (now !== node && wording(now) !== wording(node)) value = read();
+      node = now;
+      return value;
+    };
+  }
+
   /** Runs the blocks in one mouth of a C-shaped block. */
   mouth(b: BlockNode, name: string): Run {
     return this.stack(this.latest(b).stacks?.[name]);
@@ -89,16 +104,20 @@ export class Thread {
       const b = list[i]!;
       const home = this.loose ? '' : placesOf(seen).get(b.id)?.home;
       const stayed = (x: BlockNode) => placesOf(this.actor.def.scripts).get(x.id)?.home === home && this.belongs(x);
+      const mark = begin(this, b);
       const run = COMMANDS[b.op]?.(this, b);
+      let whole = true;
       if (run)
         for (let step = run.next(); !step.done; step = run.next()) {
           yield step.value;
           // Taken out while it was running: it ends right here, with everything inside it.
           if (edited() && !stayed(b)) {
             run.return();
+            whole = false;
             break;
           }
         }
+      if (mark && whole) end(mark);
       if (!edited()) continue;
       // Go on after this block, or after a removed one with what is left.
       const here = stayed(b) ? b : list.slice(i + 1).find(stayed);
@@ -115,10 +134,10 @@ export class Thread {
   *loop(): Run {
     if (!this.warp || performance.now() > this.vm.warpDeadline) yield 'tick';
   }
-  *sleep(ms: number): Run {
-    const end = this.vm.now() + ms;
+  *sleep(ms: () => number): Run {
+    const start = this.vm.now();
     yield 'wait';
-    while (this.vm.now() < end) yield 'wait';
+    while (this.vm.now() < start + ms()) yield 'wait';
   }
 }
 
@@ -176,11 +195,15 @@ export class VM {
     this.answer = '';
   }
 
-  /** Takes over edits. Running values win unless the edit itself changed them. */
-  sync(next: Project): void {
+  /**
+   * Takes over edits. Running values win unless the edit itself changed them. Edited blocks that have already run
+   * show their new values at once; the result says whether that changed something.
+   */
+  sync(next: Project): boolean {
     const prev = this.project;
     this.project = next;
-    if (prev === next) return;
+    if (prev === next) return false;
+    const edited = new Set<string>();
     const kept = this.actors.filter((a) => next.targets.some((t) => t.id === a.def.id));
     for (const a of this.actors) if (!kept.includes(a)) this.remove(a);
     next.targets.forEach((t, i) => {
@@ -196,6 +219,7 @@ export class VM {
       const def = next.targets.find((t) => t.id === old.id)!;
       if (old === def) continue;
       a.def = def;
+      if (old.scripts !== def.scripts) edited.add(def.id);
       if (!a.isClone)
         for (const p of LIVE_PROPS) if (old[p] !== def[p]) (a as unknown as Record<string, unknown>)[p] = def[p];
       a.costume = Math.max(0, Math.min(a.costume, def.costumes.length - 1));
@@ -206,6 +230,7 @@ export class VM {
         if (!a.lists.has(l.id) || (!a.isClone && before.get(l.id) !== l.value)) a.lists.set(l.id, [...l.value]);
     }
     this.renderer.dirty = true;
+    return edited.size > 0 && applyEdits(this, edited);
   }
 
   get stage(): Actor {
@@ -408,6 +433,12 @@ export class VM {
   }
   ask(text: string, actor: Actor, answer: (text: string) => void): void {
     this.question = { text, actor, answer };
+    this.emit('ask');
+  }
+  /** Another text for the open question. */
+  reword(text: string): void {
+    if (!this.question) return;
+    this.question = { ...this.question, text };
     this.emit('ask');
   }
   reply(text: string): void {

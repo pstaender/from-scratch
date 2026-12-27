@@ -1,3 +1,4 @@
+import type { Mark } from './lasting';
 import type { Costume, Project, RotationStyle, Scalar, Target } from '../model/types';
 
 export type EffectName = 'color' | 'fisheye' | 'whirl' | 'pixelate' | 'mosaic' | 'brightness' | 'ghost';
@@ -21,11 +22,13 @@ export interface Pen {
   size: number;
 }
 
-/** What "show text" writes at the place of a sprite, or in the middle of the stage. */
+/** What "show text" writes on the stage. */
 export interface ShownText {
   text: string;
   font: string;
   style: string;
+  x: number;
+  y: number;
   size: number;
   color: string;
   effect: string;
@@ -64,6 +67,8 @@ export class Actor {
   vars = new Map<string, Scalar>();
   lists = new Map<string, Scalar[]>();
   dead = false;
+  /** Which block changed what last, see `lasting.ts`. */
+  readonly marks = new Map<string, Mark>();
 
   constructor(
     public def: Target,

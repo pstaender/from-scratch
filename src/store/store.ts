@@ -167,9 +167,13 @@ interface CommitOptions {
   show?: Partial<Pick<AppState, 'targetId' | 'tab'>>;
 }
 function commit(project: Project, { byProgram = false, key, quiet = byProgram, show }: CommitOptions = {}): void {
-  const next = { ...project, updatedAt: Date.now() };
+  let next: Project = { ...project, updatedAt: Date.now() };
   if (!quiet) history.record(get().project, next, key);
-  vm.sync(next);
+  if (vm.sync(next)) {
+    // Edited blocks ran again. What they changed belongs to this edit and is no step of its own in the history.
+    next = vm.snapshot();
+    vm.sync(next);
+  }
   if (!byProgram) dirty = true;
   set({ project: next, ...show, canUndo: history.canUndo, canRedo: history.canRedo });
   scheduleSave();

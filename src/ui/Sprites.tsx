@@ -160,6 +160,19 @@ const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : tr
 
 const PICTURES = 'image/*,.svg,.gif,.apng,.piskel';
 
+/** A new sprite from a picture or animation. False if there is none. */
+export async function uploadSprite(): Promise<boolean> {
+  const [f] = await pickFiles(PICTURES);
+  if (!f) return false;
+  try {
+    addSprite(newTarget(stem(f.name), await readCostumes(f)));
+    return true;
+  } catch (e) {
+    report(e);
+    return false;
+  }
+}
+
 /** Returns how many were added. */
 export async function uploadCostumes(id: string): Promise<number> {
   let added = 0;
@@ -205,15 +218,6 @@ export function SpritesPane() {
   const paintSprite = () => {
     addSprite(newTarget('Sprite1', [emptyCostume('costume1')]));
     setTab('costumes');
-  };
-  const uploadSprite = async () => {
-    const [f] = await pickFiles(PICTURES);
-    if (!f) return;
-    try {
-      addSprite(newTarget(stem(f.name), await readCostumes(f)));
-    } catch (e) {
-      report(e);
-    }
   };
   return (
     <section className="sprites-pane" aria-label={tr('Sprites')}>
