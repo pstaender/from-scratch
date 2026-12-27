@@ -301,6 +301,36 @@ try {
         await until(async () => (await field('y').inputValue()) === '33' && (await field('x').inputValue()) === '5', async () => `y is ${await field('y').inputValue()}`);
         await page.getByRole('button', { name: 'Stop all' }).click();
       });
+      await step('removing blocks changes the running program', async () => {
+        const x = async () => Number(await field('x').inputValue());
+        const angle = async () => Number(await field('Direction').inputValue());
+        const start = async () => {
+          await load('whenFlagClicked(() => {\n  while (true) {\n    changeX(1);\n    turnRight(1);\n  }\n});\n');
+          await page.getByRole('button', { name: 'Green flag' }).click();
+          await page.waitForTimeout(300);
+        };
+        /** What still changes. */
+        const moving = async () => {
+          await page.waitForTimeout(300);
+          const [x1, a1] = [await x(), await angle()];
+          await page.waitForTimeout(400);
+          return [(await x()) !== x1, (await angle()) !== a1].join();
+        };
+        await start();
+        await pick('turn');
+        expect((await moving()) === 'true,true', 'selecting a block stopped the script');
+        await page.keyboard.press('Delete');
+        const deleted = await moving();
+        expect(deleted === 'true,false', `after deleting turn: ${deleted}`);
+        await start();
+        const b = await blocks('forever').last().boundingBox();
+        await page.mouse.move(b.x + 10, b.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(b.x + 220, b.y + 250, { steps: 8 });
+        await page.mouse.up();
+        const dragged = await moving();
+        expect(dragged === 'false,false', `after dragging the loop out: ${dragged}`);
+      });
       await step('a click selects one block, with or without modifier keys', async () => {
         for (const modifier of [undefined, 'Alt', 'Shift']) {
           await load(STACK);
@@ -753,6 +783,10 @@ try {
         await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
         expect((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'not dark');
         await page.locator('.blocklyFlyout', { hasText: 'gehe' }).first().waitFor();
+        await page.locator('.blocklyToolboxCategory', { hasText: 'Variablen' }).click();
+        await page.locator('.blocklyFlyout .blocklyDraggable', { hasText: 'meine' }).first().waitFor();
+        await page.waitForTimeout(600);
+        await shot('27-german-variable');
         expect(await page.evaluate(() => document.fonts.check('600 11px "Inter Variable"', 'aя')), 'Inter is not loaded');
       });
       await step('blocks keep their place in Arabic', async () => {

@@ -138,8 +138,8 @@ export function App() {
   }, [name]);
   useEffect(() => (ready ? listenForShortcuts() : undefined), [ready]);
   if (!ready) return <div className="loading">{t('Loading…')}</div>;
-  const tabs: [Tab, string, 'puzzle' | 'brush' | 'sound'][] = [
-    ['code', t('Code'), 'puzzle'],
+  const tabs: [Tab, string, 'blocks' | 'brush' | 'sound'][] = [
+    ['code', t('Code'), 'blocks'],
     ['costumes', target.isStage ? t('Backdrops') : t('Costumes'), 'brush'],
     ['sounds', t('Sounds'), 'sound'],
   ];

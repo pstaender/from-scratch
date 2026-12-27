@@ -10,7 +10,7 @@ const ICONS = {
   flip: 'flip', front: 'flip-to-front', back: 'flip-to-back', group: 'stack-group-outline', ungroup: 'ungroup',
   zoomIn: 'zoom-in', zoomOut: 'zoom-out', play: 'play-arrow', mic: 'mic-outline', sound: 'volume-up-outline',
   small: 'picture-in-picture-outline', large: 'rectangle-outline', full: 'fullscreen', shrink: 'fullscreen-exit',
-  eye: 'visibility-outline', hide: 'visibility-off-outline', split: 'vertical-split-outline', puzzle: 'extension-outline',
+  eye: 'visibility-outline', hide: 'visibility-off-outline', split: 'vertical-split-outline', blocks: 'code-blocks-outline',
   close: 'close', crop: 'crop', folder: 'folder-outline', cw: 'rotate-right', ccw: 'rotate-left', loop: 'repeat', settings: 'settings-outline',
 };
 const { icons } = JSON.parse(readFileSync('node_modules/@iconify-json/material-symbols/icons.json', 'utf8'));

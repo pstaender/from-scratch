@@ -1,5 +1,5 @@
 import * as Blockly from 'blockly/core';
-import { t, tb } from '../../i18n';
+import { dataName, t, tb } from '../../i18n';
 import type { MenuId } from '../spec';
 import { isBuiltIn, menuOptions } from '../menus';
 import { currentTarget, deleteData, renameData, set, useApp } from '../../store/store';
@@ -51,7 +51,7 @@ export class FieldData extends OpenDropdown {
       const owners = target.isStage ? [target] : [target, s.project.targets[0]!];
       const items = owners
         .flatMap((o): { id: string; name: string }[] => o[dataKind])
-        .map((v): Blockly.MenuOption => [v.name || ' ', v.id]);
+        .map((v): Blockly.MenuOption => [dataName(v.name) || ' ', v.id]);
       const now = this.getValue?.();
       if (now && !items.some((i) => i[1] === now)) items.unshift([t('(missing)'), now]);
       if (!items.length) return [[' ', '']];
@@ -66,8 +66,9 @@ export class FieldData extends OpenDropdown {
     this.setValidator((v) => {
       const id = this.getValue() ?? '';
       if (v === RENAME) {
-        void askText(t('Rename'), t('New name'), this.getText()).then((name) => {
-          const error = name ? renameData(dataKind, id, name) : null;
+        const old = this.getText();
+        void askText(t('Rename'), t('New name'), old).then((name) => {
+          const error = name && name !== old ? renameData(dataKind, id, name) : null;
           if (error) set({ notice: error });
         });
         return null;

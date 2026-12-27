@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { tb } from '../i18n';
+import { dataName, tb } from '../i18n';
 import { CATEGORIES } from '../blocks/palette';
 import { SPEC_BY_OP } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type Monitor, type Scalar } from '../model/types';
@@ -272,7 +272,7 @@ function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
   if (!spec || !owner) return null;
   const name =
     m.op === 'data_variable' || isList
-      ? ([...owner.variables, ...owner.lists].find((v) => v.id === m.param)?.name ?? '')
+      ? dataName([...owner.variables, ...owner.lists].find((v) => v.id === m.param)?.name ?? '')
       : tb(spec.text)
           .replace(/\{.*?\}/, tb(m.param))
           .trim();

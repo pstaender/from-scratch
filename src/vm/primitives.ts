@@ -49,8 +49,12 @@ function speak(t: Thread, value: Scalar, think: boolean): void {
 function* speakFor(t: Thread, b: BlockNode, think: boolean): Run {
   speak(t, t.value(b, 'MESSAGE'), think);
   const mine = t.actor.bubble;
-  yield* t.sleep(t.num(b, 'SECS') * 1000);
-  if (t.actor.bubble === mine) speak(t, '', false);
+  try {
+    yield* t.sleep(t.num(b, 'SECS') * 1000);
+  } finally {
+    // Also when the block is removed meanwhile.
+    if (t.actor.bubble === mine) speak(t, '', false);
+  }
 }
 
 /** Costume or backdrop number (0-based) from a name or a 1-based number. */
@@ -264,13 +268,13 @@ export const COMMANDS: Record<string, Command> = {
   // Control
   control_wait: (t, b) => t.sleep(t.num(b, 'DURATION') * 1000),
   *control_repeat(t, b) {
-    for (let n = Math.round(t.num(b, 'TIMES')); n > 0 && t.exists(b); n--) {
+    for (let n = Math.round(t.num(b, 'TIMES')); n > 0; n--) {
       yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
   },
   *control_forever(t, b) {
-    while (t.exists(b)) {
+    for (;;) {
       yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
@@ -278,10 +282,10 @@ export const COMMANDS: Record<string, Command> = {
   control_if: (t, b) => (t.bool(b, 'CONDITION') ? t.mouth(b, 'SUBSTACK') : undefined),
   control_ifelse: (t, b) => t.mouth(b, t.bool(b, 'CONDITION') ? 'SUBSTACK' : 'SUBSTACK2'),
   *control_waituntil(t, b): Run {
-    while (t.exists(b) && !t.bool(b, 'CONDITION')) yield 'wait';
+    while (!t.bool(b, 'CONDITION')) yield 'wait';
   },
   *control_repeatuntil(t, b) {
-    while (t.exists(b) && !t.bool(b, 'CONDITION')) {
+    while (!t.bool(b, 'CONDITION')) {
       yield* t.mouth(b, 'SUBSTACK');
       yield* t.loop();
     }
@@ -317,8 +321,12 @@ export const COMMANDS: Record<string, Command> = {
     const visible = t.actor.visible && !t.actor.def.isStage;
     if (visible) speak(t, text, false);
     t.vm.ask(visible ? '' : text, t.actor, () => (done = true));
-    while (!done) yield 'wait';
-    if (visible) speak(t, '', false);
+    try {
+      while (!done) yield 'wait';
+    } finally {
+      if (!done) t.vm.cancelQuestion();
+      if (visible) speak(t, '', false);
+    }
   },
   sensing_dragmode: (t, b) => void (t.actor.draggable = t.field(b, 'MODE') === 'draggable'),
   sensing_resettimer: (t) => t.vm.resetTimer(),

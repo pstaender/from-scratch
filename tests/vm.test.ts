@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { compile } from '../src/code';
 import { newProject } from '../src/model/factory';
-import type { Scalar } from '../src/model/types';
+import type { Scalar, Script } from '../src/model/types';
 import type { VM as VMType } from '../src/vm/vm';
 
 let VM: typeof VMType;
@@ -184,6 +184,30 @@ if 9 in bag:
       expect(dx).toBeLessThanOrEqual(1);
       expect(dy).toBe(0);
       expect(vm.running).toBe(false);
+    });
+    it('ends a waiting block that was removed', () => {
+      expect(edit(flag('wait(100)\nchange_x(50)'), flag('change_x(50)')).dx).toBe(50);
+      const say = edit(flag('say_for("hi", 100)\nchange_x(50)'), flag('change_x(50)'));
+      expect([say.dx, say.sprite.bubble]).toEqual([50, null]);
+      const ask = edit(flag('ask_and_wait("name?")\nchange_x(50)'), flag('change_x(50)'));
+      expect([ask.dx, ask.vm.question]).toEqual([50, null]);
+    });
+    it('stops blocks that were moved out of the script', () => {
+      const r = run(flag('while True:\n    change_x(1)\n    change_y(1)'), 3);
+      const move = (change: (s: Script) => Script[]) => {
+        const p = r.vm.project;
+        r.vm.sync({
+          ...p,
+          targets: p.targets.map((t, i) => (i === 1 ? { ...t, scripts: t.scripts.flatMap(change) } : t)),
+        });
+      };
+      move((s) => [
+        { ...s, blocks: s.blocks.slice(0, 1) },
+        { ...s, blocks: s.blocks.slice(1) },
+      ]);
+      const { x } = r.sprite;
+      r.step(5);
+      expect([r.sprite.x, r.vm.running]).toEqual([x, false]);
     });
     it('follows custom blocks', () => {
       const code = (n: number) => `${flag('while True:\n    hop(1)')}\ndef hop(n):\n    change_y(${n})\n`;

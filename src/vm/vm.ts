@@ -45,10 +45,12 @@ export class Thread {
     const { scripts } = this.actor.def;
     return scripts === this.origin || this.loose ? b : (placesOf(scripts).get(b.id)?.node ?? b);
   }
-  /** False once the block has been deleted, which ends its loop. */
-  exists(b: BlockNode): boolean {
-    const { scripts } = this.actor.def;
-    return scripts === this.origin || this.loose || placesOf(scripts).has(b.id);
+  /** Whether a block is still in the script this thread runs, or in a custom block it calls. */
+  private belongs(b: BlockNode): boolean {
+    const now = placesOf(this.actor.def.scripts);
+    const head = now.get(b.id)?.head;
+    if (!head) return false;
+    return head === now.get(this.blocks[0]!.id)?.head || (this.inProcedure > 0 && head.op === PROC_DEF);
   }
 
   value(b: BlockNode, name: string): Scalar {
@@ -81,19 +83,27 @@ export class Thread {
     if (!blocks) return;
     let list = blocks;
     let seen = this.actor.def.scripts;
+    const edited = () => !this.loose && this.actor.def.scripts !== seen;
     for (let i = from; i < list.length; i++) {
       const b = list[i]!;
+      const home = this.loose ? '' : placesOf(seen).get(b.id)?.home;
+      const stayed = (x: BlockNode) => placesOf(this.actor.def.scripts).get(x.id)?.home === home && this.belongs(x);
       const run = COMMANDS[b.op]?.(this, b);
-      if (run) yield* run;
-      const { scripts } = this.actor.def;
-      if (scripts === seen || this.loose) continue;
-      // The scripts were edited meanwhile: go on after this block, or after a deleted one with what is left.
-      const now = placesOf(scripts);
-      const home = placesOf(seen).get(b.id)?.home;
-      const stayed = (x: BlockNode) => now.get(x.id)?.home === home;
+      if (run)
+        for (let step = run.next(); !step.done; step = run.next()) {
+          yield step.value;
+          // Taken out while it was running: it ends right here, with everything inside it.
+          if (edited() && !stayed(b)) {
+            run.return();
+            break;
+          }
+        }
+      if (!edited()) continue;
+      // Go on after this block, or after a removed one with what is left.
       const here = stayed(b) ? b : list.slice(i + 1).find(stayed);
       if (!here) return;
-      const place = now.get(here.id)!;
+      const { scripts } = this.actor.def;
+      const place = placesOf(scripts).get(here.id)!;
       list = place.list;
       i = here === b ? place.index : place.index - 1;
       seen = scripts;
@@ -286,15 +296,22 @@ export class VM {
     this.emit('ask');
   }
 
-  /** Clicking a script starts it, or stops it when it is already running. The second click of two never starts it. */
-  toggle(targetId: string, blocks: readonly BlockNode[], start = true): void {
+  /** Starts a script unless it is already running. */
+  startScript(targetId: string, blocks: readonly BlockNode[]): void {
+    if (!this.runsOf(targetId, blocks).length) this.toggle(targetId, blocks);
+  }
+  /** Starts a script, or stops it when it is already running. */
+  toggle(targetId: string, blocks: readonly BlockNode[]): void {
     const actor = this.original(targetId);
-    const first = blocks[0];
-    if (!actor || !first || first.op === PROC_DEF) return;
-    const running = this.threads.filter((t) => t.actor === actor && t.blocks[0]?.id === first.id);
+    if (!actor || !blocks[0] || blocks[0].op === PROC_DEF) return;
+    const running = this.runsOf(targetId, blocks);
     if (running.length) for (const t of running) t.done = true;
-    else if (start) this.spawn(actor, blocks);
+    else this.spawn(actor, blocks);
     this.emit('threads');
+  }
+  private runsOf(targetId: string, blocks: readonly BlockNode[]): Thread[] {
+    const actor = this.original(targetId);
+    return this.threads.filter((t) => t.actor === actor && t.blocks[0]?.id === blocks[0]?.id);
   }
   evaluate(targetId: string, block: BlockNode): Scalar {
     const actor = this.original(targetId);
@@ -372,6 +389,10 @@ export class VM {
   }
   click(actor: Actor): void {
     this.fire(actor.def.isStage ? 'event_stageclicked' : 'event_spriteclicked', undefined, actor);
+  }
+  cancelQuestion(): void {
+    this.question = null;
+    this.emit('ask');
   }
   ask(text: string, actor: Actor, answer: (text: string) => void): void {
     this.question = { text, actor, answer };

@@ -171,7 +171,12 @@ export function BlocksPane() {
     };
     const showValue = (block: Blockly.BlockSvg, blocks = readStack(block, new Map())): void => {
       const { id } = currentTarget(useApp.getState());
-      if (!isReporterOp(block.type)) return vm.toggle(id, blocks, !wholeStackSelected());
+      if (!isReporterOp(block.type)) {
+        if (block.isInFlyout) vm.toggle(id, blocks);
+        // Selecting a block must not stop its script, and the second click of two does not start it again.
+        else if (!wholeStackSelected()) vm.startScript(id, blocks);
+        return;
+      }
       const r = block.pathObject.svgPath.getBoundingClientRect();
       setValue({ text: String(vm.evaluate(id, blocks[0]!)), x: r.x + r.width / 2, y: r.bottom + 6 });
     };

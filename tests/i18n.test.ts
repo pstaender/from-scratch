@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { closedMenu } from '../src/blocks/menus';
 import { CATEGORIES } from '../src/blocks/palette';
 import { SPECS } from '../src/blocks/spec';
-import { LOCALES, detectLocale, i18n, isRtl, t, tb, type Locale } from '../src/i18n';
+import { LOCALES, dataName, detectLocale, i18n, isRtl, t, tb, type Locale } from '../src/i18n';
 import en from '../src/i18n/locales/en.json';
 
 const locales = Object.keys(LOCALES) as Locale[];
@@ -37,6 +37,7 @@ describe('translations', () => {
     expect(t('Delete "{{name}}"?', { name: 'A & <B>' })).toBe('„A & <B>“ löschen?');
     expect(tb('say {MESSAGE}')).toBe('sage {MESSAGE}');
     expect(tb('constructor')).toBe('constructor');
+    expect([dataName('my variable'), dataName('score')]).toEqual(['meine Variable', 'score']);
     void i18n.changeLanguage('ar');
     expect(isRtl()).toBe(true);
   });

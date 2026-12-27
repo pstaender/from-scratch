@@ -55,6 +55,9 @@ export const t = i18n.t;
 export const tb = (text: string): string =>
   Object.hasOwn(en.blocks, text) ? i18n.t(text as keyof typeof en.blocks, { ns: 'blocks' }) : text;
 
+/** The variable every project starts with is stored in English like all names, but shown in the chosen language. */
+export const dataName = (name: string): string => (name === 'my variable' ? t(name) : name);
+
 export const isLocale = (x: unknown): x is Locale => typeof x === 'string' && Object.hasOwn(LOCALES, x);
 export const isRtl = (): boolean => i18n.dir() === 'rtl';
 
