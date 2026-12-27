@@ -1,7 +1,8 @@
 // Drives the built app in a real browser. Needs `npm run build` first.
 // Each suite has its own browser profile, so they run side by side. `node e2e/smoke.mjs backdrops` runs only that one.
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
+import { unzipSync } from 'fflate';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { sampleSb3 } from '../tests/sample-sb3.mjs';
@@ -139,15 +140,15 @@ try {
     await page.waitForTimeout(600);
   });
   await step('the code tab names the sprite, a double click opens its costumes', async () => {
-    const coding = page.locator('.view-bar .coding');
+    const coding = page.locator('.view-bar .coding input');
     const tab = (name) => page.getByRole('tab', { name });
-    expect((await coding.innerText()) === 'Sprite1', await coding.innerText());
+    expect((await coding.inputValue()) === 'Sprite1', await coding.inputValue());
     await page.locator('.stage-tile > button').click();
-    await until(async () => (await coding.innerText()) === 'Stage', () => coding.innerText());
+    await until(async () => (await coding.inputValue()) === 'Stage', () => coding.inputValue());
     await page.locator('.sprite-list .tile').first().dblclick();
     await until(async () => (await tab('Costumes').getAttribute('aria-selected')) === 'true', 'costumes not open');
     await tab('Code').click();
-    await until(async () => (await coding.innerText()) === 'Sprite1', () => coding.innerText());
+    await until(async () => (await coding.inputValue()) === 'Sprite1', () => coding.inputValue());
     await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
   });
   await step('drags a block out of the palette', async () => {
@@ -918,11 +919,11 @@ try {
         await page.waitForTimeout(400);
         const before = await look();
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'Export as…' }).click();
+        await page.getByRole('menuitem', { name: 'Export' }).click();
         const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Scratch 3/ }).click()]);
         const open = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'Open project file…' }).click();
+        await page.getByRole('menuitem', { name: 'Open project file' }).click();
         await (await open).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
         await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
         await page.waitForTimeout(500);
@@ -1697,9 +1698,84 @@ try {
         await page.getByRole('button', { name: 'Undo to last working code' }).click();
         await until(() => undo.isEnabled(), 'still disabled');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'New project…' }).click();
+        await page.getByRole('menuitem', { name: 'New project' }).click();
         await page.locator('dialog .primary').click();
         await until(() => undo.isDisabled(), 'history of the old project');
+      });
+    }),
+    suite('names and pictures', async ({ page, step, until, shot, view, type, text, field }) => {
+      const name = page.locator('.view-bar .coding input');
+      const rename = async (to) => { await name.fill(to); await name.press('Enter'); };
+      const tile = page.locator('.sprite-list .tile').first();
+      const exportSvg = async () => {
+        await page.getByRole('button', { name: 'File', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Export' }).click();
+        await shot('82-export');
+        const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /svg/ }).click()]);
+        return { name: file.suggestedFilename(), data: readFileSync(await file.path()) };
+      };
+      await step('the name above the blocks can be changed', async () => {
+        await rename('Hero');
+        await until(async () => (await tile.innerText()).includes('Hero'), () => tile.innerText());
+        expect((await field('Sprite').inputValue()) === 'Hero', 'not in the sprite info');
+        await rename('  ');
+        expect((await name.inputValue()) === 'Hero', 'an empty name was taken');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await until(async () => (await name.inputValue()) === 'Sprite1', () => name.inputValue());
+        await page.getByRole('button', { name: 'Redo' }).click();
+        await until(async () => (await name.inputValue()) === 'Hero', () => name.inputValue());
+      });
+      await step('the stage, too, while code still calls it Stage', async () => {
+        await page.locator('.stage-tile > button').click();
+        await until(async () => (await name.inputValue()) === 'Stage', () => name.inputValue());
+        await rename('hero');
+        await until(async () => (await page.locator('.stage-tile strong').innerText()) === 'hero', 'not on the right');
+        await shot('83-stage-name');
+        await tile.click();
+      });
+      await step('without blocks there is nothing to export', async () => {
+        await page.getByRole('button', { name: 'File', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Export' }).click();
+        await page.getByRole('button', { name: /svg/ }).click();
+        await page.getByText('There are no blocks to export yet.').waitFor();
+      });
+      await step('exports blocks as a drawing that needs nothing else', async () => {
+        await view('JavaScript');
+        await type('// A free note\n\n// Runs around\nwhenFlagClicked(() => {\n  score = 5;\n  while (true) {\n    turnRight(15);\n    if (touching("edge")) {\n      say(join("Hi ", score));\n    }\n  }\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        const { name: file, data } = await exportSvg();
+        expect(file === 'Untitled - Hero.svg', file);
+        const svg = data.toString();
+        writeFileSync('e2e/shots/84-blocks.svg', data);
+        for (const part of ['A free note', 'Runs around', 'score', 'forever'])
+          expect(svg.replaceAll('\u00a0', ' ').includes(part), `"${part}" is missing`);
+        expect(!/class=|foreignObject|href="(?!data:)|missing\)/.test(svg), 'depends on the editor');
+        // It has to look right as a picture of its own.
+        const other = await page.context().newPage();
+        await other.setContent(`<body style="margin:0;background:#fff"><img src="data:image/svg+xml;base64,${data.toString('base64')}">`);
+        const size = await other.locator('img').evaluate(async (i) => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; });
+        expect(size[0] > 200 && size[1] > 200, `${size}`);
+        await other.screenshot({ path: 'e2e/shots/84-blocks-svg.png' });
+        await other.close();
+      });
+      await step('one file for each sprite with blocks', async () => {
+        // The stage has blocks with its own variables and menus while the sprite is open in the editor.
+        await page.locator('.stage-tile > button').click();
+        await page.waitForTimeout(200);
+        await type('whenFlagClicked(() => {\n  nextBackdrop();\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        await tile.click();
+        await view('Blocks');
+        await page.waitForTimeout(500);
+        const { name: file, data } = await exportSvg();
+        expect(file === 'Untitled - Blocks.zip', file);
+        const files = unzipSync(new Uint8Array(data));
+        expect(Object.keys(files).sort().join() === 'Hero 2.svg,hero.svg', Object.keys(files).join());
+        expect(new TextDecoder().decode(files['hero.svg']).includes('backdrop'), 'the wrong blocks');
+        // The editor goes on as before.
+        await view('JavaScript');
+        await until(async () => (await text()).includes('turnRight(15)'), text);
+        expect(!(await page.locator('body > div[inert]').count()), 'the hidden workspace is still there');
       });
     }),
     suite('flicker', async ({ page, step, until, view, type }) => {
@@ -1813,6 +1889,15 @@ try {
       await step('shows the logo', async () => {
         const width = await page.getByRole('img', { name: 'From Scratch' }).evaluate((e) => e.naturalWidth && e.clientWidth);
         expect(width > 60, `logo is ${width} wide`);
+      });
+      await step('a pressed icon button can still be seen under the pointer', async () => {
+        const button = page.getByRole('button', { name: 'Large stage' });
+        const color = () => button.evaluate((b) => getComputedStyle(b).color);
+        expect((await color()) === 'rgb(255, 255, 255)', await color());
+        await button.hover();
+        await until(async () => (await color()) === 'rgb(43, 45, 48)', color);
+        await shot('85-pressed-hover');
+        await page.mouse.move(700, 400);
       });
       await step('Enter starts and stops the project', async () => {
         const running = () => page.locator('.halt.active').count();
@@ -1949,13 +2034,13 @@ try {
         const [own] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
         expect(own.suggestedFilename() === 'f.fscratch', own.suggestedFilename());
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'Export as…' }).click();
+        await page.getByRole('menuitem', { name: 'Export' }).click();
         await shot('44-export');
         const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Scratch 3/ }).click()]);
         expect(file.suggestedFilename() === 'f.sb3', file.suggestedFilename());
         const chooser = page.waitForEvent('filechooser');
         await page.getByRole('button', { name: 'File' }).click();
-        await page.getByRole('menuitem', { name: 'Open project file…' }).click();
+        await page.getByRole('menuitem', { name: 'Open project file' }).click();
         await (await chooser).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
         await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
         await view('Blocks');
@@ -2195,7 +2280,7 @@ try {
   await step('opens an .sb3 file', async () => {
     const chooser = page.waitForEvent('filechooser');
     await page.getByRole('button', { name: 'File' }).click();
-    await page.getByRole('menuitem', { name: 'Open project file…' }).click();
+    await page.getByRole('menuitem', { name: 'Open project file' }).click();
     await (await chooser).setFiles({ name: 'Sample.sb3', mimeType: 'application/zip', buffer: Buffer.from(sampleSb3()) });
     await page.getByRole('dialog').getByText('music_playDrumForBeats').waitFor();
     await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { t as translate } from '../i18n';
+import { t as translate, targetName } from '../i18n';
 import { newTarget } from '../model/factory';
 import { STAGE_H, STAGE_W, uid, type Costume, type RotationStyle, type Target } from '../model/types';
 import {
@@ -303,7 +303,7 @@ export function SpritesPane() {
           onClick={() => selectTarget(stage.id)}
           onDoubleClick={() => setTab('costumes')}
         >
-          <strong>{tr('Stage')}</strong>
+          <strong>{targetName(stage)}</strong>
           <span>{tr('Backdrops')}</span>
         </button>
         <ol className="stage-backdrops" aria-label={tr('Backdrops')}>

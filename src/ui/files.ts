@@ -1,4 +1,6 @@
-import { t } from '../i18n';
+import { strToU8, zipSync } from 'fflate';
+import { scriptsToSvg } from '../blocks/blockly/svg';
+import { t, targetName } from '../i18n';
 import { STAGE_H, STAGE_W, uid, type Costume, type Project, type Sound } from '../model/types';
 import { importSb3, type Measure } from '../store/sb3';
 import { writeSb3 } from '../store/sb3-write';
@@ -164,7 +166,8 @@ export const makeSound = async (name: string, samples: Float32Array, rate: numbe
 
 const FORMAT = 'from-scratch-project';
 
-const fileName = (p: Project): string => p.name.replace(/[\\/:*?"<>|]/g, '_') || 'project';
+const safe = (name: string): string => name.trim().replace(/[\\/:*?"<>|]/g, '_');
+const fileName = (p: Project): string => safe(p.name) || 'project';
 /** Scratch only knows pictures with a whole number of pixels per stage unit, so others are redrawn. */
 async function wholePixels(c: Costume): Promise<Costume> {
   if (c.format === 'svg') return c;
@@ -179,6 +182,25 @@ export async function exportSb3File(p: Project): Promise<void> {
     p.targets.map(async (t) => ({ ...t, costumes: await Promise.all(t.costumes.map(wholePixels)) })),
   );
   download(`${fileName(p)}.sb3`, await writeSb3({ ...p, targets }, measure), 'application/x.scratch.sb3');
+}
+
+/** One .svg file for each sprite with scripts; several are packed together, as browsers dislike many downloads at once. */
+export async function exportSvgFiles(p: Project): Promise<boolean> {
+  const files: Record<string, Uint8Array> = {};
+  const taken: string[] = [];
+  for (const target of p.targets.filter((x) => x.scripts.length)) {
+    // Many systems do not tell upper and lower case apart in file names.
+    const plain = safe(targetName(target)) || 'sprite';
+    let name = plain;
+    for (let n = 2; taken.includes(name.toLowerCase()); n++) name = `${plain} ${n}`;
+    taken.push(name.toLowerCase());
+    files[`${name}.svg`] = strToU8(await scriptsToSvg(target));
+  }
+  const all = Object.entries(files);
+  if (!all.length) return false;
+  if (all.length === 1) download(`${fileName(p)} - ${all[0]![0]}`, all[0]![1] as BlobPart, 'image/svg+xml');
+  else download(`${fileName(p)} - ${t('Blocks')}.zip`, zipSync(files) as BlobPart, 'application/zip');
+  return true;
 }
 
 export function exportProject(p: Project): void {

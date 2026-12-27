@@ -93,7 +93,9 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - "Convert to Vector" traces the picture in a worker (`src/paint/trace.ts`). The engine in `src/vendor/vector-krum/` is copied from another project under its own terms; see the README there, and do not reformat it.
 - Pixel art backdrops are kept in their original size (one image pixel per drawn pixel) in `src/assets/backdrops/` and enlarged by a whole number without smoothing when added. They are files of their own, listed in `PIXEL_BACKDROPS` in `collections.ts`.
 - Speech is Kyutai's Pocket TTS, run by `phonon-tts` (WebAssembly in a worker). Models and speakers are chosen in `scripts/voices.mjs`; use only speakers whose licence allows it (not Expresso, EARS or "juergen"). The models stumble over digits, so `src/speech/numbers.ts` writes numbers out; a new language needs that too. In `.sb3` files a speech block becomes Scratch's three: set voice, set language, speak.
-- "Download project" writes `.fscratch`, the project exactly as it is. `.sb3` is an export for Scratch ("Export as…") and loses what Scratch does not know, such as `pixel`.
+- "Download project" writes `.fscratch`, the project exactly as it is. `.sb3` is an export for Scratch ("Export") and loses what Scratch does not know, such as `pixel`.
+- Blocks are exported as SVG by `src/blocks/blockly/svg.ts`: a hidden workspace draws them, and the copy carries its colours, fonts and icons with it. Dropdowns ask `withTarget` whose blocks they belong to.
+- The stage can be renamed, but that is only shown (`targetName`). Blocks, code and `.sb3` files always say "Stage".
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

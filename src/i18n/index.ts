@@ -58,6 +58,10 @@ export const tb = (text: string): string =>
 /** The variable every project starts with is stored in English like all names, but shown in the chosen language. */
 export const dataName = (name: string): string => (name === 'my variable' ? t(name) : name);
 
+/** The stage is translated until somebody gives it a name of its own. */
+export const targetName = (x: { isStage: boolean; name: string }): string =>
+  x.isStage && x.name === 'Stage' ? t('Stage') : x.name;
+
 export const isLocale = (x: unknown): x is Locale => typeof x === 'string' && Object.hasOwn(LOCALES, x);
 export const isRtl = (): boolean => i18n.dir() === 'rtl';
 

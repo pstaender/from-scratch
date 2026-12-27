@@ -402,7 +402,13 @@ export function renameSprite(id: string, name: string): void {
   const old = project.targets.find((t) => t.id === id);
   const clean = name.trim();
   const banned = ['Stage', 'myself', 'edge', 'mouse-pointer', 'random position'];
-  if (!old || old.isStage || !clean || clean === old.name) return;
+  if (!old || !clean || clean === old.name) return;
+  if (old.isStage) {
+    // Blocks and files always call it "Stage"; this is only what people see.
+    const others = project.targets.filter((t) => t.id !== id).map((t) => t.name);
+    const name = clean === tr('Stage') ? 'Stage' : uniqueName(clean, others);
+    return updateTarget(id, { name });
+  }
   const next = uniqueName(clean, [...banned, ...project.targets.filter((t) => t.id !== id).map((t) => t.name)]);
   const targets = project.targets.map((t) => {
     const scripts = structuredClone(t.scripts);

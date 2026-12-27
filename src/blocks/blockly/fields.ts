@@ -1,10 +1,23 @@
 import * as Blockly from 'blockly/core';
-import { dataName, t, tb } from '../../i18n';
+import { dataName, t, targetName, tb } from '../../i18n';
 import type { MenuId } from '../spec';
 import { isBuiltIn, menuOptions } from '../menus';
 import { currentTarget, deleteData, renameData, set, useApp } from '../../store/store';
 import { askText } from '../../ui/dialogs';
+import type { Target } from '../../model/types';
 import { decimalPoint } from '../../vm/values';
+
+/** Whose blocks are being drawn, when it is not the sprite open in the editor. */
+let drawn: Target | null = null;
+export function withTarget(target: Target, draw: () => void): void {
+  drawn = target;
+  try {
+    draw();
+  } finally {
+    drawn = null;
+  }
+}
+const owner = (s: Parameters<typeof currentTarget>[0]): Target => drawn ?? currentTarget(s);
 
 const RENAME = '\u0000rename';
 const DELETE = '\u0000delete';
@@ -37,8 +50,12 @@ class OpenDropdown extends Blockly.FieldDropdown {
 /** The first real entry, for menus whose default depends on the project. */
 export function firstOption(menu: MenuId): string {
   const s = useApp.getState();
-  return menuOptions(menu, s.project, currentTarget(s))[0] ?? '';
+  return menuOptions(menu, s.project, owner(s))[0] ?? '';
 }
+
+/** The stage is always "Stage" in the blocks, but shown with the name it was given. */
+const label = (menu: MenuId, entry: string): string =>
+  !isBuiltIn(menu, entry) ? entry : entry === 'Stage' ? targetName(useApp.getState().project.targets[0]!) : tb(entry);
 
 export class FieldMenu extends OpenDropdown {
   constructor(
@@ -47,10 +64,10 @@ export class FieldMenu extends OpenDropdown {
   ) {
     super(function (this: Blockly.FieldDropdown): Blockly.MenuOption[] {
       const s = useApp.getState();
-      const names = menuOptions(menu, s.project, currentTarget(s));
+      const names = menuOptions(menu, s.project, owner(s));
       const now = this.getValue?.() ?? null;
       if (now && !names.includes(now)) names.unshift(now);
-      const options: Blockly.MenuOption[] = names.map((n) => [(isBuiltIn(menu, n) ? tb(n) : n) || ' ', n]);
+      const options: Blockly.MenuOption[] = names.map((n) => [label(menu, n) || ' ', n]);
       if (menu === 'broadcast') options.push([t('New message…'), NEW_MESSAGE]);
       return options.length ? options : [[' ', '']];
     });
@@ -70,7 +87,7 @@ export class FieldData extends OpenDropdown {
   constructor(dataKind: 'variables' | 'lists') {
     super(function (this: Blockly.FieldDropdown): Blockly.MenuOption[] {
       const s = useApp.getState();
-      const target = currentTarget(s);
+      const target = owner(s);
       const owners = target.isStage ? [target] : [target, s.project.targets[0]!];
       const items = owners
         .flatMap((o): { id: string; name: string }[] => o[dataKind])

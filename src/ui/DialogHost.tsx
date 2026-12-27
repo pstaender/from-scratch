@@ -19,7 +19,7 @@ import {
 } from '../store/store';
 import { closeDialog, openDialog, useDialog, type Dialog } from './dialogs';
 import { IconButton } from './Icon';
-import { exportSb3, startProject } from './actions';
+import { exportSb3, exportSvg, startProject } from './actions';
 import { LibraryDialog } from './Library';
 import { Actions, Modal } from './Modal';
 import { SettingsDialog } from './Settings';
@@ -57,7 +57,7 @@ function TextDialog({ d }: { d: Dialog & { kind: 'text' } }) {
 function ExportDialog() {
   const { t } = useTranslation();
   return (
-    <Modal title={t('Export as…')}>
+    <Modal title={t('Export')}>
       <div className="export">
         <button
           className="format"
@@ -68,6 +68,16 @@ function ExportDialog() {
         >
           <strong>Scratch 3 (.sb3)</strong>
           <span>{t('Opens in Scratch.')}</span>
+        </button>
+        <button
+          className="format"
+          onClick={() => {
+            closeDialog();
+            void exportSvg();
+          }}
+        >
+          <strong>{t('Blocks as pictures (.svg)')}</strong>
+          <span>{t('One file for the stage and for each sprite that has blocks. Several come in one .zip file.')}</span>
         </button>
         <p className="hint">
           {t(
@@ -298,7 +308,7 @@ function ProjectsDialog() {
       </ul>
       <div className="actions">
         <button className="primary" onClick={() => openDialog({ kind: 'new' })}>
-          {t('New project…')}
+          {t('New project')}
         </button>
       </div>
     </Modal>

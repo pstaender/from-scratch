@@ -241,6 +241,10 @@ class NoteIcon extends Blockly.icons.CommentIcon {
     super.setText(text);
     if (this.tip) this.tip.textContent = text;
   }
+  override loadState(state: Blockly.icons.CommentState): void {
+    super.loadState(state);
+    if (this.tip) this.tip.textContent = this.getText();
+  }
   override onTextChange(): void {
     super.onTextChange();
     if (this.tip) this.tip.textContent = this.getText();

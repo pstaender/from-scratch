@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { t as translate } from '../i18n';
+import { t as translate, targetName } from '../i18n';
 import { useSettings } from '../store/settings';
 import { uid, uniqueName, type Sound } from '../model/types';
 import { addSound, selectTarget, set, updateSound, updateTarget, useApp, useTarget } from '../store/store';
@@ -109,7 +109,7 @@ export function SoundsTab() {
         <div className="empty">
           <p>
             {tr('{{name}} has no sounds. Choose, record or upload one.', {
-              name: t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite'),
+              name: targetName(t).trim() || tr('Unnamed sprite'),
             })}
           </p>
           <OtherSounds id={t.id} />
@@ -139,7 +139,7 @@ function OtherSounds({ id }: { id: string }) {
         {others.map((t) => (
           <li key={t.id}>
             <button onClick={() => selectTarget(t.id)}>
-              <strong>{t.isStage ? tr('Stage') : t.name.trim() || tr('Unnamed sprite')}</strong>
+              <strong>{targetName(t).trim() || tr('Unnamed sprite')}</strong>
               <span>{t.sounds.map((s) => s.name).join(', ')}</span>
             </button>
           </li>

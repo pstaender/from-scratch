@@ -4,12 +4,13 @@ import logo from '../logo/logo-text.svg';
 import { version } from '../package.json';
 import { BlocksPane } from './editor/BlocksPane';
 import { CodePane } from './editor/CodePane';
-import type { Text } from './i18n';
+import { targetName, type Text } from './i18n';
 import { setMeta } from './store/db';
 import {
   redo,
   set,
   setTab,
+  renameSprite,
   setView,
   undo,
   update,
@@ -58,13 +59,13 @@ function FileMenu() {
       }
     });
   const items: [Text, () => void, Action?][] = [
-    ['New project…', RUN.newProject, 'newProject'],
-    ['My projects…', () => openDialog({ kind: 'projects' })],
-    ['Open project file…', () => void openFile()],
+    ['New project', RUN.newProject, 'newProject'],
+    ['My projects', () => openDialog({ kind: 'projects' })],
+    ['Open project file', () => void openFile()],
     ['Save', RUN.save, 'save'],
     ['Download project', RUN.download, 'download'],
-    ['Export as…', () => openDialog({ kind: 'export' })],
-    ['Set username…', rename],
+    ['Export', () => openDialog({ kind: 'export' })],
+    ['Set username', rename],
   ];
   return (
     <div className="menu" ref={ref}>
@@ -122,10 +123,15 @@ function CodeTab() {
           </button>
         )}
         <span className="spacer" />
-        <span className="coding" title={target.isStage ? t('Stage') : target.name}>
+        <div className="coding" title={targetName(target)}>
           <img src={costumeUrl(target.costumes[target.costume] ?? target.costumes[0]!)} alt="" draggable={false} />
-          <strong>{target.isStage ? t('Stage') : target.name}</strong>
-        </span>
+          <Field
+            key={target.id}
+            label={t(target.isStage ? 'Stage' : 'Sprite')}
+            value={targetName(target)}
+            onCommit={(v) => renameSprite(target.id, v)}
+          />
+        </div>
       </div>
       <div className={split ? 'panes split' : 'panes'}>
         {/* Blockly fixes texts and writing direction when it starts, so a new language needs a new workspace. */}

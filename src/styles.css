@@ -164,6 +164,10 @@ button {
   &[aria-pressed='true'] {
     background: var(--strong);
     color: #fff;
+    /* The background turns light, so the icon turns dark. */
+    &:hover:not(:disabled) {
+      color: var(--ink);
+    }
   }
 }
 .check {
@@ -394,10 +398,32 @@ main {
     height: 26px;
     object-fit: contain;
   }
-  & strong {
-    overflow: hidden;
+  & .field > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  & input {
+    width: 160px;
+    max-width: 100%;
+    field-sizing: content;
+    min-width: 40px;
+    font-weight: 700;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    background: none;
+    border-color: transparent;
+    &:hover {
+      border-color: var(--line);
+    }
+    &:focus {
+      background: var(--card);
+      border-color: var(--accent);
+    }
+  }
+}
+@supports (field-sizing: content) {
+  .coding input {
+    width: auto;
+    max-width: 260px;
   }
 }
 .panes {

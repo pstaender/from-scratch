@@ -15,7 +15,7 @@ import {
 } from '../store/store';
 import { useSettings, type Action } from '../store/settings';
 import { openDialog, useDialog } from './dialogs';
-import { exportProject, exportSb3File, importProject, pickFiles } from './files';
+import { exportProject, exportSb3File, exportSvgFiles, importProject, pickFiles } from './files';
 import { REDO, UNDO, comboOf, editing } from './keys';
 
 const complain = (e: unknown): void => {
@@ -41,6 +41,16 @@ export async function exportSb3(): Promise<void> {
   try {
     await exportSb3File(useApp.getState().project);
     downloaded();
+  } catch (e) {
+    complain(e);
+  }
+}
+
+/** The blocks as they lie in the editor, one drawing per sprite. */
+export async function exportSvg(): Promise<void> {
+  settle();
+  try {
+    if (!(await exportSvgFiles(useApp.getState().project))) set({ notice: t('There are no blocks to export yet.') });
   } catch (e) {
     complain(e);
   }
