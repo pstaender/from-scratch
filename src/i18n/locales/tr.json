@@ -289,7 +289,9 @@
     "Or pixels across, up to {{n}}": "Ya da yatay piksel, en çok {{n}}",
     "Convert all images": "Tüm resimleri dönüştür",
     "This Piskel file cannot be read.": "Bu Piskel dosyası okunamıyor.",
-    "More categories": "Diğer kategoriler"
+    "More categories": "Diğer kategoriler",
+    "Nothing here yet": "Henüz bir şey yok",
+    "No sounds yet": "Henüz ses yok"
   },
   "blocks": {
     "Motion": "Hareket",

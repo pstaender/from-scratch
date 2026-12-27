@@ -289,7 +289,9 @@
     "Or pixels across, up to {{n}}": "أو عدد البكسلات عرضًا، حتى {{n}}",
     "Convert all images": "تحويل كل الصور",
     "This Piskel file cannot be read.": "لا يمكن قراءة ملف Piskel هذا.",
-    "More categories": "فئات أخرى"
+    "More categories": "فئات أخرى",
+    "Nothing here yet": "لا شيء هنا بعد",
+    "No sounds yet": "لا توجد أصوات بعد"
   },
   "blocks": {
     "Motion": "الحركة",

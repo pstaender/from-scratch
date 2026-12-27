@@ -192,6 +192,33 @@ try {
     await until(async () => (await text()) === before, `changed to:\n${await text()}`);
     await view('Blocks');
   });
+  await step('menus mark the choice, and say so when they are empty', async () => {
+    await view('JavaScript');
+    await type('whenFlagClicked(() => {\n  startSound("");\n  setRotationStyle("left-right");\n});\n');
+    await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'does not match');
+    await view('Blocks');
+    const word = (w) => page.locator('.blocklySvg .blocklyBlockCanvas .blocklyText', { hasText: w }).first();
+    const menu = page.locator('.blocklyDropDownDiv');
+    await page.waitForTimeout(400);
+    await word('left-right').click();
+    const mark = menu.locator('.blocklyMenuItemSelected .blocklyMenuItemCheckbox');
+    await mark.waitFor();
+    const colors = await mark.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.parentElement).color, getComputedStyle(el).maskImage]);
+    expect(colors[0] === colors[1] && colors[2].includes('svg'), `${colors}`);
+    await page.waitForTimeout(300);
+    await shot('42-menu');
+    await page.keyboard.press('Escape');
+    // The empty menu comes right after the words.
+    const sound = await word(/start.sound/).boundingBox();
+    await page.mouse.click(sound.x + sound.width + 24, sound.y + sound.height / 2);
+    await menu.getByText('No sounds yet').waitFor();
+    expect((await menu.locator('.blocklyMenuItem').count()) === 0, 'there is something to select');
+    await page.waitForTimeout(300);
+    await shot('43-empty-menu');
+    await page.keyboard.press('Escape');
+    await page.locator('.blocklyMainBackground').first().click({ position: { x: 500, y: 500 } });
+    await menu.getByText('No sounds yet').waitFor({ state: 'hidden' });
+  });
     }),
     suite('assets', async ({ page, step, until, shot }) => {
   await step('starts with Robbi', async () => {

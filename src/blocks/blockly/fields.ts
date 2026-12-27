@@ -15,6 +15,23 @@ class OpenDropdown extends Blockly.FieldDropdown {
   protected override doClassValidation_(value?: string): string | null {
     return value ?? null;
   }
+  /** What the menu says when there is nothing to choose. */
+  protected emptyText(): string {
+    return t('Nothing here yet');
+  }
+  protected override showEditor_(e?: MouseEvent): void {
+    const options = this.getOptions(false);
+    if (options.length !== 1 || options[0]![1] !== '') return super.showEditor_(e);
+    const block = this.getSourceBlock() as Blockly.BlockSvg;
+    const colored = (block.isShadow() && block.getParent()) || block;
+    const note = document.createElement('p');
+    note.className = 'empty-menu';
+    note.textContent = this.emptyText();
+    Blockly.DropDownDiv.clearContent();
+    Blockly.DropDownDiv.getContentDiv().append(note);
+    Blockly.DropDownDiv.setColour(colored.getColour(), colored.getColourTertiary());
+    Blockly.DropDownDiv.showPositionedByField(this as unknown as Blockly.Field);
+  }
 }
 
 /** The first real entry, for menus whose default depends on the project. */
@@ -24,7 +41,10 @@ export function firstOption(menu: MenuId): string {
 }
 
 export class FieldMenu extends OpenDropdown {
-  constructor(menu: MenuId, value: string) {
+  constructor(
+    private readonly menu: MenuId,
+    value: string,
+  ) {
     super(function (this: Blockly.FieldDropdown): Blockly.MenuOption[] {
       const s = useApp.getState();
       const names = menuOptions(menu, s.project, currentTarget(s));
@@ -40,6 +60,9 @@ export class FieldMenu extends OpenDropdown {
       void askText(t('New message'), t('Message name'), '').then((name) => name && this.setValue(name));
       return null;
     });
+  }
+  protected override emptyText(): string {
+    return this.menu === 'sound' ? t('No sounds yet') : super.emptyText();
   }
 }
 

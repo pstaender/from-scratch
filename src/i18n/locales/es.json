@@ -289,7 +289,9 @@
     "Or pixels across, up to {{n}}": "O píxeles de ancho, hasta {{n}}",
     "Convert all images": "Convertir todas las imágenes",
     "This Piskel file cannot be read.": "No se puede leer este archivo de Piskel.",
-    "More categories": "Más categorías"
+    "More categories": "Más categorías",
+    "Nothing here yet": "Aún no hay nada",
+    "No sounds yet": "Aún no hay sonidos"
   },
   "blocks": {
     "Motion": "Movimiento",

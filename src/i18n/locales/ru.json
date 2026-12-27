@@ -289,7 +289,9 @@
     "Or pixels across, up to {{n}}": "Или пикселей в ширину, до {{n}}",
     "Convert all images": "Преобразовать все изображения",
     "This Piskel file cannot be read.": "Не удаётся прочитать этот файл Piskel.",
-    "More categories": "Другие категории"
+    "More categories": "Другие категории",
+    "Nothing here yet": "Здесь пока пусто",
+    "No sounds yet": "Звуков пока нет"
   },
   "blocks": {
     "Motion": "Движение",
