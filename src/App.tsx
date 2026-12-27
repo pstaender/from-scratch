@@ -164,7 +164,6 @@ export function App() {
       <header className="top-bar">
         <span className="brand">
           <img src="./icon.svg" alt="" />
-          From Scratch
         </span>
         <FileMenu />
         <Field label={t('Project name')} value={name} onCommit={(v) => update({ name: v.trim() || t('Untitled') })} />
