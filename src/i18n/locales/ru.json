@@ -230,7 +230,11 @@
     "Fade out": "Затухание",
     "Reverse": "Наоборот",
     "Robot": "Робот",
-    "Echo": "Эхо"
+    "Echo": "Эхо",
+    "Collection": "Коллекция",
+    "Default": "Стандартная",
+    "All": "Все",
+    "\"{{name}}\" could not be loaded.": "Не удалось загрузить «{{name}}»."
   },
   "blocks": {
     "Motion": "Движение",

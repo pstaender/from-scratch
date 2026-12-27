@@ -7,8 +7,19 @@ self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener('message', (event) => {
   if (event.data?.type !== 'precache') return;
-  event.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(event.data.urls.map((u) => c.add(u)))));
+  event.waitUntil(precache(event.data));
 });
+
+// With `missing`, only files that are not there yet; a few at a time, as asset collections are large.
+async function precache({ urls, missing }) {
+  const cache = await caches.open(CACHE);
+  const have = new Set(missing ? (await cache.keys()).map((r) => r.url) : []);
+  const todo = urls.filter((u) => !have.has(u));
+  const work = async () => {
+    for (let u = todo.pop(); u; u = todo.pop()) await cache.add(u).catch(() => undefined);
+  };
+  await Promise.all(Array.from({ length: 6 }, work));
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

@@ -8,6 +8,8 @@ A block programming editor in the browser, where every script can also be read a
 - `npm test` – Vitest: code round trips, runtime, `.sb3` import (fast, no browser)
 - `npm run typecheck`
 - `npm run build && npm run test:e2e` – drives the built app in Chromium or an installed Chrome; screenshots go to `e2e/shots/`
+- `npm run scratch-assets` – updates `public/scratch/`, the "Scratch" collection (46 MB)
+- Pushing to `main` tests, builds and deploys to GitHub Pages (`.github/workflows/pages.yml`)
 - `node e2e/examples.mjs` – opens and runs every project in `sb3-examples/`
 
 ## How it fits together
@@ -59,6 +61,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - The interface font is Inter, bundled through Fontsource.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with one accent colour (`--accent`); only blocks and the green flag are colourful.
-- Artwork and sounds are original to this project. Do not add Scratch's logo, characters or media library.
+- Our own artwork and sounds are original. Everything from Scratch stays unchanged in `public/scratch/` under CC BY-SA 2.0 (`LICENSE.txt` there); do not use Scratch's logo or characters for the app itself.
+- Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).
 - Committing directly to `main` is fine for now.

@@ -7,4 +7,10 @@ npm install
 npm run dev
 ```
 
-Opens `.sb3` projects through **File → Open a file**. From Scratch is an independent project with its own artwork and look; it is not affiliated with the Scratch Foundation.
+Opens `.sb3` projects through **File → Open a file**. From Scratch is an independent project; it is not affiliated with the Scratch Foundation.
+
+Every push to `main` is tested and published on GitHub Pages (`.github/workflows/pages.yml`).
+
+## Credits
+
+The "Scratch" collection of sprites, backdrops and sounds in `public/scratch/` comes from [Scratch](https://scratch.mit.edu), a project of the Scratch Foundation in collaboration with the Lifelong Kindergarten Group at the MIT Media Lab. It is used under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The Scratch Cat, Gobo, Pico, Nano, Tera and Giga are trademarks of the Scratch Foundation.

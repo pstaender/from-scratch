@@ -174,6 +174,73 @@ try {
     await until(async () => (await length()) === '0.96 s', 'did not jump to the sprite with sounds');
   });
     }),
+    suite('collections', async ({ page, step, until, shot, goOffline }) => {
+      const group = () => page.getByRole('dialog').getByLabel('Collection');
+      const cards = () => page.locator('.library .card').count();
+      const close = () => page.locator('dialog header .icon-button').click();
+      const own = {};
+      const compare = async (what, scratch) => {
+        await group().selectOption('default');
+        await until(async () => (await cards()) > 0, 'default is empty');
+        own[what] = await cards();
+        await group().selectOption('scratch');
+        await until(async () => (await cards()) === scratch, async () => `${await cards()} from Scratch`);
+        await group().selectOption('all');
+        await until(async () => (await cards()) === scratch + own[what], async () => `${await cards()} in all`);
+      };
+      await step('sprites come with all costumes and sounds', async () => {
+        await page.getByRole('button', { name: 'Choose a Sprite' }).click();
+        expect((await group().inputValue()) === 'default', 'does not start with default');
+        await compare('sprites', 343);
+        await group().selectOption('scratch');
+        await page.waitForTimeout(500);
+        await shot('20-scratch-sprites');
+        await page.getByRole('button', { name: 'Abby', exact: true }).click();
+        await until(async () => (await page.locator('.sprite-list li').count()) === 2, 'no second sprite');
+        await page.getByRole('tab', { name: 'Costumes' }).click();
+        await until(async () => (await page.locator('.assets li').count()) === 4, 'costumes missing');
+      });
+      await step('costumes, with the group kept', async () => {
+        await page.getByRole('button', { name: 'Choose a Costume' }).click();
+        expect((await group().inputValue()) === 'scratch', 'group forgotten');
+        await compare('costumes', 915);
+        await close();
+      });
+      await step('backdrops fill the stage', async () => {
+        await page.getByRole('button', { name: 'Choose a Backdrop' }).click();
+        await compare('backdrops', 85);
+        await group().selectOption('scratch');
+        await page.getByRole('button', { name: 'Arctic', exact: true }).click();
+        await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', () => page.locator('.assets li.selected small').innerText());
+        await page.waitForTimeout(400);
+        await shot('21-backdrop');
+      });
+      await step('sounds can be heard and added', async () => {
+        await page.getByRole('tab', { name: 'Sounds' }).click();
+        await page.getByRole('button', { name: 'Choose a Sound' }).click();
+        await compare('sounds', 354);
+        await group().selectOption('scratch');
+        await page.getByRole('button', { name: 'Play A Bass', exact: true }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).waitFor();
+        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'detached' });
+        await shot('22-scratch-sounds');
+        await page.getByRole('button', { name: 'A Bass', exact: true }).click();
+        await until(async () => (await page.locator('.assets li.selected small').innerText()) === '1.28 s', 'sound not added');
+      });
+      await step('the whole collection works offline', async () => {
+        const kept = () => page.evaluate(async () => (await (await caches.open('from-scratch-v1')).keys()).filter((r) => r.url.includes('/scratch/')).length);
+        for (let i = 0; i < 150 && (await kept()) < 1348; i++) await page.waitForTimeout(200);
+        expect((await kept()) === 1348, `${await kept()} files kept`);
+        await page.waitForTimeout(700);
+        await goOffline(true);
+        await page.reload();
+        await page.getByRole('button', { name: 'Choose a Sprite' }).click();
+        await group().selectOption('scratch');
+        await page.getByRole('button', { name: 'Zebra', exact: true }).click();
+        await until(async () => (await page.locator('.sprite-list li').count()) === 3, 'not added offline');
+        await goOffline(false);
+      });
+    }),
     suite('blocks', async ({ page, step, until, shot, view, text, field }) => {
       const palette = (name) => page.locator('.blocklyToolboxCategory', { hasText: name }).click();
       const drag = async (from, x, y) => {

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node e2e/smoke.mjs",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "scratch-assets": "node scripts/scratch-assets.mjs"
   },
   "dependencies": {
     "@blockly/continuous-toolbox": "^13.5.1",

@@ -230,7 +230,11 @@
     "Fade out": "Затухання",
     "Reverse": "Навпаки",
     "Robot": "Робот",
-    "Echo": "Луна"
+    "Echo": "Луна",
+    "Collection": "Колекція",
+    "Default": "Стандартна",
+    "All": "Усі",
+    "\"{{name}}\" could not be loaded.": "Не вдалося завантажити «{{name}}»."
   },
   "blocks": {
     "Motion": "Рух",

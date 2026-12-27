@@ -230,7 +230,11 @@
     "Fade out": "Desvanecer",
     "Reverse": "Invertir",
     "Robot": "Robot",
-    "Echo": "Eco"
+    "Echo": "Eco",
+    "Collection": "Colección",
+    "Default": "Predeterminada",
+    "All": "Todo",
+    "\"{{name}}\" could not be loaded.": "No se pudo cargar «{{name}}»."
   },
   "blocks": {
     "Motion": "Movimiento",

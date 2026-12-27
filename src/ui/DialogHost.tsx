@@ -1,19 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
-import { BACKDROP_LIBRARY, SPRITE_LIBRARY, artSvg, spriteCostume } from '../assets/library';
 import { CATEGORIES } from '../blocks/palette';
-import { newTarget } from '../model/factory';
 import { applyProc } from '../model/procs';
 import { uid, uniqueName, type ProcDef, type ProcPart, type Project } from '../model/types';
-import { SOUND_LIBRARY, SOUND_RATE } from '../sound/library';
 import { deleteProject, listProjects } from '../store/db';
-import { addCostume, addSound, addSprite, createData, currentTarget, openProject, unsaved, updateTarget, useApp, useTarget } from '../store/store';
-import { audioContext } from '../vm/audio';
-import { svgUrl } from '../vm/images';
+import { createData, currentTarget, openProject, unsaved, updateTarget, useApp, useTarget } from '../store/store';
 import { closeDialog, openDialog, useDialog, type Dialog } from './dialogs';
-import { makeSound } from './files';
 import { IconButton } from './Icon';
 import { startProject } from './actions';
+import { LibraryDialog } from './Library';
 import { Actions, Modal } from './Modal';
 import { SettingsDialog } from './Settings';
 
@@ -148,53 +143,6 @@ function ProjectsDialog() {
         ))}
       </ul>
       <div className="actions"><button className="primary" onClick={() => openDialog({ kind: 'new' })}>{t('New project…')}</button></div>
-    </Modal>
-  );
-}
-
-function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds' }) {
-  const { t } = useTranslation();
-  const target = useTarget();
-  const done = (run: () => void) => () => { run(); closeDialog(); };
-  if (what === 'sounds') {
-    const preview = (samples: Float32Array) => {
-      const ctx = audioContext();
-      const buffer = ctx.createBuffer(1, samples.length, SOUND_RATE);
-      buffer.getChannelData(0).set(samples);
-      const node = new AudioBufferSourceNode(ctx, { buffer });
-      node.connect(ctx.destination);
-      void ctx.resume();
-      node.start();
-    };
-    return (
-      <Modal title={t('Choose a Sound')} wide>
-        <div className="library">
-          {SOUND_LIBRARY.map((s) => (
-            <div key={s.name} className="card">
-              <IconButton icon="play" label={t('Play {{name}}', { name: s.name })} onClick={() => preview(s.make())} />
-              <button onClick={() => { const id = target.id; closeDialog(); void makeSound(s.name, s.make(), SOUND_RATE).then((x) => addSound(id, x)); }}>{s.name}</button>
-            </div>
-          ))}
-        </div>
-      </Modal>
-    );
-  }
-  const backdrops = what === 'costumes' && target.isStage;
-  const items = backdrops
-    ? BACKDROP_LIBRARY.map((a) => ({ name: a.name, art: a, pick: () => addCostume(target.id, spriteCostume(a)) }))
-    : what === 'costumes'
-      ? SPRITE_LIBRARY.flatMap((s) => s.costumes).map((a) => ({ name: a.name, art: a, pick: () => addCostume(target.id, spriteCostume(a)) }))
-      : SPRITE_LIBRARY.map((s) => ({
-          name: s.name, art: s.costumes[0]!,
-          pick: () => addSprite(newTarget(s.name, s.costumes.map(spriteCostume), { x: Math.round(Math.random() * 200 - 100), y: Math.round(Math.random() * 120 - 60) })),
-        }));
-  return (
-    <Modal title={t(what === 'sprites' ? 'Choose a Sprite' : backdrops ? 'Choose a Backdrop' : 'Choose a Costume')} wide>
-      <div className="library">
-        {items.map((i) => (
-          <button key={i.name} className="card" onClick={done(i.pick)}><img src={svgUrl(artSvg(i.art))} alt="" />{i.name}</button>
-        ))}
-      </div>
     </Modal>
   );
 }

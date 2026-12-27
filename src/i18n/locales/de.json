@@ -230,7 +230,11 @@
     "Fade out": "Ausblenden",
     "Reverse": "Rückwärts",
     "Robot": "Roboter",
-    "Echo": "Echo"
+    "Echo": "Echo",
+    "Collection": "Sammlung",
+    "Default": "Standard",
+    "All": "Alle",
+    "\"{{name}}\" could not be loaded.": "„{{name}}“ konnte nicht geladen werden."
   },
   "blocks": {
     "Motion": "Bewegung",

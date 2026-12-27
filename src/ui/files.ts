@@ -36,7 +36,7 @@ export const measure: Measure = async (data, format) => {
   return { width: img.naturalWidth || 1, height: img.naturalHeight || 1 };
 };
 
-const asDataUrl = (blob: Blob): Promise<string> =>
+export const asDataUrl = (blob: Blob): Promise<string> =>
   new Promise((done, fail) => {
     const r = new FileReader();
     r.onload = () => done(r.result as string);

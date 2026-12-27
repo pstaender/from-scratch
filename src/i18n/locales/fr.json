@@ -230,7 +230,11 @@
     "Fade out": "Fondu sortant",
     "Reverse": "Inverser",
     "Robot": "Robot",
-    "Echo": "Écho"
+    "Echo": "Écho",
+    "Collection": "Collection",
+    "Default": "Par défaut",
+    "All": "Tout",
+    "\"{{name}}\" could not be loaded.": "« {{name}} » n’a pas pu être chargé."
   },
   "blocks": {
     "Motion": "Mouvement",
