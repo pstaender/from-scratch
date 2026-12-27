@@ -682,6 +682,11 @@ try {
         await page.locator('.assets').getByRole('button', { name: 'Choose a Backdrop' }).click();
         await dialog.getByRole('button', { name: 'Waterfall' }).click();
         await until(async () => (await size()) === '540x180', size);
+        await page.locator('.pixel-side').getByText('540 × 180').waitFor();
+        // Backdrops are no frames of an animation.
+        expect(!(await page.locator('.pixel-preview, .fps, .pixel-onion').count()), 'shows an animation');
+        for (const name of ['New frame', 'Show the previous frame']) expect(!(await page.getByRole('button', { name }).count()), `offers "${name}"`);
+        await shot('77-pixel-backdrop');
         await key('p');
         await draw(100, 100, 140, 120);
         await page.waitForTimeout(300);

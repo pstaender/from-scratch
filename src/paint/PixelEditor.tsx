@@ -371,6 +371,8 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
 
   // ---- frames ----
 
+  /** Costumes are the frames of an animation. Every backdrop is a picture of its own. */
+  const animated = !target.isStage;
   const frames = target.costumes.filter((c) => c.pixel);
   const before = frames[frames.findIndex((c) => c.id === costume.id) - 1];
   const newFrame = () => {
@@ -446,12 +448,14 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
           active={state.grid}
           onClick={() => change({ grid: !state.grid })}
         />
-        <IconButton
-          icon="onion"
-          label={t('Show the previous frame')}
-          active={state.onion}
-          onClick={() => change({ onion: !state.onion })}
-        />
+        {animated && (
+          <IconButton
+            icon="onion"
+            label={t('Show the previous frame')}
+            active={state.onion}
+            onClick={() => change({ onion: !state.onion })}
+          />
+        )}
       </div>
       <div className="paint-body pixel-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={pickTool} />
@@ -472,7 +476,7 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
               onPointerLeave={() => setHover(null)}
               onContextMenu={(e) => e.preventDefault()}
             >
-              {state.onion && before && <Onion costume={before} art={art} />}
+              {animated && state.onion && before && <Onion costume={before} art={art} />}
               <canvas ref={canvas} aria-label={t('Drawing area')} />
               {state.grid && cell >= 5 && (
                 <div className="pixel-grid" style={{ backgroundSize: `${cell}px ${cell}px` }} />
@@ -486,23 +490,27 @@ export function PixelEditor({ costume, onChange }: EditorProps) {
         </div>
         <aside className="pixel-side">
           <section>
-            <h3>{t('Preview')}</h3>
-            <Animation frames={frames} fps={state.fps} />
-            <label className="fps">
-              <input
-                type="range"
-                min={0}
-                max={24}
-                value={state.fps}
-                aria-label={t('Frames per second')}
-                onChange={(e) => change({ fps: Number(e.target.value) })}
-              />
-              <output title={t('Frames per second')}>{state.fps}</output>
-            </label>
-            <button type="button" className="secondary" onClick={newFrame}>
-              <Icon name="plus" size={16} />
-              {t('New frame')}
-            </button>
+            {animated && (
+              <>
+                <h3>{t('Preview')}</h3>
+                <Animation frames={frames} fps={state.fps} />
+                <label className="fps">
+                  <input
+                    type="range"
+                    min={0}
+                    max={24}
+                    value={state.fps}
+                    aria-label={t('Frames per second')}
+                    onChange={(e) => change({ fps: Number(e.target.value) })}
+                  />
+                  <output title={t('Frames per second')}>{state.fps}</output>
+                </label>
+                <button type="button" className="secondary" onClick={newFrame}>
+                  <Icon name="plus" size={16} />
+                  {t('New frame')}
+                </button>
+              </>
+            )}
             <p className="hint" dir="ltr">
               {grid && `${grid.w} × ${grid.h}`}
               {hover && grid && inside(grid, hover.x, hover.y) && ` · ${hover.x + 1}, ${hover.y + 1}`}
