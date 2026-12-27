@@ -1,0 +1,57 @@
+import { uid, uniqueName } from '../model/types';
+import { addCostume, updateCostume, updateTarget, useTarget } from '../store/store';
+import { AssetList } from '../ui/AssetList';
+import { openDialog } from '../ui/dialogs';
+import { download } from '../ui/files';
+import { AddMenu, Field, emptyCostume, uploadCostumes } from '../ui/Sprites';
+import { costumeUrl } from '../vm/images';
+import { BitmapEditor, toBitmap, toVector } from './BitmapEditor';
+import { VectorEditor } from './VectorEditor';
+
+export function CostumesTab() {
+  const t = useTarget();
+  const c = t.costumes[t.costume] ?? t.costumes[0]!;
+  const noun = t.isStage ? 'Backdrop' : 'Costume';
+  const convert = async () => {
+    // Read the id now: the user may have moved on by the time decoding is done.
+    const { id } = c;
+    updateCostume(t.id, id, c.format === 'svg' ? await toBitmap(c, costumeUrl(c)) : toVector(c));
+  };
+  const save = (x: typeof c) => {
+    if (x.format === 'svg') return download(`${x.name}.svg`, x.data, 'image/svg+xml');
+    const bytes = Uint8Array.from(atob(x.data.slice(x.data.indexOf(',') + 1)), (ch) => ch.charCodeAt(0));
+    download(`${x.name}.png`, bytes, 'image/png');
+  };
+  const Editor = c.format === 'svg' ? VectorEditor : BitmapEditor;
+  return (
+    <div className="asset-tab">
+      <AssetList
+        label={`${noun}s`} items={t.costumes} index={t.costume}
+        preview={(x) => <img src={costumeUrl(x)} alt="" draggable={false} />}
+        detail={(x) => `${Math.round(x.width)} × ${Math.round(x.height)}`}
+        onSelect={(i) => updateTarget(t.id, { costume: i })}
+        onReorder={(costumes, costume) => updateTarget(t.id, { costumes, costume })}
+        onCopy={(x) => addCostume(t.id, { ...x, id: uid() })}
+        onSave={save}
+        onDelete={t.costumes.length > 1 ? (i) => updateTarget(t.id, { costumes: t.costumes.filter((_, j) => j !== i), costume: Math.max(0, i - 1) }) : null}
+        add={
+          <AddMenu
+            label={noun}
+            items={[
+              { icon: 'shapes', label: `Choose a ${noun}`, run: () => openDialog({ kind: 'library', what: 'costumes' }) },
+              { icon: 'brush', label: 'Paint', run: () => addCostume(t.id, emptyCostume(`${noun.toLowerCase()}1`)) },
+              { icon: 'upload', label: `Upload a ${noun.toLowerCase()}`, run: () => void uploadCostumes(t.id) },
+            ]}
+          />
+        }
+      />
+      <div className="paint">
+        <div className="paint-head">
+          <Field label={noun} value={c.name} onCommit={(v) => v.trim() && updateCostume(t.id, c.id, { name: uniqueName(v.trim(), t.costumes.filter((x) => x.id !== c.id).map((x) => x.name)) })} />
+          <button className="secondary" onClick={() => void convert()}>{c.format === 'svg' ? 'Convert to Bitmap' : 'Convert to Vector'}</button>
+        </div>
+        <Editor key={`${c.id}:${c.format}`} costume={c} onChange={(p) => updateCostume(t.id, c.id, p)} />
+      </div>
+    </div>
+  );
+}

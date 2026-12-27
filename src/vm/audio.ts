@@ -1,0 +1,90 @@
+import type { Sound } from '../model/types';
+import type { Actor } from './actor';
+
+let shared: AudioContext | null = null;
+export const audioContext = (): AudioContext => (shared ??= new AudioContext());
+
+const decoded = new Map<string, Promise<AudioBuffer>>();
+export function decodeSound(s: Pick<Sound, 'data'>): Promise<AudioBuffer> {
+  let p = decoded.get(s.data);
+  if (!p) {
+    p = fetch(s.data).then((r) => r.arrayBuffer()).then((b) => audioContext().decodeAudioData(b));
+    p.catch(() => decoded.delete(s.data));
+    decoded.set(s.data, p);
+    if (decoded.size > 100) decoded.delete(decoded.keys().next().value!);
+  }
+  return p;
+}
+
+interface Voice {
+  actor: Actor;
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  pan: StereoPannerNode;
+  finish: () => void;
+}
+
+export class AudioEngine {
+  private voices = new Set<Voice>();
+  private mic: { analyser: AnalyserNode; data: Float32Array<ArrayBuffer> } | 'pending' | 'denied' | null = null;
+
+  /** Starts a sound; `done` turns true when it ends or is stopped. */
+  play(actor: Actor, sound: Sound): { done: boolean } {
+    const state = { done: false };
+    void (async () => {
+      const ctx = audioContext();
+      if (ctx.state === 'suspended') await ctx.resume();
+      const buffer = await decodeSound(sound);
+      if (state.done) return;
+      const source = new AudioBufferSourceNode(ctx, { buffer });
+      const gain = new GainNode(ctx);
+      const pan = new StereoPannerNode(ctx);
+      source.connect(gain).connect(pan).connect(ctx.destination);
+      const voice: Voice = { actor, source, gain, pan, finish: () => { state.done = true; this.voices.delete(voice); } };
+      source.onended = voice.finish;
+      this.voices.add(voice);
+      this.update(actor);
+      source.start();
+    })().catch(() => (state.done = true));
+    return state;
+  }
+
+  /** Applies the actor's volume, pitch and pan to everything it is playing. */
+  update(actor: Actor): void {
+    for (const v of this.voices) {
+      if (v.actor !== actor) continue;
+      v.gain.gain.value = actor.volume / 100;
+      v.pan.pan.value = actor.soundEffects.pan / 100;
+      v.source.playbackRate.value = 2 ** (actor.soundEffects.pitch / 120);
+    }
+  }
+
+  stopAll(actor?: Actor): void {
+    for (const v of [...this.voices]) {
+      if (actor && v.actor !== actor) continue;
+      v.source.stop();
+      v.finish();
+    }
+  }
+
+  /** 0..100, or -1 without a microphone. Asks for access on first use. */
+  loudness(): number {
+    if (this.mic === null) {
+      this.mic = 'pending';
+      navigator.mediaDevices
+        ?.getUserMedia({ audio: true })
+        .then((stream) => {
+          const ctx = audioContext();
+          const analyser = new AnalyserNode(ctx, { fftSize: 1024 });
+          ctx.createMediaStreamSource(stream).connect(analyser);
+          this.mic = { analyser, data: new Float32Array(1024) };
+        })
+        .catch(() => (this.mic = 'denied'));
+    }
+    if (this.mic === null || typeof this.mic === 'string') return -1;
+    this.mic.analyser.getFloatTimeDomainData(this.mic.data);
+    let sum = 0;
+    for (const x of this.mic.data) sum += x * x;
+    return Math.min(100, Math.round(Math.sqrt(Math.sqrt(sum / 1024)) * 100));
+  }
+}

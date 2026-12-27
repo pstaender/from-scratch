@@ -1,0 +1,82 @@
+import * as Blockly from 'blockly/core';
+import type { MenuId } from '../spec';
+import { menuOptions } from '../menus';
+import { currentTarget, deleteData, renameData, set, useApp } from '../../store/store';
+import { askText } from '../../ui/dialogs';
+
+const RENAME = '\u0000rename';
+const DELETE = '\u0000delete';
+const NEW_MESSAGE = '\u0000new';
+
+/** A dropdown that keeps values it does not know, such as the name of a deleted costume. */
+class OpenDropdown extends Blockly.FieldDropdown {
+  protected override doClassValidation_(value?: string): string | null {
+    return value ?? null;
+  }
+}
+
+/** The first real entry, for menus whose default depends on the project. */
+export function firstOption(menu: MenuId): string {
+  const s = useApp.getState();
+  return menuOptions(menu, s.project, currentTarget(s))[0] ?? '';
+}
+
+export class FieldMenu extends OpenDropdown {
+  constructor(menu: MenuId, value: string) {
+    super(function (this: Blockly.FieldDropdown): Blockly.MenuOption[] {
+      const s = useApp.getState();
+      const names = menuOptions(menu, s.project, currentTarget(s));
+      const now = this.getValue?.() ?? null;
+      if (now && !names.includes(now)) names.unshift(now);
+      const options: Blockly.MenuOption[] = names.map((n) => [n || ' ', n]);
+      if (menu === 'broadcast') options.push(['New message…', NEW_MESSAGE]);
+      return options.length ? options : [[' ', '']];
+    });
+    this.setValue(value || firstOption(menu));
+    this.setValidator((v) => {
+      if (v !== NEW_MESSAGE) return v;
+      void askText('New message', 'Message name', '').then((name) => name && this.setValue(name));
+      return null;
+    });
+  }
+}
+
+export class FieldData extends OpenDropdown {
+  constructor(dataKind: 'variables' | 'lists') {
+    super(function (this: Blockly.FieldDropdown): Blockly.MenuOption[] {
+      const s = useApp.getState();
+      const target = currentTarget(s);
+      const owners = target.isStage ? [target] : [target, s.project.targets[0]!];
+      const items = owners.flatMap((o): { id: string; name: string }[] => o[dataKind]).map((v): Blockly.MenuOption => [v.name || ' ', v.id]);
+      const now = this.getValue?.();
+      if (now && !items.some((i) => i[1] === now)) items.unshift(['(missing)', now]);
+      if (!items.length) return [[' ', '']];
+      const what = dataKind === 'variables' ? 'variable' : 'list';
+      return [...items, 'separator', [`Rename ${what}…`, RENAME], [`Delete ${what}`, DELETE]];
+    });
+    this.setValidator((v) => {
+      const id = this.getValue() ?? '';
+      if (v === RENAME) {
+        void askText('Rename', 'New name', this.getText()).then((name) => {
+          const error = name ? renameData(dataKind, id, name) : null;
+          if (error) set({ notice: error });
+        });
+        return null;
+      }
+      if (v === DELETE) {
+        const name = this.getText();
+        // Let the menu close first; deleting reloads the workspace.
+        setTimeout(() => confirm(`Delete "${name}" and every block that uses it?`) && deleteData(id));
+        return null;
+      }
+      return v;
+    });
+  }
+}
+
+/** Number slot: only lets number characters in, and may be left blank. */
+export class FieldNumberText extends Blockly.FieldTextInput {
+  constructor(value: string) {
+    super(value, (v: string) => v.replace(/[^\d.eE+-]/g, ''));
+  }
+}

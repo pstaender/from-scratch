@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { STAGE_H, STAGE_W } from '../model/types';
+import { askText } from '../ui/dialogs';
+import { IconButton, type IconName } from '../ui/Icon';
+import { parseColor } from '../vm/values';
+import { BITMAP_SCALE, ColorPick, History, NONE, SizeField, ToolColumn, UndoButtons, usePaintStyle, useShortcuts, type EditorProps, type Picture } from './shared';
+import { Zoom } from './VectorEditor';
+
+type Tool = 'brush' | 'line' | 'circle' | 'rect' | 'text' | 'fill' | 'eraser' | 'marquee';
+const TOOLS: [Tool, IconName, string][] = [
+  ['brush', 'brush', 'Brush'], ['line', 'line', 'Line'], ['circle', 'circle', 'Circle'], ['rect', 'rect', 'Rectangle'],
+  ['text', 'text', 'Text'], ['fill', 'fill', 'Fill'], ['eraser', 'eraser', 'Eraser'], ['marquee', 'marquee', 'Select'],
+];
+const W = STAGE_W * BITMAP_SCALE;
+const H = STAGE_H * BITMAP_SCALE;
+const EMPTY: Picture = {
+  format: 'png', width: 1, height: 1, cx: 0, cy: 0,
+  data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+};
+interface Box { x: number; y: number; w: number; h: number }
+/** A cut-out piece that floats above the picture until it is put down. */
+interface Floating extends Box { image: HTMLCanvasElement }
+
+const sheet = (w: number, h: number): CanvasRenderingContext2D => {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c.getContext('2d', { willReadFrequently: true })!;
+};
+
+/** Trims empty borders and works out where the centre went. */
+export function cropToPicture(ctx: CanvasRenderingContext2D): Picture {
+  const { data } = ctx.getImageData(0, 0, W, H);
+  let [x0, y0, x1, y1] = [W, H, -1, -1];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++)
+      if (data[(y * W + x) * 4 + 3]) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  if (x1 < 0) return EMPTY;
+  const [w, h] = [x1 - x0 + 1, y1 - y0 + 1];
+  const out = sheet(w, h);
+  out.drawImage(ctx.canvas, -x0, -y0);
+  const s = BITMAP_SCALE;
+  return { format: 'png', data: out.canvas.toDataURL('image/png'), width: w / s, height: h / s, cx: (W / 2 - x0) / s, cy: (H / 2 - y0) / s };
+}
+
+function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: string): void {
+  if (x < 0 || y < 0 || x >= W || y >= H) return;
+  const img = ctx.getImageData(0, 0, W, H);
+  const px = new Uint32Array(img.data.buffer);
+  const from = px[y * W + x]!;
+  const [r, g, b] = color === NONE ? [0, 0, 0] : parseColor(color);
+  const to = new Uint32Array(new Uint8ClampedArray([r, g, b, color === NONE ? 0 : 255]).buffer)[0]!;
+  if (from === to) return;
+  const base = [from & 255, (from >> 8) & 255, (from >> 16) & 255, from >>> 24];
+  // A little tolerance swallows the soft pixels along smooth edges.
+  const same = (i: number) => {
+    const c = px[i]!;
+    return c === from || (Math.abs((c & 255) - base[0]!) < 40 && Math.abs(((c >> 8) & 255) - base[1]!) < 40 && Math.abs(((c >> 16) & 255) - base[2]!) < 40 && Math.abs((c >>> 24) - base[3]!) < 40);
+  };
+  const seen = new Uint8Array(W * H);
+  const todo = [y * W + x];
+  while (todo.length) {
+    const i = todo.pop()!;
+    if (seen[i] || !same(i)) continue;
+    seen[i] = 1;
+    const cx = i % W;
+    if (cx) todo.push(i - 1);
+    if (cx < W - 1) todo.push(i + 1);
+    if (i >= W) todo.push(i - W);
+    if (i < W * (H - 1)) todo.push(i + W);
+  }
+  seen.forEach((s, i) => s && (px[i] = to));
+  ctx.putImageData(img, 0, 0);
+}
+
+let clipboard: Floating | null = null;
+
+export function BitmapEditor({ costume, onChange }: EditorProps) {
+  const view = useRef<HTMLCanvasElement>(null);
+  const [art] = useState(() => sheet(W, H));
+  const history = useRef(new History<ImageData>(25));
+  const known = useRef('');
+  const floating = useRef<Floating | null>(null);
+  const stroke = useRef<{ x: number; y: number; px: number; py: number; mode: 'draw' | 'move' | 'mark'; before: Floating | null } | null>(null);
+  const [tool, setTool] = useState<Tool>('brush');
+  const [style, setStyle] = usePaintStyle();
+  const [filled, setFilled] = useState(true);
+  const [zoom, setZoom] = useState(1);
+
+  const paint = (preview?: (c: CanvasRenderingContext2D) => void) => {
+    const c = view.current?.getContext('2d');
+    if (!c) return;
+    c.clearRect(0, 0, W, H);
+    c.drawImage(art.canvas, 0, 0);
+    const f = floating.current;
+    if (f) {
+      c.drawImage(f.image, f.x, f.y);
+      c.save();
+      c.setLineDash([8, 6]);
+      c.lineWidth = 2;
+      c.strokeStyle = '#e4572e';
+      c.strokeRect(f.x, f.y, f.w, f.h);
+      c.restore();
+    }
+    preview?.(c);
+  };
+  const commit = () => {
+    history.current.push(art.getImageData(0, 0, W, H));
+    const p = cropToPicture(art);
+    known.current = p.data;
+    onChange(p);
+    paint();
+  };
+  const putDown = () => {
+    const f = floating.current;
+    if (!f) return;
+    floating.current = null;
+    art.drawImage(f.image, f.x, f.y);
+    commit();
+  };
+
+  useEffect(() => {
+    if (known.current === costume.data) return;
+    known.current = costume.data;
+    const img = new Image();
+    let live = true;
+    img.onload = () => {
+      if (!live) return;
+      const s = BITMAP_SCALE;
+      art.clearRect(0, 0, W, H);
+      art.drawImage(img, W / 2 - costume.cx * s, H / 2 - costume.cy * s, costume.width * s, costume.height * s);
+      history.current.reset(art.getImageData(0, 0, W, H));
+      paint();
+    };
+    img.src = costume.data;
+    return () => {
+      live = false;
+    };
+  }, [costume.data]);
+
+  const point = (e: PointerEvent | ReactPointerEvent) => {
+    const r = view.current!.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
+  };
+  const ink = style.fill === NONE ? (style.stroke === NONE ? '#000000' : style.stroke) : style.fill;
+  const size = style.brush * BITMAP_SCALE;
+
+  const shape = (c: CanvasRenderingContext2D, a: { x: number; y: number }, b: { x: number; y: number }, square: boolean) => {
+    let [dx, dy] = [b.x - a.x, b.y - a.y];
+    if (square && tool !== 'line') {
+      const m = Math.max(Math.abs(dx), Math.abs(dy));
+      dx = m * (Math.sign(dx) || 1);
+      dy = m * (Math.sign(dy) || 1);
+    }
+    c.save();
+    c.strokeStyle = c.fillStyle = ink;
+    c.lineWidth = size;
+    c.lineCap = c.lineJoin = 'round';
+    c.beginPath();
+    if (tool === 'circle') c.ellipse(a.x + dx / 2, a.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, 7);
+    else if (tool === 'rect') c.rect(a.x, a.y, dx, dy);
+    else {
+      c.moveTo(a.x, a.y);
+      c.lineTo(a.x + dx, a.y + dy);
+    }
+    if (tool === 'line' || !filled) c.stroke();
+    else c.fill();
+    c.restore();
+  };
+  const segment = (x0: number, y0: number, x1: number, y1: number) => {
+    art.save();
+    art.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+    art.strokeStyle = ink;
+    art.lineWidth = size;
+    art.lineCap = 'round';
+    art.beginPath();
+    art.moveTo(x0, y0);
+    art.lineTo(x1 + 0.01, y1);
+    art.stroke();
+    art.restore();
+    paint();
+  };
+
+  const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0) return;
+    const p = point(e);
+    const f = floating.current;
+    if (tool === 'fill') {
+      flood(art, Math.floor(p.x), Math.floor(p.y), style.fill);
+      return commit();
+    }
+    if (tool === 'text') {
+      void askText('Text', 'Text to draw', '').then((text) => {
+        if (!text) return;
+        art.font = `${Math.max(24, size * 2)}px sans-serif`;
+        art.fillStyle = ink;
+        art.fillText(text, p.x, p.y);
+        commit();
+      });
+      return;
+    }
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const inside = f && p.x >= f.x && p.y >= f.y && p.x <= f.x + f.w && p.y <= f.y + f.h;
+    if (tool === 'marquee' && !inside) putDown();
+    stroke.current = { ...p, px: p.x, py: p.y, mode: tool === 'marquee' ? (inside ? 'move' : 'mark') : 'draw', before: f ? { ...f } : null };
+    if (tool === 'brush' || tool === 'eraser') segment(p.x, p.y, p.x, p.y);
+  };
+  const move = (e: ReactPointerEvent) => {
+    const s = stroke.current;
+    if (!s) return;
+    const p = point(e);
+    if (s.mode === 'move') {
+      floating.current = { ...s.before!, x: s.before!.x + p.x - s.x, y: s.before!.y + p.y - s.y };
+      paint();
+    } else if (s.mode === 'mark')
+      paint((c) => {
+        c.save();
+        c.setLineDash([8, 6]);
+        c.lineWidth = 2;
+        c.strokeStyle = '#e4572e';
+        c.strokeRect(s.x, s.y, p.x - s.x, p.y - s.y);
+        c.restore();
+      });
+    else if (tool === 'brush' || tool === 'eraser') segment(s.px, s.py, p.x, p.y);
+    else paint((c) => shape(c, s, p, e.shiftKey));
+    s.px = p.x;
+    s.py = p.y;
+  };
+  const up = (e: ReactPointerEvent) => {
+    const s = stroke.current;
+    stroke.current = null;
+    if (!s || s.mode === 'move') return;
+    const p = point(e);
+    if (s.mode === 'mark') {
+      const x = Math.max(0, Math.round(Math.min(s.x, p.x)));
+      const y = Math.max(0, Math.round(Math.min(s.y, p.y)));
+      const w = Math.min(W, Math.round(Math.max(s.x, p.x))) - x;
+      const h = Math.min(H, Math.round(Math.max(s.y, p.y))) - y;
+      if (w > 3 && h > 3) {
+        const cut = sheet(w, h);
+        cut.drawImage(art.canvas, -x, -y);
+        art.clearRect(x, y, w, h);
+        floating.current = { x, y, w, h, image: cut.canvas };
+      }
+      return paint();
+    }
+    if (tool !== 'brush' && tool !== 'eraser') {
+      if (Math.hypot(p.x - s.x, p.y - s.y) < 2) return paint();
+      shape(art, s, p, e.shiftKey);
+    }
+    commit();
+  };
+
+  const travel = (by: number) => {
+    floating.current = null;
+    const img = history.current.go(by);
+    if (!img) return paint();
+    art.putImageData(img, 0, 0);
+    const p = cropToPicture(art);
+    known.current = p.data;
+    onChange(p);
+    paint();
+  };
+  const flip = (sx: number, sy: number) => {
+    putDown();
+    const copy = sheet(W, H);
+    copy.drawImage(art.canvas, 0, 0);
+    art.clearRect(0, 0, W, H);
+    art.save();
+    art.translate(sx < 0 ? W : 0, sy < 0 ? H : 0);
+    art.scale(sx, sy);
+    art.drawImage(copy.canvas, 0, 0);
+    art.restore();
+    commit();
+  };
+  const keys = {
+    undo: () => travel(-1),
+    redo: () => travel(1),
+    copy: () => { if (floating.current) clipboard = { ...floating.current }; },
+    paste: () => {
+      if (!clipboard) return;
+      putDown();
+      setTool('marquee');
+      floating.current = { ...clipboard, x: clipboard.x + 20, y: clipboard.y + 20 };
+      paint();
+    },
+    remove: () => {
+      if (!floating.current) return;
+      floating.current = null;
+      commit();
+    },
+  };
+  useShortcuts(keys);
+  const finish = useRef(putDown);
+  finish.current = putDown;
+  // Leaving with a floating piece must not lose it.
+  useEffect(() => () => finish.current(), []);
+
+  return (
+    <>
+      <div className="paint-bar">
+        <UndoButtons {...keys} />
+        <ColorPick label="Color" value={style.fill} onChange={(fill) => setStyle({ fill })} />
+        {tool !== 'fill' && tool !== 'marquee' && <SizeField label="Size" max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
+        {(tool === 'circle' || tool === 'rect') && <label className="check"><input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />Filled</label>}
+        <span className="divider" />
+        <IconButton icon="copy" label="Copy" onClick={keys.copy} />
+        <IconButton icon="paste" label="Paste" onClick={keys.paste} />
+        <IconButton icon="trash" label="Delete selection" onClick={keys.remove} />
+        <IconButton icon="flipH" label="Flip left to right" onClick={() => flip(-1, 1)} />
+        <IconButton icon="flipV" label="Flip top to bottom" onClick={() => flip(1, -1)} />
+      </div>
+      <div className="paint-body">
+        <ToolColumn tools={TOOLS} tool={tool} onPick={(t) => { if (t !== 'marquee') putDown(); setTool(t); }} />
+        <div className="board scroll">
+          <canvas ref={view} width={W} height={H} style={{ width: `${zoom * 100}%` }} className="bitmap" aria-label="Drawing area" onPointerDown={down} onPointerMove={move} onPointerUp={up} />
+        </div>
+      </div>
+      <Zoom zoom={zoom} onChange={setZoom} />
+    </>
+  );
+}
+
+/** Turns any picture into a bitmap of the same size and centre. */
+export async function toBitmap(c: Picture, url: string): Promise<Picture> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const ctx = sheet(W, H);
+  const s = BITMAP_SCALE;
+  ctx.drawImage(img, W / 2 - c.cx * s, H / 2 - c.cy * s, c.width * s, c.height * s);
+  return cropToPicture(ctx);
+}
+export const toVector = (c: Picture): Picture => ({
+  ...c, format: 'svg',
+  data: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image width="${c.width}" height="${c.height}" xlink:href="${c.data}"/></svg>`,
+});

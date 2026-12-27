@@ -1,0 +1,411 @@
+import { PROC_DEF, isReporterOp } from '../blocks/spec';
+import { type BlockNode, type Project, type Scalar, type Target } from '../model/types';
+import { Actor, LIVE_PROPS, noEffects } from './actor';
+import { AudioEngine } from './audio';
+import { COMMANDS, REPORTERS } from './primitives';
+import { Renderer } from './renderer';
+import { toBool, toNum, toStr } from './values';
+
+/** `tick`: let other scripts run, then go on. `wait`: nothing to do before the next frame. */
+export type Pause = 'tick' | 'wait';
+export type Run = Generator<Pause, void, void>;
+
+export const FRAME_MS = 1000 / 30;
+const MAX_CLONES = 300;
+const WARP_BUDGET_MS = 500;
+
+/** Thrown to unwind a script from inside nested blocks. */
+export class StopThread extends Error {}
+export class StopProcedure extends Error {}
+
+export class Thread {
+  /** Values of the innermost custom block's inputs. */
+  params: Record<string, Scalar> = {};
+  inProcedure = 0;
+  warp = 0;
+  done = false;
+  waiting = false;
+  run!: Run;
+  constructor(readonly vm: VM, readonly actor: Actor, readonly blocks: readonly BlockNode[]) {}
+
+  value(b: BlockNode, name: string): Scalar {
+    const v = b.inputs?.[name];
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'string') return v;
+    return this.report(v);
+  }
+  num(b: BlockNode, name: string): number {
+    return toNum(this.value(b, name));
+  }
+  str(b: BlockNode, name: string): string {
+    return toStr(this.value(b, name));
+  }
+  bool(b: BlockNode, name: string): boolean {
+    return toBool(this.value(b, name));
+  }
+  field(b: BlockNode, name: string): string {
+    return b.fields?.[name] ?? '';
+  }
+  report(b: BlockNode): Scalar {
+    return REPORTERS[b.op]?.(this, b) ?? '';
+  }
+
+  *stack(blocks: readonly BlockNode[] | undefined): Run {
+    if (!blocks) return;
+    for (const b of blocks) {
+      const run = COMMANDS[b.op]?.(this, b);
+      if (run) yield* run;
+    }
+  }
+
+  /** End of a loop pass. Custom blocks without screen refresh keep going. */
+  *loop(): Run {
+    if (!this.warp || performance.now() > this.vm.warpDeadline) yield 'tick';
+  }
+  *sleep(ms: number): Run {
+    const end = this.vm.now() + ms;
+    yield 'wait';
+    while (this.vm.now() < end) yield 'wait';
+  }
+}
+
+export interface VMEvents {
+  /** After every frame. */
+  frame: () => void;
+  /** A script started or stopped. */
+  threads: () => void;
+  ask: () => void;
+}
+
+export class VM {
+  project!: Project;
+  readonly renderer = new Renderer();
+  readonly audio = new AudioEngine();
+  /** Back to front; the stage is always first. */
+  actors: Actor[] = [];
+  threads: Thread[] = [];
+  answer: Scalar = '';
+  username = '';
+  question: { text: string; actor: Actor; answer: (text: string) => void } | null = null;
+  readonly mouse = { x: 0, y: 0, down: false };
+  readonly keys = new Set<string>();
+  warpDeadline = 0;
+  /** Set by the app: writes monitor visibility into the project. */
+  onMonitor: (op: string, id: string, actor: Actor, show: boolean) => void = () => {};
+  private timerStart = performance.now();
+  private readonly edges = new Map<string, boolean>();
+  private readonly listeners: { [K in keyof VMEvents]: Set<VMEvents[K]> } = { frame: new Set(), threads: new Set(), ask: new Set() };
+  private raf = 0;
+  private last = 0;
+
+  now(): number {
+    return performance.now();
+  }
+  on<K extends keyof VMEvents>(event: K, fn: VMEvents[K]): () => void {
+    this.listeners[event].add(fn);
+    return () => void this.listeners[event].delete(fn);
+  }
+  private emit(event: keyof VMEvents): void {
+    for (const fn of this.listeners[event]) fn();
+  }
+
+  // ---- project ----
+
+  load(project: Project): void {
+    this.stopAll();
+    this.project = project;
+    this.actors = project.targets.map((t) => new Actor(t));
+    this.renderer.penClear();
+    this.answer = '';
+  }
+
+  /** Takes over edits. Running values win unless the edit itself changed them. */
+  sync(next: Project): void {
+    const prev = this.project;
+    this.project = next;
+    if (prev === next) return;
+    const kept = this.actors.filter((a) => next.targets.some((t) => t.id === a.def.id));
+    for (const a of this.actors) if (!kept.includes(a)) this.remove(a);
+    for (const t of next.targets) if (!kept.some((a) => a.def.id === t.id)) kept.push(new Actor(t));
+    this.actors = kept;
+    for (const a of kept) {
+      const old = a.def;
+      const def = next.targets.find((t) => t.id === old.id)!;
+      if (old === def) continue;
+      a.def = def;
+      if (!a.isClone)
+        for (const p of LIVE_PROPS) if (old[p] !== def[p]) (a as unknown as Record<string, unknown>)[p] = def[p];
+      a.costume = Math.max(0, Math.min(a.costume, def.costumes.length - 1));
+      const before = new Map([...old.variables, ...old.lists].map((v) => [v.id, v.value]));
+      for (const v of def.variables) if (!a.vars.has(v.id) || (!a.isClone && before.get(v.id) !== v.value)) a.vars.set(v.id, v.value);
+      for (const l of def.lists) if (!a.lists.has(l.id) || (!a.isClone && before.get(l.id) !== l.value)) a.lists.set(l.id, [...l.value]);
+    }
+    this.renderer.dirty = true;
+  }
+
+  get stage(): Actor {
+    return this.actors[0]!;
+  }
+  original(id: string): Actor | undefined {
+    return this.actors.find((a) => a.def.id === id && !a.isClone);
+  }
+  byName(name: string): Actor | undefined {
+    return name === 'Stage' ? this.stage : this.actors.find((a) => !a.isClone && !a.def.isStage && a.def.name === name);
+  }
+  instances(name: string): Actor[] {
+    return this.actors.filter((a) => !a.def.isStage && a.def.name === name);
+  }
+
+  /** Finds the map that holds a variable: the sprite's own, or the stage's. */
+  varHome(actor: Actor, id: string): Map<string, Scalar> {
+    return actor.vars.has(id) ? actor.vars : this.stage.vars;
+  }
+  list(actor: Actor, id: string): Scalar[] {
+    const home = actor.lists.has(id) ? actor.lists : this.stage.lists;
+    let l = home.get(id);
+    if (!l) home.set(id, (l = []));
+    return l;
+  }
+
+  // ---- running ----
+
+  start(): void {
+    const step = (t: number) => {
+      this.raf = requestAnimationFrame(step);
+      if (t - this.last < FRAME_MS - 2) return;
+      this.last = t;
+      this.frame();
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    this.stopAll();
+  }
+
+  get running(): boolean {
+    return this.threads.length > 0;
+  }
+
+  spawn(actor: Actor, blocks: readonly BlockNode[]): Thread {
+    const thread = new Thread(this, actor, blocks);
+    thread.run = thread.stack(blocks);
+    this.threads.push(thread);
+    return thread;
+  }
+
+  /** Starts every script whose hat matches; restarts the ones already running. */
+  fire(op: string, match: (hat: BlockNode, actor: Actor) => boolean = () => true, only?: Actor): Thread[] {
+    const started: Thread[] = [];
+    for (const actor of only ? [only] : [...this.actors].reverse())
+      for (const script of actor.def.scripts) {
+        const hat = script.blocks[0];
+        if (hat?.op !== op || !match(hat, actor)) continue;
+        const running = this.threads.find((t) => t.actor === actor && t.blocks[0]?.id === hat.id && !t.done);
+        // Holding a key repeats the event; let the first run finish.
+        if (running && op === 'event_key') continue;
+        if (running) running.done = true;
+        started.push(this.spawn(actor, script.blocks));
+      }
+    if (started.length) this.emit('threads');
+    return started;
+  }
+
+  greenFlag(): void {
+    this.stopAll();
+    this.timerStart = this.now();
+    for (const a of this.actors) {
+      a.effects = noEffects();
+      a.bubble = null;
+    }
+    this.fire('event_flag');
+  }
+
+  stopAll(): void {
+    for (const t of this.threads) t.done = true;
+    this.threads = [];
+    this.audio.stopAll();
+    this.question = null;
+    this.actors = this.actors.filter((a) => {
+      if (a.isClone) a.dead = true;
+      a.bubble = null;
+      a.soundEffects = { pitch: 0, pan: 0 };
+      return !a.isClone;
+    });
+    this.edges.clear();
+    this.renderer.dirty = true;
+    this.emit('threads');
+    this.emit('ask');
+  }
+
+  /** Clicking a script starts it, or stops it when it is already running. */
+  toggle(targetId: string, blocks: readonly BlockNode[]): void {
+    const actor = this.original(targetId);
+    const first = blocks[0];
+    if (!actor || !first || first.op === PROC_DEF) return;
+    const running = this.threads.filter((t) => t.actor === actor && t.blocks[0]?.id === first.id);
+    if (running.length) for (const t of running) t.done = true;
+    else this.spawn(actor, blocks);
+    this.emit('threads');
+  }
+  evaluate(targetId: string, block: BlockNode): Scalar {
+    const actor = this.original(targetId);
+    return actor && isReporterOp(block.op) ? new Thread(this, actor, []).report(block) : '';
+  }
+
+  private step(t: Thread): Pause | null {
+    try {
+      this.warpDeadline = performance.now() + WARP_BUDGET_MS;
+      const r = t.run.next();
+      if (!r.done) return r.value;
+    } catch (e) {
+      if (!(e instanceof StopThread) && !(e instanceof StopProcedure)) console.error('Script stopped by an error', e);
+    }
+    t.done = true;
+    return null;
+  }
+
+  private frame(): void {
+    if (!this.project) return;
+    this.checkEdges();
+    const before = this.threads.length;
+    const deadline = performance.now() + FRAME_MS * 0.7;
+    for (const t of this.threads) t.waiting = false;
+    // Scripts that change nothing visible get as many passes as fit in a frame.
+    while (this.threads.length) {
+      let busy = false;
+      for (let i = 0; i < this.threads.length; i++) {
+        const t = this.threads[i]!;
+        if (t.done || t.waiting) continue;
+        const pause = t.actor.dead ? null : this.step(t);
+        if (t.actor.dead) t.done = true;
+        if (pause === 'wait') t.waiting = true;
+        if (pause === 'tick') busy = true;
+      }
+      this.threads = this.threads.filter((t) => !t.done);
+      if (!busy || this.renderer.dirty || performance.now() > deadline) break;
+    }
+    if (this.threads.length !== before) this.emit('threads');
+    if (this.renderer.dirty) this.renderer.draw(this.actors);
+    this.emit('frame');
+  }
+
+  private checkEdges(): void {
+    for (const actor of [...this.actors])
+      actor.def.scripts.forEach((s) => {
+        const hat = s.blocks[0];
+        if (hat?.op !== 'event_greaterthan') return;
+        const key = `${hat.id}:${this.actors.indexOf(actor)}`;
+        const value = hat.fields?.WHAT === 'timer' ? this.timer() : this.audio.loudness();
+        const over = value > new Thread(this, actor, []).num(hat, 'VALUE');
+        if (over && !this.edges.get(key)) this.spawn(actor, s.blocks);
+        this.edges.set(key, over);
+      });
+  }
+
+  // ---- input ----
+
+  timer(): number {
+    return (this.now() - this.timerStart) / 1000;
+  }
+  resetTimer(): void {
+    this.timerStart = this.now();
+  }
+  key(name: string, down: boolean): void {
+    if (!down) return void this.keys.delete(name);
+    this.keys.add(name);
+    this.fire('event_key', (h) => h.fields?.KEY === name || h.fields?.KEY === 'any');
+  }
+  /** Topmost visible sprite under a point, or the stage. */
+  actorAt(x: number, y: number): Actor {
+    return this.actors.findLast((a) => !a.def.isStage && a.visible && this.renderer.touchingPoint(a, x, y)) ?? this.stage;
+  }
+  click(actor: Actor): void {
+    this.fire(actor.def.isStage ? 'event_stageclicked' : 'event_spriteclicked', undefined, actor);
+  }
+  ask(text: string, actor: Actor, answer: (text: string) => void): void {
+    this.question = { text, actor, answer };
+    this.emit('ask');
+  }
+  reply(text: string): void {
+    const q = this.question;
+    this.question = null;
+    this.answer = text;
+    q?.answer(text);
+    this.emit('ask');
+  }
+
+  // ---- changes made by blocks ----
+
+  redraw(): void {
+    this.renderer.dirty = true;
+  }
+  moveTo(a: Actor, x: number, y: number): void {
+    if (a.def.isStage) return;
+    // Keep a sliver on stage, so sprites cannot get lost.
+    const b = this.renderer.bounds(a);
+    const reach = 15;
+    const nx = Math.min(Math.max(x, -240 + Math.min(reach, b.right - b.left) - (b.right - a.x)), 240 - Math.min(reach, b.right - b.left) - (b.left - a.x));
+    const ny = Math.min(Math.max(y, -180 + Math.min(reach, b.top - b.bottom) - (b.top - a.y)), 180 - Math.min(reach, b.top - b.bottom) - (b.bottom - a.y));
+    if (a.pen.down) this.renderer.penLine(a, a.x, a.y, nx, ny);
+    a.x = nx;
+    a.y = ny;
+    this.redraw();
+  }
+  setCostume(a: Actor, index: number): void {
+    const n = a.def.costumes.length;
+    if (!n || !Number.isFinite(index)) return;
+    a.costume = ((Math.round(index) % n) + n) % n;
+    this.redraw();
+  }
+  setBackdrop(index: number): Thread[] {
+    this.setCostume(this.stage, index);
+    const name = this.stage.currentCostume?.name;
+    return this.fire('event_backdrop', (h) => h.fields?.BACKDROP === name);
+  }
+  createClone(of: Actor): void {
+    if (this.actors.filter((a) => a.isClone).length >= MAX_CLONES || of.def.isStage) return;
+    const c = of.clone();
+    this.actors.splice(this.actors.indexOf(of), 0, c);
+    this.fire('control_startasclone', undefined, c);
+    this.redraw();
+  }
+  remove(a: Actor): void {
+    a.dead = true;
+    this.actors = this.actors.filter((x) => x !== a);
+    this.audio.stopAll(a);
+    if (this.question?.actor === a) {
+      this.question = null;
+      this.emit('ask');
+    }
+    this.redraw();
+  }
+  setLayer(a: Actor, index: number): void {
+    const rest = this.actors.filter((x) => x !== a);
+    rest.splice(Math.max(1, Math.min(rest.length, index)), 0, a);
+    this.actors = rest;
+    this.redraw();
+  }
+
+  /** The project with everything the running scripts changed, or the same object if nothing did. */
+  snapshot(): Project {
+    let changed = false;
+    const targets = this.project.targets.map((t): Target => {
+      const a = this.original(t.id);
+      if (!a) return t;
+      const patch: Partial<Target> = {};
+      for (const p of LIVE_PROPS) if (a[p] !== t[p]) (patch as Record<string, unknown>)[p] = a[p];
+      if (t.variables.some((v) => a.vars.get(v.id) !== v.value)) patch.variables = t.variables.map((v) => ({ ...v, value: a.vars.get(v.id) ?? v.value }));
+      const listChanged = (id: string, value: Scalar[]) => {
+        const live = a.lists.get(id);
+        return !!live && (live.length !== value.length || live.some((x, i) => x !== value[i]));
+      };
+      if (t.lists.some((l) => listChanged(l.id, l.value)))
+        patch.lists = t.lists.map((l) => (listChanged(l.id, l.value) ? { ...l, value: [...a.lists.get(l.id)!] } : l));
+      if (!Object.keys(patch).length) return t;
+      changed = true;
+      return { ...t, ...patch };
+    });
+    return changed ? { ...this.project, targets } : this.project;
+  }
+}

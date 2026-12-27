@@ -1,0 +1,18 @@
+import { create } from 'zustand';
+import type { ProcDef } from '../model/types';
+
+export type Dialog =
+  | { kind: 'text'; title: string; label: string; value: string; done: (v: string | null) => void }
+  | { kind: 'data'; what: 'variables' | 'lists' }
+  | { kind: 'proc'; proc: ProcDef | null }
+  | { kind: 'projects' }
+  | { kind: 'library'; what: 'sprites' | 'costumes' | 'sounds' }
+  | { kind: 'warnings'; title: string; lines: string[] };
+
+export const useDialog = create<{ dialog: Dialog | null }>(() => ({ dialog: null }));
+export const openDialog = (dialog: Dialog): void => useDialog.setState({ dialog });
+export const closeDialog = (): void => useDialog.setState({ dialog: null });
+
+/** Resolves to null when cancelled. */
+export const askText = (title: string, label: string, value: string): Promise<string | null> =>
+  new Promise((done) => openDialog({ kind: 'text', title, label, value, done }));
