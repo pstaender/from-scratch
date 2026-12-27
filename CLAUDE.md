@@ -8,7 +8,7 @@ A block programming editor in the browser, where every script can also be read a
 - `npm test` – Vitest: code round trips, runtime, `.sb3` import (fast, no browser)
 - `npm run typecheck`
 - `npm run build && npm run test:e2e` – drives the built app in Chromium or an installed Chrome; screenshots go to `e2e/shots/`
-- `node e2e/examples.mjs` – opens and runs every project in `sb3-examples/` (not in git; tests that need the folder skip without it)
+- `node e2e/examples.mjs` – opens and runs every project in `sb3-examples/`
 
 ## How it fits together
 
