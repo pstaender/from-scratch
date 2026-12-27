@@ -8,6 +8,7 @@ A block programming editor in the browser, where every script can also be read a
 - `npm test` – Vitest: code round trips, runtime, `.sb3` import (fast, no browser)
 - `npm run typecheck`
 - `npm run build && npm run test:e2e` – drives the built app in Chromium or an installed Chrome; screenshots go to `e2e/shots/`
+- `node e2e/examples.mjs` – opens and runs every project in `sb3-examples/` (not in git; tests that need the folder skip without it)
 
 ## How it fits together
 
@@ -43,6 +44,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - No autosave while a program runs: `scheduleSave` waits for the VM to stop, then saves once. Leaving the page still saves.
 - `BlocksPane` reloads the workspace only when the scripts did not come from itself (`own` ref). `CodePane` does the same with `matching`.
 - Lists count from 1 in blocks and in `item()`; `list[0]` in code is converted.
+- Cloud variables (`☁`) are ordinary variables here; they persist in this browser only.
 
 ## Conventions
 

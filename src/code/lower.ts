@@ -28,7 +28,9 @@ const ALIASES: Record<string, string> = {
 };
 const PASS_THROUGH = new Set(['String', 'Number', 'str', 'float']);
 
-const TEXT_OPS = new Set(['operator_join', 'operator_letterof']);
+/** Does `+` join here instead of adding? `Number(…)` / `float(…)` ask for adding. */
+const isText = (e: Expr, v: Value): boolean =>
+  e.t === 'str' || e.t === 'concat' || (isBlock(v) && v.op === 'operator_join' && !(e.t === 'call' && (e.fn === 'Number' || e.fn === 'float')));
 const node = (op: string, extra: Partial<BlockNode> = {}): BlockNode => ({ id: uid(), op, ...extra });
 
 class Lowerer {
@@ -278,7 +280,7 @@ class Lowerer {
     const fields = { VARIABLE: data.id };
     const VALUE = this.value(s.value);
     if (s.op === '=') return [node('data_set', { fields, inputs: { VALUE } })];
-    const text = s.value.t === 'str' || s.value.t === 'concat' || (isBlock(VALUE) && TEXT_OPS.has(VALUE.op));
+    const text = isText(s.value, VALUE);
     const read = node('data_variable', { fields: { ...fields } });
     if (s.op === '+=') return [text ? node('data_set', { fields, inputs: { VALUE: node('operator_join', { inputs: { A: read, B: VALUE } }) } }) : node('data_change', { fields, inputs: { VALUE } })];
     if (s.op === '-=')
@@ -470,8 +472,7 @@ class Lowerer {
     const inputs = { A: this.value(e.a), B: this.value(e.b) };
     switch (e.op) {
       case '+': {
-        const wordy = (x: Expr, v: Value) => x.t === 'str' || x.t === 'concat' || (isBlock(v) && TEXT_OPS.has(v.op));
-        return node(wordy(e.a, inputs.A) || wordy(e.b, inputs.B) ? 'operator_join' : 'operator_add', { inputs });
+        return node(isText(e.a, inputs.A) || isText(e.b, inputs.B) ? 'operator_join' : 'operator_add', { inputs });
       }
       case '-': return node('operator_subtract', { inputs });
       case '*': return node('operator_multiply', { inputs });

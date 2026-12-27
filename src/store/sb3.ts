@@ -349,6 +349,9 @@ export async function importSb3(file: Uint8Array, name: string, measure: Measure
     }];
   });
 
+  const cloud = src.targets.flatMap((t) => Object.values(t.variables).filter((v) => v[2]).map((v) => v[0]));
+  if (cloud.length) warnings.push(`Cloud variables are not shared online here. They keep their value in this browser only: ${cloud.join(', ')}.`);
+
   if (skipped.size) {
     const total = [...skipped.values()].reduce((a, b) => a + b, 0);
     warnings.unshift(`${total} block${total === 1 ? '' : 's'} could not be imported: ${[...skipped.keys()].join(', ')}.`);

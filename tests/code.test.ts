@@ -131,6 +131,14 @@ describe('round trips', () => {
 });
 
 describe('comments', () => {
+  it('keeps every kind of line break inside the comment', () => {
+    const c = load('show();', 'js');
+    c.sprite.scripts[0]!.blocks[0]!.comment = 'a\rb\u2028c\r\nd';
+    for (const lang of ['js', 'py'] as const) {
+      load(print(c, lang), lang, c);
+      expect(c.sprite.scripts[0]!.blocks[0]!.comment).toBe('a\nb\nc\nd');
+    }
+  });
   it('moves trailing and inline JavaScript comments above the statement', () => {
     const c = load(`whenFlagClicked(() => { // go\n  move(10); // step\n  /* block\n   * two */\n  show();\n  say(/* what */ "x");\n  hide();\n  // last\n});\n`, 'js');
     expect(print(c, 'js')).toBe(`// go\nwhenFlagClicked(() => {\n  // step\n  move(10);\n  // block\n  // two\n  show();\n  // what\n  say("x");\n  // last\n  hide();\n});\n`);
@@ -147,6 +155,13 @@ describe('comments', () => {
 });
 
 describe('everyday code', () => {
+  it('tells adding from joining', () => {
+    const op = (src: string) => load(`x = ${src};`, 'js').sprite.scripts[0]!.blocks[0]!.inputs!.VALUE;
+    expect(op('"a" + 1')).toMatchObject({ op: 'operator_join' });
+    expect(op('join(1, 2) + 1')).toMatchObject({ op: 'operator_join' });
+    expect(op('letterOf(1, 23) + 1')).toMatchObject({ op: 'operator_add' });
+    for (const src of ['x = Number(join(1, 2)) + 1;\n', 'x += Number(join(1, 2));\n']) expect(print(load(src, 'js'), 'js')).toBe(src);
+  });
   it('turns loop variables that are read into real variables', () => {
     const c = load('for i in range(3):\n    say(i)\n', 'py');
     expect(print(c, 'py')).toBe('i = 0\nfor _ in range(3):\n    say(i)\n    i += 1\n');

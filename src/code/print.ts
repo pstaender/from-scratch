@@ -51,7 +51,8 @@ class Printer {
   }
 
   comment(text: string): void {
-    for (const l of text.split('\n')) this.line(`${this.js ? '//' : '#'} ${l}`.trimEnd());
+    // Imported text can hold any line break, and JavaScript ends a comment at each of them.
+    for (const l of text.split(/\r\n|[\n\r\u2028\u2029]/)) this.line(`${this.js ? '//' : '#'} ${l}`.trimEnd());
   }
 
   /** Comments on nested reporters have no line of their own, so they move up to the statement. */
@@ -74,7 +75,11 @@ class Printer {
   /** Arithmetic treats blank or wordy slots as 0; spell that out so `+` is never read as joining text. */
   private number(b: BlockNode, name: string): Text {
     const v = b.inputs?.[name];
-    if (isBlock(v)) return this.expr(v);
+    if (isBlock(v)) {
+      const t = this.expr(v);
+      // Adding to joined text would read as joining, so say that a number is meant.
+      return v.op === 'operator_join' ? this.call(this.js ? 'Number' : 'float', [t.s]) : t;
+    }
     return this.literal(isPlainNumber(v ?? '') ? v! : String(Number(v) || 0));
   }
 
