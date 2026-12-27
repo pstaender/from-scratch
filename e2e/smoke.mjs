@@ -162,6 +162,22 @@ try {
     // Undo ends at the original drawing, trimmed to its visible edges.
     await until(async () => parseInt(await size()) <= parseInt(before) && (await size()) !== drawn, `undo: ${before} / ${drawn} / ${await size()}`);
   });
+  await step('pinching zooms, the wheel moves the view', async () => {
+    const percent = async () => parseInt(await page.locator('.zoom button').nth(1).innerText());
+    const drawing = () => page.locator('.paint canvas').evaluate((c) => c.toDataURL());
+    const b = await page.locator('.paint canvas').boundingBox();
+    await page.mouse.move(b.x + b.width / 3, b.y + b.height / 3);
+    await page.keyboard.down('Control');
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -20);
+    await page.keyboard.up('Control');
+    await until(async () => (await percent()) > 200, percent);
+    await page.waitForTimeout(100);
+    const before = await drawing();
+    await page.mouse.wheel(0, 40);
+    await until(async () => (await drawing()) !== before, 'view did not move');
+    await page.locator('.zoom button').nth(1).click();
+    await until(async () => (await percent()) === 100, percent);
+  });
   await step('converts to bitmap and paints', async () => {
     await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
     await page.getByRole('button', { name: 'Convert to Vector' }).waitFor();
@@ -177,9 +193,21 @@ try {
     await page.getByRole('tab', { name: 'Sounds' }).click();
     await page.getByRole('button', { name: 'Choose a Sound' }).click();
     await page.getByRole('button', { name: 'Chime', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Add sound', exact: true }).click();
     const length = () => page.locator('.assets li.selected small').innerText();
     await until(async () => (await length()) === '1.20 s', 'sound not added');
     await page.waitForTimeout(400);
+    const wave = page.locator('.wave > div');
+    const w = await wave.boundingBox();
+    await page.mouse.move(w.x + w.width / 4, w.y + 40);
+    await page.keyboard.down('Control');
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -20);
+    await page.keyboard.up('Control');
+    await until(async () => (await wave.boundingBox()).width > w.width * 2.5, 'wave does not zoom');
+    await page.waitForTimeout(100);
+    const z = await wave.boundingBox();
+    expect(Math.abs((w.x + w.width / 4 - z.x) / z.width - 0.25) < 0.01, 'the point under the pointer moved');
+    await shot('35-wave');
     await page.getByRole('button', { name: 'Faster' }).click();
     await until(async () => (await length()) === '0.96 s', `length ${await length()}`);
     await shot('8-sound');
@@ -239,11 +267,17 @@ try {
         await page.getByRole('button', { name: 'Choose a Sound' }).click();
         await compare('sounds', 354);
         await group().selectOption('scratch');
-        await page.getByRole('button', { name: 'Play A Bass', exact: true }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).waitFor();
-        await page.getByRole('dialog').getByRole('button', { name: 'Stop', exact: true }).waitFor({ state: 'detached' });
+        const add = page.getByRole('dialog').getByRole('button', { name: 'Add sound' });
+        expect(await add.isDisabled(), 'can add nothing');
+        const card = page.getByRole('button', { name: 'A Bass', exact: true });
+        const icon = () => card.locator('path').getAttribute('d');
+        const play = await icon();
+        await card.click();
+        await until(async () => (await icon()) !== play, 'does not play');
+        await until(async () => (await icon()) === play, 'does not stop');
+        expect((await card.getAttribute('aria-pressed')) === 'true', 'not selected');
         await shot('22-scratch-sounds');
-        await page.getByRole('button', { name: 'A Bass', exact: true }).click();
+        await add.click();
         await until(async () => (await page.locator('.assets li.selected small').innerText()) === '1.28 s', 'sound not added');
       });
       await step('the whole collection works offline', async () => {
@@ -258,6 +292,188 @@ try {
         await page.getByRole('button', { name: 'Zebra', exact: true }).click();
         await until(async () => (await page.locator('.sprite-list li').count()) === 3, 'not added offline');
         await goOffline(false);
+      });
+    }),
+    suite('pixel art', async ({ page, step, until, shot }) => {
+      const dialog = page.getByRole('dialog');
+      const board = page.locator('.pixel-board');
+      const size = () => page.locator('.pixel-board canvas').evaluate((c) => `${c.width}x${c.height}`);
+      // The board as text: one letter per pixel, "." where it is transparent.
+      const rows = () => page.locator('.pixel-board canvas').evaluate((c) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        const names = { '0,0,0': 'k', '255,0,77': 'r', '41,173,255': 'b' };
+        return Array.from({ length: c.height }, (_, y) => Array.from({ length: c.width }, (_, x) => {
+          const i = (y * c.width + x) * 4;
+          return d[i + 3] ? names[[...d.slice(i, i + 3)].join()] ?? '?' : '.';
+        }).join(''));
+      });
+      const at = async (x, y) => {
+        const [b, n] = [await board.boundingBox(), await size()];
+        const [w, h] = n.split('x').map(Number);
+        return [b.x + ((x + 0.5) * b.width) / w, b.y + ((y + 0.5) * b.height) / h];
+      };
+      const draw = async (x0, y0, x1 = x0, y1 = y0, button = 'left') => {
+        await page.mouse.move(...(await at(x0, y0)));
+        await page.mouse.down({ button });
+        await page.mouse.move(...(await at(x1, y1)), { steps: 5 });
+        await page.mouse.up({ button });
+      };
+      const is = (want) => until(async () => JSON.stringify(await rows()) === JSON.stringify(want), async () => `\n${(await rows()).join('\n')}`);
+      const color = (hex, button = 'left') => page.locator('.palette').getByRole('button', { name: hex }).last().click({ button });
+      const key = (k) => page.keyboard.press(k);
+      const menu = async (name) => {
+        await page.locator('.assets .add-menu').hover();
+        await page.locator('.assets').getByRole('button', { name, exact: true }).click();
+      };
+      const wipe = async () => { await key('m'); await key('s'); await draw(0, 0, 7, 7); await key('Delete'); await key('Escape'); };
+      const empty = Array(8).fill('........');
+
+      await step('starts a small costume', async () => {
+        await page.getByRole('tab', { name: 'Costumes' }).click();
+        await menu('Pixel art');
+        await shot('31-pixel-size');
+        await dialog.getByRole('button', { name: '8 × 8', exact: true }).click();
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => (await size()) === '8x8', size);
+        await is(empty);
+      });
+      await step('pen, eraser, right button and undo', async () => {
+        await color('#ff004d');
+        await color('#29adff', 'right');
+        await draw(1, 1, 4, 1);
+        await draw(1, 2, 3, 2, 'right');
+        await is(['........', '.rrrr...', '.bbb....', ...Array(5).fill('........')]);
+        await key('e');
+        await draw(2, 1);
+        await is(['........', '.r.rr...', '.bbb....', ...Array(5).fill('........')]);
+        await key('ControlOrMeta+z');
+        await key('ControlOrMeta+z');
+        await is(['........', '.rrrr...', ...Array(6).fill('........')]);
+        await key('ControlOrMeta+Shift+z');
+        await is(['........', '.rrrr...', '.bbb....', ...Array(5).fill('........')]);
+        await wipe();
+        await is(empty);
+      });
+      await step('mirror pen, shapes and fill', async () => {
+        await key('v');
+        await draw(0, 0, 1, 1);
+        await is(['r......r', '.r....r.', ...Array(6).fill('........')]);
+        await wipe();
+        await key('r');
+        await draw(1, 1, 5, 4);
+        await key('b');
+        await draw(2, 2, 2, 2, 'right');
+        await is(['........', '.rrrrr..', '.rbbbr..', '.rbbbr..', '.rrrrr..', ...Array(3).fill('........')]);
+        await key('a');
+        await key('x');
+        await draw(1, 1);
+        await is(['........', '.bbbbb..', '.bbbbb..', '.bbbbb..', '.bbbbb..', ...Array(3).fill('........')]);
+        await key('x');
+        await wipe();
+        await key('t');
+        await draw(0, 0, 7, 0);
+        await is(['rbrbrbrb', ...Array(7).fill('........')]);
+        await wipe();
+      });
+      await step('selects, moves, turns and pastes', async () => {
+        await key('p');
+        await draw(1, 1, 3, 1);
+        await key('s');
+        await draw(1, 1, 3, 1);
+        await draw(2, 1, 4, 3);
+        await is([...Array(3).fill('........'), '...rrr..', ...Array(4).fill('........')]);
+        await page.getByRole('button', { name: 'Turn by 90°' }).click();
+        await is([...Array(2).fill('........'), '....r...', '....r...', '....r...', ...Array(3).fill('........')]);
+        await key('ControlOrMeta+c');
+        await key('Escape');
+        await key('ControlOrMeta+v');
+        await draw(3, 3, 0, 3);
+        await is([...Array(2).fill('........'), 'r...r...', 'r...r...', 'r...r...', ...Array(3).fill('........')]);
+        await key('Escape');
+        await page.getByRole('button', { name: 'Flip left to right' }).click();
+        await is([...Array(2).fill('........'), '...r...r', '...r...r', '...r...r', ...Array(3).fill('........')]);
+      });
+      await step('changes the size and plays frames', async () => {
+        await page.getByRole('button', { name: 'Change the size' }).click();
+        await dialog.getByRole('button', { name: '16 × 16', exact: true }).click();
+        await dialog.getByLabel('Scale the picture, too').check();
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => (await size()) === '16x16' && (await rows())[4] === '......rr......rr', async () => (await rows()).join('\n'));
+        await page.getByRole('button', { name: 'New frame' }).click();
+        await until(async () => (await page.locator('.assets li').count()) === 7, 'no new frame');
+        await until(async () => (await rows()).every((r) => /^\.{16}$/.test(r)), 'frame is not empty');
+        await key('p');
+        await page.getByRole('button', { name: 'Show the previous frame' }).click();
+        await draw(2, 2, 12, 6);
+        await page.locator('.pixel-onion').waitFor();
+        const preview = () => page.locator('.pixel-preview').evaluate((c) => c.toDataURL());
+        const now = await preview();
+        await until(async () => (await preview()) !== now, 'preview stands still');
+        await shot('32-pixel-editor');
+      });
+      await step('stays pixel art after a reload, sharp on the stage', async () => {
+        await until(async () => (await page.getByText('Saved in this browser').count()) > 0, 'not saved');
+        await page.reload();
+        await page.getByRole('tab', { name: 'Costumes' }).click();
+        await until(async () => (await size()) === '16x16', size);
+        await page.locator('.sprite-info').getByLabel('Size', { exact: true }).fill('230');
+        await key('Enter');
+        await page.waitForTimeout(400);
+        const colors = await page.getByRole('img', { name: 'Project output' }).evaluate((c) => {
+          const d = new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer);
+          return new Set(d).size;
+        });
+        expect(colors === 2, `${colors} colors on the stage`);
+      });
+      await step('redraws other pictures with fewer pixels', async () => {
+        await page.locator('.assets li').first().locator('.tile').click();
+        await page.getByRole('button', { name: 'Convert to Bitmap' }).click();
+        await page.getByRole('button', { name: 'Pixel editor' }).click();
+        await dialog.getByRole('button', { name: '64 × 64', exact: true }).click();
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => (await size()) === '64x64', size);
+        await page.waitForTimeout(300);
+        await shot('33-pixel-robbi');
+        // Back and forth changes nothing.
+        const before = await rows();
+        await page.getByRole('button', { name: 'Bitmap editor' }).click();
+        await page.locator('.bitmap').waitFor();
+        await page.getByRole('button', { name: 'Pixel editor' }).click();
+        await is(before);
+      });
+      await step('pinching zooms around the pointer', async () => {
+        const [w, h] = (await size()).split('x').map(Number);
+        const before = await board.boundingBox();
+        const [x, y] = await at(Math.floor(w * 0.3), Math.floor(h * 0.4));
+        const cell = async () => { const b = await board.boundingBox(); return [((x - b.x) / b.width) * w, ((y - b.y) / b.height) * h]; };
+        const was = await cell();
+        await page.mouse.move(x, y);
+        await page.keyboard.down('Control');
+        for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -20);
+        await until(async () => (await board.boundingBox()).width > before.width * 3, 'does not zoom');
+        await page.waitForTimeout(100);
+        const is = await cell();
+        expect(Math.hypot(is[0] - was[0], is[1] - was[1]) < 0.6, `${was} became ${is}`);
+        for (let i = 0; i < 9; i++) await page.mouse.wheel(0, 20);
+        await page.keyboard.up('Control');
+        await until(async () => (await board.boundingBox()).width < before.width, 'does not zoom out');
+        await page.locator('.zoom button').nth(1).click();
+      });
+      await step('edits backdrops', async () => {
+        await page.locator('.stage-tile > button').click();
+        await page.locator('.assets').getByRole('button', { name: 'Choose a Backdrop' }).click();
+        await dialog.getByRole('button', { name: 'Waterfall' }).click();
+        await until(async () => (await size()) === '540x180', size);
+        await key('p');
+        await draw(100, 100, 140, 120);
+        await page.waitForTimeout(300);
+        await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '1080×360', 'other size');
+        await shot('34-pixel-backdrop');
+        await menu('Pixel art');
+        await dialog.getByRole('button', { name: '48 × 36', exact: true }).click();
+        await dialog.getByRole('button', { name: 'OK' }).click();
+        await until(async () => (await size()) === '48x36', size);
+        await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', 'does not fill the stage');
       });
     }),
     suite('tracing', async ({ page, step, until, shot }) => {
@@ -345,9 +561,24 @@ try {
       const slider = (v) => dialog.getByRole('slider').fill(String(v));
       const adjust = () => page.getByRole('button', { name: 'Size and position' }).click();
       const ok = () => dialog.getByRole('button', { name: 'OK' }).click();
-      await page.locator('.stage-tile > button').click();
-      await page.getByRole('tab', { name: 'Backdrops' }).click();
-
+      await step('a backdrop chosen from the stage opens in the editor', async () => {
+        await page.locator('.stage-tile').getByRole('button', { name: 'Choose a Backdrop' }).click();
+        await dialog.getByRole('button', { name: 'Graph Paper' }).click();
+        await until(async () => (await selected.innerText().catch(() => '')).includes('Graph Paper'), 'not in the editor');
+      });
+      await step('the stage lists all backdrops, a click opens one', async () => {
+        const list = page.locator('.stage-backdrops button');
+        await until(async () => (await list.count()) === 2, () => list.count());
+        await page.locator('.sprite-list .tile').first().click();
+        await page.getByRole('tab', { name: 'Code' }).click();
+        await list.first().click();
+        await until(async () => (await selected.innerText().catch(() => '')).includes('Plain'), 'Plain is not open');
+        expect((await list.first().getAttribute('aria-pressed')) === 'true', 'not marked');
+        await shot('36-stage-backdrops');
+        await list.last().click();
+        await until(async () => (await selected.innerText()).includes('Graph Paper'), 'Graph Paper is not open');
+        await remove().click();
+      });
       await step('adds a plain color', async () => {
         await menu('Color or gradient');
         await dialog.getByLabel('Color', { exact: true }).fill('#336699');
@@ -426,6 +657,8 @@ try {
         await isSize('1080×360');
       });
       await step('painting keeps what lies outside the stage', async () => {
+        await page.getByRole('button', { name: 'Bitmap editor' }).click();
+        await page.locator('.bitmap').waitFor();
         await page.waitForTimeout(400);
         const before = await look();
         await page.locator('.paint canvas').click({ position: { x: 200, y: 200 } });

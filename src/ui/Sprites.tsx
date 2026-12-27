@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { t as translate } from '../i18n';
 import { newTarget } from '../model/factory';
-import { uid, type Costume, type RotationStyle, type Target } from '../model/types';
+import { STAGE_H, STAGE_W, uid, type Costume, type RotationStyle, type Target } from '../model/types';
 import {
   addCostume,
   addSprite,
@@ -18,6 +18,7 @@ import {
   useTarget,
 } from '../store/store';
 import { costumeUrl } from '../vm/images';
+import { BACKDROP_SIZES, SPRITE_SIZES, emptyPixelArt } from '../paint/pixel-art';
 import { openDialog } from './dialogs';
 import { pickFiles, readCostume } from './files';
 import { decimalPoint } from '../vm/values';
@@ -142,16 +143,47 @@ export function AddMenu({
   );
 }
 
+/** Asks for the size, then makes an empty costume or backdrop for the pixel editor. */
+export const newPixelArt = (isStage: boolean, add: (c: Costume) => void): void =>
+  openDialog({
+    kind: 'pixels',
+    title: translate('Pixel art'),
+    sizes: isStage ? BACKDROP_SIZES : SPRITE_SIZES,
+    value: isStage ? [96, 72] : [16, 16],
+    done: (size) => add(emptyPixelArt(isStage ? 'backdrop1' : 'costume1', size, isStage)),
+  });
+
 const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : translate('This file cannot be read.') });
 
-export async function uploadCostumes(id: string): Promise<void> {
+/** Returns how many were added. */
+export async function uploadCostumes(id: string): Promise<number> {
+  let added = 0;
   for (const f of await pickFiles('image/*,.svg', true))
     try {
       addCostume(id, await readCostume(f, id === useApp.getState().project.targets[0]!.id));
+      added++;
     } catch (e) {
       report(e);
     }
+  return added;
 }
+
+/** A backdrop as the stage shows it: cut off at the edges. */
+const Backdrop = ({ c }: { c: Costume }) => (
+  <span className="backdrop-thumb">
+    <img
+      src={costumeUrl(c)}
+      alt=""
+      draggable={false}
+      style={{
+        left: `${50 - (c.cx / STAGE_W) * 100}%`,
+        top: `${50 - (c.cy / STAGE_H) * 100}%`,
+        width: `${(c.width / STAGE_W) * 100}%`,
+        height: `${(c.height / STAGE_H) * 100}%`,
+      }}
+    />
+  </span>
+);
 
 export function SpritesPane() {
   const { t: tr } = useTranslation();
@@ -228,6 +260,15 @@ export function SpritesPane() {
               run: () => openDialog({ kind: 'library', what: 'sprites' }),
             },
             { icon: 'brush', label: tr('Paint a sprite'), run: paintSprite },
+            {
+              icon: 'pixels',
+              label: tr('Pixel art'),
+              run: () =>
+                newPixelArt(false, (c) => {
+                  addSprite(newTarget('Sprite1', [c]));
+                  setTab('costumes');
+                }),
+            },
             { icon: 'upload', label: tr('Upload a sprite picture'), run: () => void uploadSprite() },
           ]}
         />
@@ -235,10 +276,28 @@ export function SpritesPane() {
       <div className={target.isStage ? 'stage-tile selected' : 'stage-tile'}>
         <button aria-pressed={target.isStage} onClick={() => selectTarget(stage.id)}>
           <strong>{tr('Stage')}</strong>
-          <img src={costumeUrl(stage.costumes[stage.costume] ?? stage.costumes[0]!)} alt="" />
           <span>{tr('Backdrops')}</span>
-          <b>{stage.costumes.length}</b>
         </button>
+        <ol className="stage-backdrops" aria-label={tr('Backdrops')}>
+          {stage.costumes.map((c, i) => (
+            <li key={c.id}>
+              <button
+                aria-pressed={i === stage.costume}
+                aria-label={c.name}
+                title={c.name}
+                onClick={() => {
+                  selectTarget(stage.id);
+                  // Code with errors may keep the other sprite open.
+                  if (useApp.getState().targetId !== stage.id) return;
+                  updateTarget(stage.id, { costume: i });
+                  setTab('costumes');
+                }}
+              >
+                <Backdrop c={c} />
+              </button>
+            </li>
+          ))}
+        </ol>
         <AddMenu
           label={tr('Backdrop')}
           items={[
@@ -260,6 +319,17 @@ export function SpritesPane() {
               },
             },
             {
+              icon: 'pixels',
+              label: tr('Pixel art'),
+              run: () => {
+                selectTarget(stage.id);
+                newPixelArt(true, (c) => {
+                  addCostume(stage.id, c);
+                  setTab('costumes');
+                });
+              },
+            },
+            {
               icon: 'gradient',
               label: tr('Color or gradient'),
               run: () => {
@@ -267,7 +337,16 @@ export function SpritesPane() {
                 openDialog({ kind: 'color' });
               },
             },
-            { icon: 'upload', label: tr('Upload a backdrop'), run: () => void uploadCostumes(stage.id) },
+            {
+              icon: 'upload',
+              label: tr('Upload a backdrop'),
+              run: () =>
+                void uploadCostumes(stage.id).then((added) => {
+                  if (!added) return;
+                  selectTarget(stage.id);
+                  setTab('costumes');
+                }),
+            },
           ]}
         />
       </div>

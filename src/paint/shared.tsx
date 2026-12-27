@@ -4,7 +4,7 @@ import type { Text } from '../i18n';
 import type { Costume } from '../model/types';
 import { Icon, IconButton, type IconName } from '../ui/Icon';
 
-export type Picture = Pick<Costume, 'format' | 'data' | 'width' | 'height' | 'cx' | 'cy'>;
+export type Picture = Pick<Costume, 'format' | 'data' | 'width' | 'height' | 'cx' | 'cy' | 'pixel'>;
 export const samePicture = (a: Picture | null, b: Picture): boolean =>
   !!a && a.data === b.data && a.width === b.width && a.height === b.height && a.cx === b.cx && a.cy === b.cy;
 export interface EditorProps {
@@ -119,19 +119,20 @@ export function ToolColumn<T extends string>({
   tool,
   onPick,
 }: {
-  tools: [T, IconName, Text][];
+  /** The last one is the key that picks the tool, if there is one. */
+  tools: [T, IconName, Text, string?][];
   tool: T;
   onPick: (t: T) => void;
 }) {
   const { t } = useTranslation();
   return (
     <div className="tools" role="group" aria-label={t('Tools')}>
-      {tools.map(([id, icon, label]) => (
+      {tools.map(([id, icon, label, key]) => (
         <button
           type="button"
           key={id}
           aria-pressed={tool === id}
-          title={t(label)}
+          title={key ? `${t(label)} (${key})` : t(label)}
           aria-label={t(label)}
           onClick={() => onPick(id)}
         >

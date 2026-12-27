@@ -63,6 +63,7 @@ const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
       height: STAGE_H,
       cx: STAGE_W / 2,
       cy: STAGE_H / 2,
+      pixel: canvas.height / img.naturalHeight,
     };
   },
 });

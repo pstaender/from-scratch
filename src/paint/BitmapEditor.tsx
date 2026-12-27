@@ -19,7 +19,8 @@ import {
   type EditorProps,
   type Picture,
 } from './shared';
-import { Zoom } from './VectorEditor';
+import { usePinchZoom } from '../ui/pinch';
+import { ZOOM, Zoom } from './VectorEditor';
 
 type Tool = 'brush' | 'line' | 'circle' | 'rect' | 'text' | 'fill' | 'eraser' | 'marquee';
 const TOOLS: [Tool, IconName, Text][] = [
@@ -102,11 +103,13 @@ function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture): 
   const s = BITMAP_SCALE;
   const [x, y, w, h] = [W / 2 - c.cx * s, H / 2 - c.cy * s, c.width * s, c.height * s];
   ctx.clearRect(0, 0, W, H);
+  ctx.imageSmoothingEnabled = !c.pixel;
   ctx.drawImage(img, x, y, w, h);
   if (x > -1 && y > -1 && x + w < W + 1 && y + h < H + 1) return null;
   const [x0, y0] = [Math.min(0, Math.round(x)), Math.min(0, Math.round(y))];
   const [x1, y1] = [Math.max(W, Math.round(x + w)), Math.max(H, Math.round(y + h))];
   const all = sheet(x1 - x0, y1 - y0);
+  all.imageSmoothingEnabled = !c.pixel;
   all.drawImage(img, x - x0, y - y0, w, h);
   return { canvas: all.canvas, cx: W / 2 - x0, cy: H / 2 - y0 };
 }
@@ -195,6 +198,8 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
   const [style, setStyle] = usePaintStyle();
   const [filled, setFilled] = useState(true);
   const [zoom, setZoom] = useState(1);
+  const box = useRef<HTMLDivElement>(null);
+  usePinchZoom(box, zoom, setZoom, ZOOM);
 
   const paint = (preview?: (c: CanvasRenderingContext2D) => void) => {
     const c = view.current?.getContext('2d');
@@ -454,7 +459,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
             setTool(t);
           }}
         />
-        <div className="board scroll">
+        <div className="board scroll" ref={box}>
           <canvas
             ref={view}
             width={W}
@@ -483,6 +488,7 @@ export async function toBitmap(c: Picture, url: string): Promise<Picture> {
 }
 export const toVector = (c: Picture): Picture => ({
   ...c,
+  pixel: undefined,
   format: 'svg',
   data: `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${c.width}" height="${c.height}" viewBox="0 0 ${c.width} ${c.height}"><image width="${c.width}" height="${c.height}" xlink:href="${c.data}"/></svg>`,
 });

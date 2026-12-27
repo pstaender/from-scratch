@@ -5,10 +5,12 @@ import { addCostume, set, updateCostume, updateTarget, useTarget } from '../stor
 import { AssetList } from '../ui/AssetList';
 import { closeDialog, openDialog } from '../ui/dialogs';
 import { download } from '../ui/files';
-import { AddMenu, Field, emptyCostume, uploadCostumes } from '../ui/Sprites';
+import { AddMenu, Field, emptyCostume, newPixelArt, uploadCostumes } from '../ui/Sprites';
 import { costumeUrl } from '../vm/images';
 import { BitmapEditor, toBitmap } from './BitmapEditor';
 import { traceBitmap } from './trace';
+import { BACKDROP_SIZES, SPRITE_SIZES, findPixels, toPixelArt } from './pixel-art';
+import { PixelEditor } from './PixelEditor';
 import { VectorEditor } from './VectorEditor';
 
 export function CostumesTab() {
@@ -23,13 +25,26 @@ export function CostumesTab() {
     const stop = new AbortController();
     openDialog({ kind: 'busy', title: tr('Converting to vector…'), cancel: () => stop.abort() });
     try {
-      const { format, data } = await traceBitmap(c, stop.signal);
-      updateCostume(t.id, id, { format, data });
+      const { format, data, pixel } = await traceBitmap(c, stop.signal);
+      updateCostume(t.id, id, { format, data, pixel });
     } catch {
       if (stop.signal.aborted) return;
       set({ notice: tr('The picture could not be converted.') });
     }
     closeDialog();
+  };
+  const editPixels = async () => {
+    const { id } = c;
+    const found = await findPixels(c);
+    if (found) return updateCostume(t.id, id, { pixel: found });
+    openDialog({
+      kind: 'pixels',
+      title: tr('Pixel editor'),
+      hint: tr('The picture is redrawn with this many pixels. Duplicate it first to keep the original.'),
+      sizes: t.isStage ? BACKDROP_SIZES : SPRITE_SIZES,
+      value: t.isStage ? [160, 120] : [32, 32],
+      done: (size) => void toPixelArt(c, size).then((p) => updateCostume(t.id, id, p)),
+    });
   };
   const save = (x: typeof c) => {
     if (x.format === 'svg') return download(`${x.name}.svg`, x.data, 'image/svg+xml');
@@ -43,14 +58,16 @@ export function CostumesTab() {
     const costumes = t.costumes.filter((_, j) => j !== i);
     updateTarget(t.id, { costumes: costumes.length ? costumes : [plain], costume: Math.max(0, i - 1) });
   };
-  const Editor = c.format === 'svg' ? VectorEditor : BitmapEditor;
+  const Editor = c.format === 'svg' ? VectorEditor : c.pixel ? PixelEditor : BitmapEditor;
   return (
     <div className="asset-tab">
       <AssetList
         label={tr(`${noun}s`)}
         items={t.costumes}
         index={t.costume}
-        preview={(x) => <img src={costumeUrl(x)} alt="" draggable={false} />}
+        preview={(x) => (
+          <img src={costumeUrl(x)} className={x.pixel ? 'pixelated' : undefined} alt="" draggable={false} />
+        )}
         detail={(x) => `${Math.round(x.width)} × ${Math.round(x.height)}`}
         onSelect={(i) => updateTarget(t.id, { costume: i })}
         onReorder={(costumes, costume) => updateTarget(t.id, { costumes, costume })}
@@ -70,6 +87,11 @@ export function CostumesTab() {
                 icon: 'brush',
                 label: tr('Paint'),
                 run: () => addCostume(t.id, emptyCostume(`${noun.toLowerCase()}1`)),
+              },
+              {
+                icon: 'pixels',
+                label: tr('Pixel art'),
+                run: () => newPixelArt(t.isStage, (x) => addCostume(t.id, x)),
               },
               ...(t.isStage
                 ? [
@@ -107,13 +129,21 @@ export function CostumesTab() {
           <button className="secondary" onClick={() => void convert()}>
             {tr(c.format === 'svg' ? 'Convert to Bitmap' : 'Convert to Vector')}
           </button>
+          {c.format === 'png' && (
+            <button
+              className="secondary"
+              onClick={() => (c.pixel ? updateCostume(t.id, c.id, { pixel: undefined }) : void editPixels())}
+            >
+              {tr(c.pixel ? 'Bitmap editor' : 'Pixel editor')}
+            </button>
+          )}
           {t.isStage && c.width > 1 && (
             <button className="secondary" onClick={() => openDialog({ kind: 'adjust', id: c.id })}>
               {tr('Size and position')}
             </button>
           )}
         </div>
-        <Editor key={`${c.id}:${c.format}`} costume={c} onChange={(p) => updateCostume(t.id, c.id, p)} />
+        <Editor key={`${c.id}:${c.format}:${!!c.pixel}`} costume={c} onChange={(p) => updateCostume(t.id, c.id, p)} />
       </div>
     </div>
   );

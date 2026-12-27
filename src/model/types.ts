@@ -70,6 +70,8 @@ export interface Costume {
   /** Rotation centre in stage units, from the top left. */
   cx: number;
   cy: number;
+  /** Set for pixel art, which is drawn without smoothing: how many pixels of the PNG make up one drawn pixel. */
+  pixel?: number | undefined;
 }
 
 export interface Sound {

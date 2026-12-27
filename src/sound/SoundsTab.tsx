@@ -8,6 +8,8 @@ import { AssetList } from '../ui/AssetList';
 import { openDialog } from '../ui/dialogs';
 import { download, makeSound, mono, pickFiles, readSound } from '../ui/files';
 import { Icon, IconButton } from '../ui/Icon';
+import { usePinchZoom } from '../ui/pinch';
+import { Zoom } from '../paint/VectorEditor';
 import { AddMenu, Field } from '../ui/Sprites';
 import { audioContext, decodeSound } from '../vm/audio';
 import { EFFECTS, slice, splice, type EffectName, type Samples } from './effects';
@@ -145,11 +147,16 @@ function OtherSounds({ id }: { id: string }) {
   );
 }
 
+const ZOOM = [1, 20] as const;
+
 function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Sound; names: string[] }) {
   const { t } = useTranslation();
   const dark = useSettings((s) => s.dark);
   const canvas = useRef<HTMLCanvasElement>(null);
   const head = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const box = useRef<HTMLDivElement>(null);
+  usePinchZoom(box, zoom, setZoom, ZOOM);
   const [audio, setAudio] = useState<{ samples: Samples; rate: number } | null>(null);
   /** Selection as fractions of the length. */
   const [sel, setSel] = useState<[number, number] | null>(null);
@@ -175,7 +182,8 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
     if (!c || !audio) return;
     const draw = () => {
       const { clientWidth: w, clientHeight: h } = c;
-      const dpr = devicePixelRatio;
+      // Browsers cannot draw on wider ones.
+      const dpr = Math.min(devicePixelRatio, 16000 / w);
       c.width = w * dpr;
       c.height = h * dpr;
       const ctx = c.getContext('2d')!;
@@ -322,12 +330,17 @@ function SoundEditor({ targetId, sound, names }: { targetId: string; sound: Soun
           onClick={() => audio && change(splice(audio.samples, a, b))}
         />
       </div>
-      <div className="wave" dir="ltr" onPointerDown={mark}>
-        <canvas ref={canvas} role="img" aria-label={t('Waveform. Drag to select a part.')} />
-        {sel && (
-          <div className="selection" style={{ left: `${sel[0] * 100}%`, width: `${(sel[1] - sel[0]) * 100}%` }} />
-        )}
-        {playing && <div className="playhead" ref={head} />}
+      <div className="wave-box">
+        <div className="wave" dir="ltr" ref={box}>
+          <div style={{ width: `${zoom * 100}%` }} onPointerDown={mark}>
+            <canvas ref={canvas} role="img" aria-label={t('Waveform. Drag to select a part.')} />
+            {sel && (
+              <div className="selection" style={{ left: `${sel[0] * 100}%`, width: `${(sel[1] - sel[0]) * 100}%` }} />
+            )}
+            {playing && <div className="playhead" ref={head} />}
+          </div>
+        </div>
+        <Zoom zoom={zoom} onChange={setZoom} range={ZOOM} />
       </div>
       <div className="effects">
         <button className="play" aria-label={playing ? t('Stop') : t('Play')} onClick={play}>

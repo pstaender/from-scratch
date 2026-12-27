@@ -1,4 +1,4 @@
-import { STAGE_H, STAGE_W } from '../model/types';
+import { STAGE_H, STAGE_W, type Costume } from '../model/types';
 import type { Actor, EffectName } from './actor';
 import { costumeImage } from './images';
 import { clamp, hsvToRgb, rgbToHsv, type Rgb } from './values';
@@ -51,7 +51,7 @@ export class Renderer {
     const key = `${costume.id}:${costume.data.length}:${JSON.stringify(pixel)}`;
     const hit = this.effectCache.get(a);
     if (hit?.key === key) return hit.image;
-    const image = applyEffects(img, costume.width, costume.height, a.effects);
+    const image = applyEffects(img, costume, a.effects);
     this.effectCache.set(a, { key, image });
     return image;
   }
@@ -69,6 +69,7 @@ export class Renderer {
       ctx.scale((flip * a.size) / 100, a.size / 100);
     }
     if (!plain) ctx.globalAlpha = clamp(1 - a.effects.ghost / 100, 0, 1);
+    ctx.imageSmoothingEnabled = !costume.pixel;
     ctx.drawImage(img, -costume.cx, -costume.cy, costume.width, costume.height);
     ctx.restore();
   }
@@ -260,13 +261,18 @@ export class Renderer {
 }
 
 /** Per-pixel graphic effects. Runs only when an effect changes; the result is cached by the caller. */
-function applyEffects(img: CanvasImageSource, w: number, h: number, fx: Record<EffectName, number>): HTMLCanvasElement {
+function applyEffects(
+  img: CanvasImageSource,
+  { width: w, height: h, pixel: isPixelArt }: Costume,
+  fx: Record<EffectName, number>,
+): HTMLCanvasElement {
   // Backdrops can be far larger than the stage.
   const scale = Math.min(1.5, 1620 / Math.max(w, h));
   const width = Math.max(1, Math.round(w * scale));
   const height = Math.max(1, Math.round(h * scale));
   const [, srcCtx] = canvas(width, height);
   const [out, outCtx] = canvas(width, height);
+  srcCtx.imageSmoothingEnabled = !isPixelArt;
   srcCtx.drawImage(img, 0, 0, width, height);
   const src = srcCtx.getImageData(0, 0, width, height).data;
   const dst = outCtx.createImageData(width, height);

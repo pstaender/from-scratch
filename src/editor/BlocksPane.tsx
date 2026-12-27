@@ -8,6 +8,7 @@ import * as Ru from 'blockly/msg/ru';
 import * as Tr from 'blockly/msg/tr';
 import * as Uk from 'blockly/msg/uk';
 import { useEffect, useRef, useState } from 'react';
+import { listenForPinch } from '../ui/pinch';
 import { useTranslation } from 'react-i18next';
 import { isRtl, t, type Locale } from '../i18n';
 import { BUTTONS, buildPalette } from '../blocks/blockly/palette';
@@ -228,7 +229,7 @@ export function BlocksPane() {
     };
     const offThreads = vm.on('threads', glow);
     const offDouble = listenForDoubleClick(host.current!);
-    const offPinch = listenForPinch(host.current!, ws);
+    const offPinch = zoomByPinch(host.current!, ws);
     const offSettle = onSettle(() => timer && save());
     const resize = new ResizeObserver(() => Blockly.svgResize(ws));
     resize.observe(host.current!);
@@ -308,43 +309,13 @@ export function BlocksPane() {
 /** One press of a zoom button. */
 const ZOOM_STEP = 1.15;
 
-/** Pinching on a trackpad zooms around the pointer. Touch screens are handled by Blockly itself. */
-function listenForPinch(host: HTMLElement, ws: Blockly.WorkspaceSvg): () => void {
-  const zoom = (e: MouseEvent, factor: number): void => {
-    // Otherwise the browser would zoom the whole page, also over the palette.
-    e.preventDefault();
-    e.stopPropagation();
+/** Pinching zooms around the pointer. Touch screens are handled by Blockly itself. */
+const zoomByPinch = (host: HTMLElement, ws: Blockly.WorkspaceSvg): (() => void) =>
+  listenForPinch(host, (e, factor) => {
     if (ws.isDragging() || (e.target instanceof Element && e.target.closest('.blocklyFlyout, .blocklyToolbox'))) return;
     const at = Blockly.browserEvents.mouseToSvg(e, ws.getParentSvg(), ws.getInverseScreenCTM());
     ws.zoom(at.x, at.y, Math.log(factor) / Math.log(ZOOM_STEP));
-  };
-  // Browsers report a pinch as a wheel with Ctrl; a real wheel with Ctrl comes in far larger steps.
-  const wheel = (e: WheelEvent) =>
-    (e.ctrlKey || e.metaKey) && zoom(e, Math.exp(-Math.max(-20, Math.min(20, e.deltaY)) / 100));
-  // Safari has events of its own, with the scale since the start.
-  let last = 1;
-  const start = (e: Event) => {
-    e.preventDefault();
-    last = 1;
-  };
-  const change = (e: Event) => {
-    const { scale } = e as MouseEvent & { scale: number };
-    zoom(e as MouseEvent, scale / last);
-    last = scale;
-  };
-  host.addEventListener('wheel', wheel, { capture: true, passive: false });
-  // iPads send these for touch as well, where Blockly is already zooming.
-  const safari = 'GestureEvent' in window && !navigator.maxTouchPoints;
-  if (safari) {
-    host.addEventListener('gesturestart', start);
-    host.addEventListener('gesturechange', change);
-  }
-  return () => {
-    host.removeEventListener('wheel', wheel, true);
-    host.removeEventListener('gesturestart', start);
-    host.removeEventListener('gesturechange', change);
-  };
-}
+  });
 
 function scrollHome(ws: Blockly.WorkspaceSvg): void {
   const box = ws.getBlocksBoundingBox();

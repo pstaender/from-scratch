@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { COLLECTIONS, type Assets, type Item } from '../assets/collections';
 import { t as translate } from '../i18n';
 import type { Sound } from '../model/types';
-import { addCostume, addSound, addSprite, set, useTarget } from '../store/store';
+import { addCostume, addSound, addSprite, set, setTab, useTarget } from '../store/store';
 import { audioContext, decodeSound } from '../vm/audio';
 import { closeDialog } from './dialogs';
-import { IconButton } from './Icon';
+import { Icon } from './Icon';
 import { Modal } from './Modal';
 
 const ALL = 'all';
@@ -57,6 +57,8 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
   /** What has been loaded so far; null when a collection cannot be loaded. */
   const [loaded, setLoaded] = useState<Record<string, Assets | null>>({});
   const { playing, toggle } = usePreview();
+  /** Sounds are heard first and added with the button. */
+  const [chosen, setChosen] = useState<Item<Sound> | null>(null);
   const kind = what === 'costumes' && target.isStage ? 'backdrops' : what;
   const shown = COLLECTIONS.filter((c) => group === ALL || c.id === group);
 
@@ -78,17 +80,24 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
       .then(add)
       .catch(() => set({ notice: translate('"{{name}}" could not be loaded.', { name: item.name }) }));
   };
+  const addChosen = (s: Item<Sound>) => pick(s, (x) => addSound(target.id, x));
   const cards = (id: string, assets: Assets) => {
     if (kind === 'sounds')
       return assets.sounds.map((s, i) => (
-        <div key={`${id}${i}`} className="card">
-          <IconButton
-            icon={playing === s ? 'stop' : 'play'}
-            label={t(playing === s ? 'Stop' : 'Play {{name}}', { name: s.name })}
-            onClick={() => void toggle(s)}
-          />
-          <button onClick={() => pick(s, (x) => addSound(target.id, x))}>{s.name}</button>
-        </div>
+        <button
+          key={`${id}${i}`}
+          type="button"
+          className="card"
+          aria-pressed={chosen === s}
+          onClick={() => {
+            setChosen(s);
+            void toggle(s);
+          }}
+          onDoubleClick={() => addChosen(s)}
+        >
+          <Icon name={playing === s ? 'stop' : 'play'} />
+          {s.name}
+        </button>
       ));
     const card = <T,>(item: Item<T>, i: number, add: (made: T) => void) => (
       <button key={`${id}${i}`} className="card" onClick={() => pick(item, add)}>
@@ -98,7 +107,13 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
     );
     return kind === 'sprites'
       ? assets.sprites.map((s, i) => card(s, i, addSprite))
-      : assets[kind].map((c, i) => card(c, i, (x) => addCostume(target.id, x)));
+      : assets[kind].map((c, i) =>
+          card(c, i, (x) => {
+            addCostume(target.id, x);
+            // Also when the library was opened from the stage, next to the code.
+            setTab('costumes');
+          }),
+        );
   };
   const title = {
     sprites: t('Choose a Sprite'),
@@ -110,7 +125,13 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
     <Modal title={title} wide>
       <label className="library-group">
         {t('Collection')}
-        <select value={group} onChange={(e) => setGroup((lastGroup = e.target.value))}>
+        <select
+          value={group}
+          onChange={(e) => {
+            setChosen(null);
+            setGroup((lastGroup = e.target.value));
+          }}
+        >
           {COLLECTIONS.map((c) => (
             <option key={c.id} value={c.id}>
               {c.id === 'default' ? t('Default') : c.name}
@@ -131,6 +152,16 @@ export function LibraryDialog({ what }: { what: 'sprites' | 'costumes' | 'sounds
           );
         })}
       </div>
+      {kind === 'sounds' && (
+        <div className="actions">
+          <button type="button" className="secondary" onClick={closeDialog}>
+            {t('Cancel')}
+          </button>
+          <button type="button" className="primary" disabled={!chosen} onClick={() => chosen && addChosen(chosen)}>
+            {t('Add sound')}
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }

@@ -38,6 +38,18 @@ export const measure: Measure = async (data, format) => {
   return { width: img.naturalWidth || 1, height: img.naturalHeight || 1 };
 };
 
+export async function imagePixels(url: string): Promise<ImageData> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth;
+  canvas.height = img.naturalHeight;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(img, 0, 0);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 export const asDataUrl = (blob: Blob): Promise<string> =>
   new Promise((done, fail) => {
     const r = new FileReader();

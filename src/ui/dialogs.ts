@@ -8,6 +8,15 @@ export type Dialog =
   | { kind: 'new' }
   | { kind: 'settings' }
   | { kind: 'color' }
+  | {
+      kind: 'pixels';
+      title: string;
+      hint?: string;
+      sizes: [number, number][];
+      value: [number, number];
+      canScale?: boolean;
+      done: (size: [number, number], scale: boolean) => void;
+    }
   | { kind: 'busy'; title: string; cancel: () => void }
   | { kind: 'adjust'; id: string }
   | { kind: 'projects' }

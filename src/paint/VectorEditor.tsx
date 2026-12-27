@@ -5,6 +5,7 @@ import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
+import { listenForPinch } from '../ui/pinch';
 import {
   ColorPick,
   History,
@@ -75,10 +76,25 @@ class Board {
     this.scope.activate();
     this.content.activate();
   }
+  /** The point of the stage in the middle of the view. */
+  private middle = new paper.Point(STAGE_W / 2, STAGE_H / 2);
+  /** Prepares the next `fit`, so that the point under the pointer stays where it is. */
+  zoomAt(x: number, y: number, factor: number): void {
+    const p = this.scope.view.viewToProject(new paper.Point(x, y));
+    this.middle = p.add(this.middle.subtract(p).divide(factor));
+  }
+  pan(dx: number, dy: number): void {
+    this.middle = this.middle.add(new paper.Point(dx, dy).multiply(this.unit));
+  }
   fit(width: number, height: number, zoom: number): void {
     this.scope.view.viewSize = new paper.Size(width, height);
     this.scope.view.zoom = Math.min(width / (STAGE_W + 24), height / (STAGE_H + 24)) * zoom;
-    this.scope.view.center = new paper.Point(STAGE_W / 2, STAGE_H / 2);
+    const [w, h] = [STAGE_W / 2, STAGE_H / 2];
+    const keep = (v: number, max: number) => (zoom <= 1 ? max / 2 : Math.max(0, Math.min(max, v)));
+    this.middle = new paper.Point(keep(this.middle.x, STAGE_W), keep(this.middle.y, STAGE_H));
+    this.scope.view.center = this.middle;
+    const cross = this.scope.view.projectToView(new paper.Point(w, h));
+    this.scope.view.element.parentElement?.style.setProperty('--cross', `${cross.x}px ${cross.y}px`);
     this.guide();
   }
   dispose(): void {
@@ -556,11 +572,33 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
     };
   }, []);
   useEffect(() => {
-    const fit = () => wrap.current && board.current?.fit(wrap.current.clientWidth, wrap.current.clientHeight, zoom);
+    const el = wrap.current!;
+    const fit = () => board.current?.fit(el.clientWidth, el.clientHeight, zoom);
     const watch = new ResizeObserver(fit);
-    watch.observe(wrap.current!);
+    watch.observe(el);
     fit();
-    return () => watch.disconnect();
+    let now = zoom;
+    const offPinch = listenForPinch(el, (e, factor) => {
+      const next = clampZoom(now * factor);
+      if (next === now) return;
+      const r = el.getBoundingClientRect();
+      board.current?.zoomAt(e.clientX - r.left, e.clientY - r.top, next / now);
+      now = next;
+      board.current?.fit(el.clientWidth, el.clientHeight, now);
+      setZoom(next);
+    });
+    const scroll = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || now <= 1) return;
+      e.preventDefault();
+      board.current?.pan(e.deltaX, e.deltaY);
+      fit();
+    };
+    el.addEventListener('wheel', scroll, { passive: false });
+    return () => {
+      watch.disconnect();
+      offPinch();
+      el.removeEventListener('wheel', scroll);
+    };
   }, [zoom]);
   useEffect(() => {
     if (samePicture(known.current, costume)) return;
@@ -633,15 +671,36 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
   );
 }
 
-export function Zoom({ zoom, onChange }: { zoom: number; onChange: (z: number) => void }) {
+export const ZOOM = [0.5, 8] as const;
+const clampZoom = (z: number) => Math.max(ZOOM[0], Math.min(ZOOM[1], z));
+
+export function Zoom({
+  zoom,
+  onChange,
+  range: [min, max] = ZOOM,
+}: {
+  zoom: number;
+  onChange: (z: number) => void;
+  range?: readonly [number, number];
+}) {
   const { t } = useTranslation();
   return (
     <div className="zoom">
-      <IconButton icon="zoomOut" label={t('Zoom out')} disabled={zoom <= 0.5} onClick={() => onChange(zoom / 1.5)} />
+      <IconButton
+        icon="zoomOut"
+        label={t('Zoom out')}
+        disabled={zoom <= min}
+        onClick={() => onChange(Math.max(min, zoom / 1.5))}
+      />
       <button type="button" onClick={() => onChange(1)}>
         {Math.round(zoom * 100)}%
       </button>
-      <IconButton icon="zoomIn" label={t('Zoom in')} disabled={zoom >= 8} onClick={() => onChange(zoom * 1.5)} />
+      <IconButton
+        icon="zoomIn"
+        label={t('Zoom in')}
+        disabled={zoom >= max}
+        onClick={() => onChange(Math.min(max, zoom * 1.5))}
+      />
     </div>
   );
 }

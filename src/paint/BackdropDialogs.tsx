@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { GRADIENTS, colorBackdrop, spriteCostume, type Gradient } from '../assets/library';
 import type { Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
-import { addCostume, updateCostume, useApp } from '../store/store';
+import { addCostume, setTab, updateCostume, useApp } from '../store/store';
 import { closeDialog } from '../ui/dialogs';
 import { resizeSvg } from '../ui/files';
 import { Actions, Modal } from '../ui/Modal';
@@ -31,6 +31,7 @@ export function ColorBackdropDialog() {
         onSubmit={(e) => {
           e.preventDefault();
           addCostume(stage.id, made);
+          setTab('costumes');
           closeDialog();
         }}
       >

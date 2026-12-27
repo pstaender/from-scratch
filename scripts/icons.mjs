@@ -11,7 +11,10 @@ const ICONS = {
   zoomIn: 'zoom-in', zoomOut: 'zoom-out', play: 'play-arrow', mic: 'mic-outline', sound: 'volume-up-outline',
   small: 'picture-in-picture-outline', large: 'rectangle-outline', full: 'fullscreen', shrink: 'fullscreen-exit',
   eye: 'visibility-outline', hide: 'visibility-off-outline', split: 'vertical-split-outline', blocks: 'code-blocks-outline',
-  gradient: 'gradient', close: 'close', crop: 'crop', folder: 'folder-outline', cw: 'rotate-right', ccw: 'rotate-left', loop: 'repeat', settings: 'settings-outline',
+  gradient: 'gradient', pixels: 'grid-view-outline',
+  pen: 'edit-outline', mirror: 'align-justify-center', recolor: 'format-paint-outline', dither: 'background-dot-small', light: 'brightness-6-outline',
+  picker: 'colorize-outline', move: 'open-with', swap: 'swap-horiz', grid: 'grid-on-outline', onion: 'layers-outline',
+  turn: 'rotate-90-degrees-cw-outline', resize: 'aspect-ratio-outline', close: 'close', crop: 'crop', folder: 'folder-outline', cw: 'rotate-right', ccw: 'rotate-left', loop: 'repeat', settings: 'settings-outline',
 };
 const { icons } = JSON.parse(readFileSync('node_modules/@iconify-json/material-symbols/icons.json', 'utf8'));
 const lines = Object.entries(ICONS).map(([ours, theirs]) => {
