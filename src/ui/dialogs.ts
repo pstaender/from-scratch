@@ -5,6 +5,8 @@ export type Dialog =
   | { kind: 'text'; title: string; label: string; value: string; done: (v: string | null) => void }
   | { kind: 'data'; what: 'variables' | 'lists' }
   | { kind: 'proc'; proc: ProcDef | null }
+  | { kind: 'new' }
+  | { kind: 'settings' }
   | { kind: 'projects' }
   | { kind: 'library'; what: 'sprites' | 'costumes' | 'sounds' }
   | { kind: 'warnings'; title: string; lines: string[] };

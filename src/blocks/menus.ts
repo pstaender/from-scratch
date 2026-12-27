@@ -30,6 +30,14 @@ export const SPRITE_MENUS: ReadonlySet<MenuId> = new Set<MenuId>([
   'goto', 'glideto', 'towards', 'clone', 'touching', 'distance', 'ofObject',
 ]);
 
+/** Entries that belong to the editor and get translated; everything else is a name from the project. */
+const FIXED = new Set([
+  'random position', 'mouse-pointer', 'edge', 'myself', 'Stage', 'next backdrop', 'previous backdrop', 'random backdrop',
+  'x position', 'y position', 'direction', 'costume #', 'costume name', 'size', 'volume', 'backdrop #', 'backdrop name',
+]);
+export const isBuiltIn = (menu: MenuId, entry: string): boolean =>
+  !!STATIC[menu] || ((SPRITE_MENUS.has(menu) || menu === 'backdropSwitch' || menu === 'ofProperty') && FIXED.has(entry));
+
 export function broadcastNames(project: Project): string[] {
   const used = new Set<string>();
   const visit = (value: unknown): void => {

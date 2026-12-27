@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { tb } from '../i18n';
 import { CATEGORIES } from '../blocks/palette';
 import { SPEC_BY_OP } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type Monitor, type Scalar } from '../model/types';
-import { set, setMonitor, setVariable, updateMonitor, useApp, vm } from '../store/store';
+import { set, setMonitor, setVariable, toggleFullScreen, updateMonitor, useApp, vm } from '../store/store';
 import type { Actor } from '../vm/actor';
 import { toNum } from '../vm/values';
 import { Icon, IconButton } from './Icon';
+import { editing } from './keys';
 
 const KEY_NAMES: Record<string, string> = {
   ' ': 'space', ArrowUp: 'up arrow', ArrowDown: 'down arrow', ArrowLeft: 'left arrow', ArrowRight: 'right arrow', Enter: 'enter',
 };
-const editing = (el: EventTarget | null): boolean => el instanceof HTMLElement && !!el.closest('input, textarea, select, dialog, [contenteditable="true"]');
 
 export function StagePane() {
+  const { t } = useTranslation();
   const size = useApp((s) => s.stageSize);
   const running = useRunning();
   const monitors = useApp((s) => s.project.monitors);
@@ -27,14 +30,18 @@ export function StagePane() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && useApp.getState().stageSize === 'full') set({ stageSize: 'large' });
+      const full = useApp.getState().stageSize === 'full';
+      if (e.type === 'keydown' && e.key === 'Escape' && full && !(e.target instanceof HTMLElement && e.target.closest('dialog'))) toggleFullScreen();
       const name = KEY_NAMES[e.key] ?? (e.key.length === 1 ? e.key.toLowerCase() : null);
       if (!name) return;
       if (e.type === 'keyup') return vm.key(name, false);
       if (editing(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      // In full screen the keys belong to the project, so Space never presses a button left in focus.
+      if (full && e.target instanceof HTMLButtonElement) e.target.blur();
+      const onButton = !full && e.target instanceof HTMLButtonElement;
       // Space and arrows would otherwise press buttons or scroll.
-      if (e.target instanceof HTMLButtonElement ? e.key !== 'Enter' && e.key !== ' ' : e.key in KEY_NAMES) e.preventDefault();
-      if (e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
+      if (onButton ? e.key !== 'Enter' && e.key !== ' ' : e.key in KEY_NAMES) e.preventDefault();
+      if (onButton && (e.key === ' ' || e.key === 'Enter')) return;
       vm.key(name, true);
     };
     const release = () => vm.keys.clear();
@@ -49,16 +56,17 @@ export function StagePane() {
   }, []);
 
   return (
-    <section className={`stage-pane ${size}`} aria-label="Stage">
-      <div className="stage-controls">
-        <button className={`go ${running ? 'active' : ''}`} title="Go" aria-label="Green flag" onClick={() => vm.greenFlag()}><Icon name="flag" size={24} /></button>
-        <button className={`halt ${running ? 'active' : ''}`} title="Stop" aria-label="Stop all" onClick={() => vm.stopAll()}><Icon name="stop" size={24} /></button>
+    <section className={`stage-pane ${size}`} aria-label={t('Stage')}>
+      {/* After a mouse click the buttons let go of the focus, so Space goes to the project. */}
+      <div className="stage-controls" onClick={(e) => { if (e.detail && document.activeElement instanceof HTMLElement) document.activeElement.blur(); }}>
+        <button className={`go ${running ? 'active' : ''}`} title={t('Go')} aria-label={t('Green flag')} onClick={() => vm.greenFlag()}><Icon name="flag" size={24} /></button>
+        <button className={`halt ${running ? 'active' : ''}`} title={t('Stop')} aria-label={t('Stop all')} onClick={() => vm.stopAll()}><Icon name="stop" size={24} /></button>
         <span className="spacer" />
-        {size !== 'full' && <IconButton icon="small" label="Small stage" active={size === 'small'} onClick={() => set({ stageSize: 'small' })} />}
-        {size !== 'full' && <IconButton icon="large" label="Large stage" active={size === 'large'} onClick={() => set({ stageSize: 'large' })} />}
-        <IconButton icon={size === 'full' ? 'shrink' : 'full'} label={size === 'full' ? 'Leave full screen' : 'Full screen'} onClick={() => set({ stageSize: size === 'full' ? 'large' : 'full' })} />
+        {size !== 'full' && <IconButton icon="small" label={t('Small stage')} active={size === 'small'} onClick={() => set({ stageSize: 'small' })} />}
+        {size !== 'full' && <IconButton icon="large" label={t('Large stage')} active={size === 'large'} onClick={() => set({ stageSize: 'large' })} />}
+        <IconButton icon={size === 'full' ? 'shrink' : 'full'} label={size === 'full' ? t('Leave full screen') : t('Full screen')} onClick={toggleFullScreen} />
       </div>
-      <div className="stage" ref={box}>
+      <div className="stage" ref={box} dir="ltr">
         <StageCanvas />
         <div className="overlay" style={{ width: STAGE_W, height: STAGE_H, scale: String(scale) }}>
           {monitors.map((m) => <MonitorView key={m.id} m={m} scale={scale} />)}
@@ -76,6 +84,7 @@ function useRunning(): boolean {
 }
 
 function StageCanvas() {
+  const { t } = useTranslation();
   const ref = useRef<HTMLCanvasElement>(null);
   const drag = useRef<{ actor: Actor; dx: number; dy: number; x0: number; y0: number; moved: boolean; can: boolean } | null>(null);
   useEffect(() => {
@@ -123,10 +132,11 @@ function StageCanvas() {
     drag.current = { actor, dx: actor.x - mouse.x, dy: actor.y - mouse.y, x0: mouse.x, y0: mouse.y, moved: false, can };
     if (!can) vm.click(actor);
   };
-  return <canvas ref={ref} onPointerDown={down} aria-label="Project output" role="img" />;
+  return <canvas ref={ref} onPointerDown={down} aria-label={t('Project output')} role="img" />;
 }
 
 function Question() {
+  const { t } = useTranslation();
   const [q, setQ] = useState(vm.question);
   const [text, setText] = useState('');
   useEffect(() => vm.on('ask', () => { setQ(vm.question); setText(''); }), []);
@@ -134,8 +144,8 @@ function Question() {
   return (
     <form className="question" onSubmit={(e) => { e.preventDefault(); vm.reply(text); }}>
       {q.text && <label htmlFor="answer">{q.text}</label>}
-      <input id="answer" aria-label={q.text || 'Answer'} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
-      <button aria-label="Send answer">OK</button>
+      <input id="answer" aria-label={q.text || t('Answer')} autoFocus autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+      <button aria-label={t('Send answer')}>{t('OK')}</button>
     </form>
   );
 }
@@ -162,6 +172,7 @@ function useLive<T>(read: () => T, key: (v: T) => string): T {
 }
 
 function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
+  const { t } = useTranslation();
   const project = useApp((s) => s.project);
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const owner = project.targets.find((t) => t.id === m.targetId);
@@ -176,7 +187,7 @@ function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
   if (!spec || !owner) return null;
   const name = m.op === 'data_variable' || isList
     ? ([...owner.variables, ...owner.lists].find((v) => v.id === m.param)?.name ?? '')
-    : spec.text.replace(/\{.*?\}/, m.param).trim();
+    : tb(spec.text).replace(/\{.*?\}/, tb(m.param)).trim();
   const label = owner.isStage || spec.only !== 'sprite' && m.op !== 'data_variable' && !isList ? name : `${owner.name}: ${name}`;
   const cat = CATEGORIES[spec.cat];
 
@@ -209,14 +220,14 @@ function MonitorView({ m, scale }: { m: Monitor; scale: number }) {
   };
   return (
     <div
-      className={`monitor ${isList ? 'list' : m.mode}`} style={{ left: (pos ?? m).x, top: (pos ?? m).y }} title="Drag to move. Double-click to change the look."
+      className={`monitor ${isList ? 'list' : m.mode}`} style={{ left: (pos ?? m).x, top: (pos ?? m).y }} title={t('Drag to move. Double-click to change the look.')}
       onPointerDown={down} onDoubleClick={cycle} onContextMenu={(e) => { e.preventDefault(); setMonitor(m.op, m.param, m.targetId!, false); }}
     >
       {isList ? (
         <>
           <span className="name">{label}</span>
           <ol>{items.slice(0, 200).map((x, i) => <li key={i}><span style={{ background: cat.primary }}>{display(x)}</span></li>)}</ol>
-          <small>length {items.length}</small>
+          <small>{t('length {{n}}', { n: items.length })}</small>
         </>
       ) : (
         <>

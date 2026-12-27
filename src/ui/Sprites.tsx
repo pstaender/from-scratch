@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { t as translate } from '../i18n';
 import { newTarget } from '../model/factory';
 import { uid, type Costume, type RotationStyle, type Target } from '../model/types';
 import { addCostume, addSprite, deleteSprite, duplicateSprite, renameSprite, reorderSprites, selectTarget, set, setTab, updateTarget, useApp, useTarget } from '../store/store';
@@ -30,20 +32,21 @@ export function Field({ label, value, onCommit, number, disabled }: { label: str
 }
 
 function SpriteInfo({ t }: { t: Target }) {
+  const { t: tr } = useTranslation();
   const change = (patch: Partial<Target>) => updateTarget(t.id, patch);
-  const styles: [RotationStyle, string][] = [['all around', 'All around'], ['left-right', 'Left / right'], ["don't rotate", "Don't rotate"]];
+  const styles: [RotationStyle, string][] = [['all around', tr('All around')], ['left-right', tr('Left / right')], ["don't rotate", tr("Don't rotate")]];
   return (
     <div className="sprite-info">
-      <Field label="Sprite" value={t.name} onCommit={(v) => renameSprite(t.id, v)} />
+      <Field label={tr('Sprite')} value={t.name} onCommit={(v) => renameSprite(t.id, v)} />
       <Field label="x" number value={String(Math.round(t.x))} onCommit={(v) => change({ x: Number(v) })} />
       <Field label="y" number value={String(Math.round(t.y))} onCommit={(v) => change({ y: Number(v) })} />
-      <div className="show" role="group" aria-label="Show">
-        <IconButton icon="eye" label="Show sprite" active={t.visible} onClick={() => change({ visible: true })} />
-        <IconButton icon="hide" label="Hide sprite" active={!t.visible} onClick={() => change({ visible: false })} />
+      <div className="show" role="group" aria-label={tr('Show')}>
+        <IconButton icon="eye" label={tr('Show sprite')} active={t.visible} onClick={() => change({ visible: true })} />
+        <IconButton icon="hide" label={tr('Hide sprite')} active={!t.visible} onClick={() => change({ visible: false })} />
       </div>
-      <Field label="Size" number value={String(Math.round(t.size))} onCommit={(v) => change({ size: Math.max(1, Number(v)) })} />
-      <Field label="Direction" number value={String(Math.round(t.direction))} onCommit={(v) => change({ direction: ((((Number(v) + 179) % 360) + 360) % 360) - 179 })} />
-      <label className="field"><span>Turning</span>
+      <Field label={tr('Size')} number value={String(Math.round(t.size))} onCommit={(v) => change({ size: Math.max(1, Number(v)) })} />
+      <Field label={tr('Direction')} number value={String(Math.round(t.direction))} onCommit={(v) => change({ direction: ((((Number(v) + 179) % 360) + 360) % 360) - 179 })} />
+      <label className="field"><span>{tr('Turning')}</span>
         <select value={t.rotationStyle} onChange={(e) => change({ rotationStyle: e.target.value as RotationStyle })}>
           {styles.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -61,7 +64,7 @@ export function AddMenu({ label, items }: { label: string; items: { icon: Parame
   );
 }
 
-const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : 'This file cannot be read.' });
+const report = (e: unknown) => set({ notice: e instanceof Error ? e.message : translate('This file cannot be read.') });
 
 export async function uploadCostumes(id: string): Promise<void> {
   for (const f of await pickFiles('image/*,.svg', true))
@@ -73,6 +76,7 @@ export async function uploadCostumes(id: string): Promise<void> {
 }
 
 export function SpritesPane() {
+  const { t: tr } = useTranslation();
   const target = useTarget();
   const targets = useApp((s) => s.project.targets);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -97,9 +101,9 @@ export function SpritesPane() {
     }
   };
   return (
-    <section className="sprites-pane" aria-label="Sprites">
+    <section className="sprites-pane" aria-label={tr('Sprites')}>
       <div className="sprites">
-        {target.isStage ? <p className="sprite-info hint">The stage is selected. It has backdrops instead of costumes, and no motion blocks.</p> : <SpriteInfo t={target} />}
+        {target.isStage ? <p className="sprite-info hint">{tr('The stage is selected. It has backdrops instead of costumes, and no motion blocks.')}</p> : <SpriteInfo t={target} />}
         <ul className="sprite-list">
           {targets.slice(1).map((t) => (
             <li
@@ -112,35 +116,35 @@ export function SpritesPane() {
               </button>
               {t.id === target.id && (
                 <span className="tile-actions">
-                  <IconButton icon="copy" label={`Duplicate ${t.name}`} onClick={() => duplicateSprite(t.id)} />
-                  <IconButton icon="trash" label={`Delete ${t.name}`} onClick={() => confirm(`Delete "${t.name}"?`) && deleteSprite(t.id)} />
+                  <IconButton icon="copy" label={tr('Duplicate {{name}}', { name: t.name })} onClick={() => duplicateSprite(t.id)} />
+                  <IconButton icon="trash" label={tr('Delete {{name}}', { name: t.name })} onClick={() => confirm(tr('Delete "{{name}}"?', { name: t.name })) && deleteSprite(t.id)} />
                 </span>
               )}
             </li>
           ))}
         </ul>
         <AddMenu
-          label="Sprite"
+          label={tr('Sprite')}
           items={[
-            { icon: 'shapes', label: 'Choose a Sprite', run: () => openDialog({ kind: 'library', what: 'sprites' }) },
-            { icon: 'brush', label: 'Paint a sprite', run: paintSprite },
-            { icon: 'upload', label: 'Upload a sprite picture', run: () => void uploadSprite() },
+            { icon: 'shapes', label: tr('Choose a Sprite'), run: () => openDialog({ kind: 'library', what: 'sprites' }) },
+            { icon: 'brush', label: tr('Paint a sprite'), run: paintSprite },
+            { icon: 'upload', label: tr('Upload a sprite picture'), run: () => void uploadSprite() },
           ]}
         />
       </div>
       <div className={target.isStage ? 'stage-tile selected' : 'stage-tile'}>
         <button aria-pressed={target.isStage} onClick={() => selectTarget(stage.id)}>
-          <strong>Stage</strong>
+          <strong>{tr('Stage')}</strong>
           <img src={costumeUrl(stage.costumes[stage.costume] ?? stage.costumes[0]!)} alt="" />
-          <span>Backdrops</span>
+          <span>{tr('Backdrops')}</span>
           <b>{stage.costumes.length}</b>
         </button>
         <AddMenu
-          label="Backdrop"
+          label={tr('Backdrop')}
           items={[
-            { icon: 'shapes', label: 'Choose a Backdrop', run: () => { selectTarget(stage.id); openDialog({ kind: 'library', what: 'costumes' }); } },
-            { icon: 'brush', label: 'Paint a backdrop', run: () => { selectTarget(stage.id); addCostume(stage.id, emptyCostume('backdrop1')); setTab('costumes'); } },
-            { icon: 'upload', label: 'Upload a backdrop', run: () => void uploadCostumes(stage.id) },
+            { icon: 'shapes', label: tr('Choose a Backdrop'), run: () => { selectTarget(stage.id); openDialog({ kind: 'library', what: 'costumes' }); } },
+            { icon: 'brush', label: tr('Paint a backdrop'), run: () => { selectTarget(stage.id); addCostume(stage.id, emptyCostume('backdrop1')); setTab('costumes'); } },
+            { icon: 'upload', label: tr('Upload a backdrop'), run: () => void uploadCostumes(stage.id) },
           ]}
         />
       </div>

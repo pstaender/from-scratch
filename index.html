@@ -7,6 +7,13 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>From Scratch</title>
+    <script>
+      // Sets the theme before the first paint; src/store/settings.ts takes over from there.
+      try {
+        const { theme } = JSON.parse(localStorage.getItem('from-scratch-settings') ?? '{}');
+        if (theme === 'dark' || (theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

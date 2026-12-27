@@ -1,4 +1,5 @@
 import { unzipSync, strFromU8 } from 'fflate';
+import { t as tr } from '../i18n';
 import { closedMenu } from '../blocks/menus';
 import { PROC_ARG, PROC_ARG_BOOL, PROC_CALL, PROC_DEF, SPEC_BY_OP } from '../blocks/spec';
 import { newTarget } from '../model/factory';
@@ -49,7 +50,7 @@ interface SbProject {
 }
 
 /** Their opcode → ours, with slot names in the same order as `theirs:ours`. */
-const MAP: Record<string, string> = {
+export const MAP: Record<string, string> = {
   motion_movesteps: 'motion_move STEPS', motion_turnright: 'motion_turnright DEGREES', motion_turnleft: 'motion_turnleft DEGREES',
   motion_goto: 'motion_goto TO', motion_gotoxy: 'motion_gotoxy X Y', motion_glideto: 'motion_glideto SECS TO',
   motion_glidesecstoxy: 'motion_glidexy SECS X Y', motion_pointindirection: 'motion_point DIRECTION', motion_pointtowards: 'motion_towards TOWARDS',
@@ -98,7 +99,7 @@ const MAP: Record<string, string> = {
 };
 
 /** Internal menu values that differ from the visible text we store. */
-const WORDS: Record<string, string> = {
+export const WORDS: Record<string, string> = {
   _random_: 'random position', _mouse_: 'mouse-pointer', _edge_: 'edge', _myself_: 'myself', _stage_: 'Stage',
   PAN: 'pan left/right', DAYOFWEEK: 'day of week',
 };
@@ -269,12 +270,12 @@ export async function importSb3(file: Uint8Array, name: string, measure: Measure
   try {
     files = unzipSync(file);
   } catch {
-    throw new Error('This file is not a readable .sb3 project.');
+    throw new Error(tr('This file is not a readable .sb3 project.'));
   }
   const json = files['project.json'];
-  if (!json) throw new Error('This .sb3 file has no project inside.');
+  if (!json) throw new Error(tr('This .sb3 file has no project inside.'));
   const src = JSON.parse(strFromU8(json)) as SbProject;
-  if (!Array.isArray(src.targets) || !src.targets.some((t) => t.isStage)) throw new Error('This project was made with an older Scratch version. Open and save it in Scratch 3 first.');
+  if (!Array.isArray(src.targets) || !src.targets.some((t) => t.isStage)) throw new Error(tr('This project was made with an older Scratch version. Open and save it in Scratch 3 first.'));
 
   const warnings: string[] = [];
   const skipped = new Map<string, number>();
@@ -292,7 +293,7 @@ export async function importSb3(file: Uint8Array, name: string, measure: Measure
       t.costumes.map(async (c): Promise<Costume | null> => {
         const bytes = files[c.md5ext ?? `${c.assetId}.${c.dataFormat}`];
         if (!bytes) {
-          warnings.push(`The picture "${c.name}" of ${t.name} is missing from the file.`);
+          warnings.push(tr('The picture "{{name}}" of {{sprite}} is missing from the file.', { name: c.name, sprite: t.name }));
           return null;
         }
         const svg = c.dataFormat === 'svg';
@@ -309,7 +310,7 @@ export async function importSb3(file: Uint8Array, name: string, measure: Measure
     const sounds = t.sounds.flatMap((s): Sound[] => {
       const bytes = files[s.md5ext ?? `${s.assetId}.${s.dataFormat}`];
       if (!bytes) {
-        warnings.push(`The sound "${s.name}" of ${t.name} is missing from the file.`);
+        warnings.push(tr('The sound "{{name}}" of {{sprite}} is missing from the file.', { name: s.name, sprite: t.name }));
         return [];
       }
       return [{ id: uid(), name: s.name, data: dataUrl(bytes, s.dataFormat), duration: s.rate && s.sampleCount ? s.sampleCount / s.rate : 0 }];
@@ -350,11 +351,11 @@ export async function importSb3(file: Uint8Array, name: string, measure: Measure
   });
 
   const cloud = src.targets.flatMap((t) => Object.values(t.variables).filter((v) => v[2]).map((v) => v[0]));
-  if (cloud.length) warnings.push(`Cloud variables are not shared online here. They keep their value in this browser only: ${cloud.join(', ')}.`);
+  if (cloud.length) warnings.push(tr('Cloud variables are not shared online here. They keep their value in this browser only: {{names}}.', { names: cloud.join(', ') }));
 
   if (skipped.size) {
     const total = [...skipped.values()].reduce((a, b) => a + b, 0);
-    warnings.unshift(`${total} block${total === 1 ? '' : 's'} could not be imported: ${[...skipped.keys()].join(', ')}.`);
+    warnings.unshift(tr('Blocks that could not be imported ({{n}}): {{list}}.', { n: total, list: [...skipped.keys()].join(', ') }));
   }
   const now = Date.now();
   return { project: { id: uid(), name, createdAt: now, updatedAt: now, targets, monitors, extensions: usesPen ? ['pen'] : [] }, warnings };

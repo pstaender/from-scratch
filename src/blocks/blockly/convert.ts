@@ -1,7 +1,8 @@
 import * as Blockly from 'blockly/core';
+import { tb } from '../../i18n';
 import { isBlock, uid, type BlockNode, type Note, type ProcDef, type Script, type Target, type Value } from '../../model/types';
 import { PROC_CALL, PROC_DEF, SPEC_BY_OP, type Arg } from '../spec';
-import { SLOT_COLOR, SLOT_FIELD, SLOT_NUM, SLOT_TEXT, menuType } from './define';
+import { stateX, SLOT_COLOR, SLOT_FIELD, SLOT_NUM, SLOT_TEXT, menuType } from './define';
 import { firstOption } from './fields';
 
 type State = Blockly.serialization.blocks.State;
@@ -60,16 +61,20 @@ export function stackState(blocks: readonly BlockNode[], procs: readonly ProcDef
   return blocks.reduceRight<State | null>((next, b) => ({ ...blockState(b, procs), ...(next ? { next: { block: next } } : {}) }), null);
 }
 
-export function toWorkspace(target: Target): { [key: string]: unknown } {
+/**
+ * Our x counts from the start of the first line in reading direction, so scripts are laid out the same in every
+ * language: to the right of the origin, or to the left of it in Arabic.
+ */
+export function toWorkspace(target: Target, ws: Blockly.WorkspaceSvg): { [key: string]: unknown } {
   return {
     blocks: {
       languageVersion: 0,
       blocks: target.scripts.flatMap((s) => {
         const first = stackState(s.blocks, target.procs);
-        return first ? [{ ...first, x: s.x, y: s.y }] : [];
+        return first ? [{ ...first, x: ws.RTL ? stateX(ws, -s.x) : s.x, y: s.y }] : [];
       }),
     },
-    workspaceComments: target.notes.map((n) => ({ ...n })),
+    workspaceComments: target.notes.map((n) => ({ ...n, x: ws.RTL ? stateX(ws, -n.x) : n.x })),
   };
 }
 
@@ -81,7 +86,7 @@ export function paletteState(op: string, fields?: Record<string, string>): State
   for (const [name, arg] of Object.entries(SPEC_BY_OP.get(op)!.args)) {
     if (arg.kind === 'field') node.fields![name] ??= arg.def || firstOption(arg.menu);
     else if (arg.kind === 'menu') node.inputs![name] = arg.def || firstOption(arg.menu);
-    else if ('def' in arg) node.inputs![name] = arg.def;
+    else if ('def' in arg) node.inputs![name] = arg.kind === 'str' ? tb(arg.def) : arg.def;
   }
   return withoutId(blockState(node, []));
 }
@@ -120,17 +125,18 @@ export function readStack(first: Blockly.Block | null, procs: Map<string, ProcDe
 
 export function fromWorkspace(ws: Blockly.WorkspaceSvg): { scripts: Script[]; notes: Note[]; procs: Map<string, ProcDef> } {
   const procs = new Map<string, ProcDef>();
+  const ours = (x: number): number => Math.round(ws.RTL ? -x : x) || 0;
   const scripts = ws
     .getTopBlocks(false)
     .map((b): Script => {
       const { x, y } = b.getRelativeToSurfaceXY();
-      return { x: Math.round(x), y: Math.round(y), blocks: readStack(b, procs) };
+      return { x: ours(x), y: Math.round(y), blocks: readStack(b, procs) };
     })
     .sort((a, b) => a.y - b.y || a.x - b.x);
   const notes = ws.getTopComments().map((c): Note => {
     const { x, y } = c.getRelativeToSurfaceXY();
     const { width, height } = c.getSize();
-    return { id: c.id, x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), text: c.getText() };
+    return { id: c.id, x: ours(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), text: c.getText() };
   });
   return { scripts, notes, procs };
 }

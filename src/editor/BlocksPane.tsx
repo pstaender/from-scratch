@@ -1,28 +1,39 @@
 import * as Blockly from 'blockly/core';
+import * as Ar from 'blockly/msg/ar';
+import * as De from 'blockly/msg/de';
 import * as En from 'blockly/msg/en';
+import * as Es from 'blockly/msg/es';
+import * as Fr from 'blockly/msg/fr';
+import * as Ru from 'blockly/msg/ru';
+import * as Tr from 'blockly/msg/tr';
+import * as Uk from 'blockly/msg/uk';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { isRtl, t, type Locale } from '../i18n';
 import { BUTTONS, buildPalette } from '../blocks/blockly/palette';
 import { fromWorkspace, readStack, toWorkspace } from '../blocks/blockly/convert';
-import { BLOCK_SCALE, type FixedScaleFlyout, THEME, defineBlocks } from '../blocks/blockly/define';
+import { BLOCK_SCALE, type FixedScaleFlyout, THEMES, defineBlocks } from '../blocks/blockly/define';
 import { SPEC_BY_OP, isReporterOp } from '../blocks/spec';
 import { usedProcs } from '../model/procs';
 import { walk, type ProcDef, type Script, type Target } from '../model/types';
-import { currentTarget, findMonitor, set, setMonitor, updateTarget, useApp, useTarget, vm } from '../store/store';
+import { useSettings } from '../store/settings';
+import { currentTarget, findMonitor, onSettle, set, setMonitor, updateTarget, useApp, useTarget, vm } from '../store/store';
 import { openDialog } from '../ui/dialogs';
+import { editing } from '../ui/keys';
 
-Blockly.setLocale(En as unknown as Record<string, string>);
+const MESSAGES: Record<Locale, object> = { ar: Ar, de: De, en: En, es: Es, fr: Fr, ru: Ru, tr: Tr, uk: Uk };
 
 function registerMenus(): void {
   const registry = Blockly.ContextMenuRegistry.registry;
   if (registry.getItem('fsShowJs')) return;
   for (const [id, view, text] of [['fsShowJs', 'js', 'Show as JavaScript'], ['fsShowPy', 'py', 'Show as Python']] as const)
     registry.register({
-      id, weight: -2, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: text,
+      id, weight: -2, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: () => t(text),
       preconditionFn: (s) => (s.block?.isInFlyout ? 'hidden' : 'enabled'),
       callback: (s) => set({ view, split: true, reveal: statementId(s.block!) }),
     });
   registry.register({
-    id: 'fsEditProc', weight: -1, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: 'Edit block…',
+    id: 'fsEditProc', weight: -1, scopeType: Blockly.ContextMenuRegistry.ScopeType.BLOCK, displayText: () => t('Edit block…'),
     preconditionFn: (s) => (s.block && 'proc' in s.block ? 'enabled' : 'hidden'),
     callback: (s) => {
       const { id } = (s.block as unknown as { proc: ProcDef }).proc;
@@ -41,25 +52,28 @@ function statementId(block: Blockly.Block): string {
 
 /** Left edge of palette blocks that have a tick box. */
 const TICK_ROOM = 44;
+const TICK_SHIFT = 28;
 
 /** Tick boxes next to palette reporters that can be shown on the stage. */
 function addTickBoxes(ws: Blockly.WorkspaceSvg): void {
   const s = useApp.getState();
   const target = currentTarget(s);
+  // Right to left, the palette's edge depends on its width; no block starts further out.
+  const start = Math.max(...ws.getTopBlocks(false).map((b) => b.getRelativeToSurfaceXY().x));
   for (const b of ws.getTopBlocks(false)) {
     const data = b.type === 'data_variable' || b.type === 'data_list';
     const root = b.getSvgRoot();
     root.querySelector(':scope > .fsTick')?.remove();
     if (!data && !SPEC_BY_OP.get(b.type)?.monitor) continue;
     // Make room: the palette lines every block up at the left edge.
-    b.moveBy(TICK_ROOM - b.getRelativeToSurfaceXY().x, 0);
+    b.moveBy((ws.RTL ? start - TICK_SHIFT : TICK_ROOM) - b.getRelativeToSurfaceXY().x, 0);
     const param = data
       ? (b.getFieldValue(b.type === 'data_variable' ? 'VARIABLE' : 'LIST') as string)
       : ((b.getFieldValue('PROPERTY') ?? b.getFieldValue('WHAT') ?? '') as string);
     const on = !!findMonitor(s.project, b.type, param, target.id);
     const g = Blockly.utils.dom.createSvgElement('g', {
-      class: `fsTick${on ? ' on' : ''}`, transform: `translate(-30 ${b.height / 2 - 10})`,
-      role: 'checkbox', 'aria-checked': String(on), 'aria-label': 'Show on stage',
+      class: `fsTick${on ? ' on' : ''}`, transform: `translate(${ws.RTL ? 10 : -30} ${b.height / 2 - 10})`,
+      role: 'checkbox', 'aria-checked': String(on), 'aria-label': t('Show on stage'),
     }, root);
     Blockly.utils.dom.createSvgElement('rect', { width: 20, height: 20, rx: 5 }, g);
     Blockly.utils.dom.createSvgElement('path', { d: 'M5 10.5L8.5 14L15 6.500' }, g);
@@ -71,6 +85,7 @@ function addTickBoxes(ws: Blockly.WorkspaceSvg): void {
 }
 
 export function BlocksPane() {
+  const { t: tr } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const wsRef = useRef<Blockly.WorkspaceSvg | null>(null);
   /** The scripts this workspace itself produced; anything else came from outside and has to be loaded. */
@@ -85,13 +100,16 @@ export function BlocksPane() {
     defineBlocks();
     registerMenus();
     const s = useApp.getState();
+    const { locale, dark } = useSettings.getState();
+    Blockly.setLocale(MESSAGES[locale] as Record<string, string>);
     const ws = Blockly.inject(host.current!, {
-      theme: THEME,
+      theme: dark ? THEMES.dark : THEMES.light,
+      rtl: isRtl(),
       renderer: 'zelos',
       media: './blockly-media/',
       toolbox: buildPalette(s.project, currentTarget(s)),
       plugins: { flyoutsVerticalToolbox: 'FixedScaleFlyout', metricsManager: 'ContinuousMetrics', toolbox: 'ContinuousToolbox' },
-      zoom: { controls: true, wheel: false, pinch: true, startScale: BLOCK_SCALE, minScale: 0.3, maxScale: 2, scaleSpeed: 1.15 },
+      zoom: { controls: true, wheel: false, pinch: true, startScale: BLOCK_SCALE, minScale: 0.3, maxScale: 2, scaleSpeed: ZOOM_STEP },
       grid: { spacing: 32, length: 2, colour: '#dddddd', snap: false },
       move: { scrollbars: true, drag: true, wheel: true },
       comments: true, trashcan: false, sounds: false,
@@ -163,11 +181,15 @@ export function BlocksPane() {
       for (const b of ws.getTopBlocks(false)) b.getSvgRoot().classList.toggle('fsRunning', running.has(b.id));
     };
     const offThreads = vm.on('threads', glow);
+    const offPinch = listenForPinch(host.current!, ws);
+    const offSettle = onSettle(() => timer && save());
     const resize = new ResizeObserver(() => Blockly.svgResize(ws));
     resize.observe(host.current!);
     return () => {
       if (timer) save();
       offThreads();
+      offSettle();
+      offPinch();
       resize.disconnect();
       wsRef.current = null;
       own.current = null;
@@ -186,13 +208,16 @@ export function BlocksPane() {
     Blockly.Events.disable();
     try {
       ws.clear();
-      Blockly.serialization.workspaces.load(toWorkspace(target), ws, { recordUndo: false });
+      Blockly.serialization.workspaces.load(toWorkspace(target, ws), ws, { recordUndo: false });
     } finally {
       Blockly.Events.enable();
     }
     ws.clearUndo();
     if (!same && ws.getTopBlocks(false).length) requestAnimationFrame(() => wsRef.current === ws && scrollHome(ws));
   }, [target]);
+
+  const dark = useSettings((s) => s.dark);
+  useEffect(() => wsRef.current?.setTheme(dark ? THEMES.dark : THEMES.light), [dark]);
 
   // Rebuild the palette only when something in it changed.
   const palette = JSON.stringify([
@@ -213,7 +238,8 @@ export function BlocksPane() {
   return (
     <div className="blocks-pane">
       <div ref={host} className="blockly-host" />
-      {locked && <div className="blocks-locked">Fix the errors in your code to update the blocks.</div>}
+      <PanWithSpace ws={wsRef} />
+      {locked && <div className="blocks-locked">{tr('Fix the errors in your code to update the blocks.')}</div>}
       {value && (
         <output className="value-bubble" style={{ left: value.x, top: value.y }} onClick={() => setValue(null)}>
           {value.text || ' '}
@@ -223,9 +249,94 @@ export function BlocksPane() {
   );
 }
 
+/** One press of a zoom button. */
+const ZOOM_STEP = 1.15;
+
+/** Pinching on a trackpad zooms around the pointer. Touch screens are handled by Blockly itself. */
+function listenForPinch(host: HTMLElement, ws: Blockly.WorkspaceSvg): () => void {
+  const zoom = (e: MouseEvent, factor: number): void => {
+    // Otherwise the browser would zoom the whole page, also over the palette.
+    e.preventDefault();
+    e.stopPropagation();
+    if (ws.isDragging() || (e.target instanceof Element && e.target.closest('.blocklyFlyout, .blocklyToolbox'))) return;
+    const at = Blockly.browserEvents.mouseToSvg(e, ws.getParentSvg(), ws.getInverseScreenCTM());
+    ws.zoom(at.x, at.y, Math.log(factor) / Math.log(ZOOM_STEP));
+  };
+  // Browsers report a pinch as a wheel with Ctrl; a real wheel with Ctrl comes in far larger steps.
+  const wheel = (e: WheelEvent) => (e.ctrlKey || e.metaKey) && zoom(e, Math.exp(-Math.max(-20, Math.min(20, e.deltaY)) / 100));
+  // Safari has events of its own, with the scale since the start.
+  let last = 1;
+  const start = (e: Event) => {
+    e.preventDefault();
+    last = 1;
+  };
+  const change = (e: Event) => {
+    const { scale } = e as MouseEvent & { scale: number };
+    zoom(e as MouseEvent, scale / last);
+    last = scale;
+  };
+  host.addEventListener('wheel', wheel, { capture: true, passive: false });
+  // iPads send these for touch as well, where Blockly is already zooming.
+  const safari = 'GestureEvent' in window && !navigator.maxTouchPoints;
+  if (safari) {
+    host.addEventListener('gesturestart', start);
+    host.addEventListener('gesturechange', change);
+  }
+  return () => {
+    host.removeEventListener('wheel', wheel, true);
+    host.removeEventListener('gesturestart', start);
+    host.removeEventListener('gesturechange', change);
+  };
+}
+
 function scrollHome(ws: Blockly.WorkspaceSvg): void {
   const box = ws.getBlocksBoundingBox();
-  ws.scroll(24 - box.left * ws.scale, 24 - box.top * ws.scale);
+  const x = ws.RTL ? ws.getWidth() * ws.scale - 24 - box.right * ws.scale : 24 - box.left * ws.scale;
+  ws.scroll(x, 24 - box.top * ws.scale);
+}
+
+/** While Space is held over the blocks, the pointer becomes a hand that moves the view. */
+function PanWithSpace({ ws: ref }: { ws: { current: Blockly.WorkspaceSvg | null } }) {
+  const [on, setOn] = useState(false);
+  /** Where the pointer was last, while dragging. */
+  const at = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const ws = ref.current;
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || !ws || ws.isDragging() || editing(e.target)) return;
+      // Only with the pointer over the blocks; full screen and dialogs cover them.
+      if (!ws.getInjectionDiv().parentElement!.parentElement!.matches(':hover')) return;
+      e.preventDefault();
+      // A running game still gets the key; otherwise it would start "when space key pressed" scripts.
+      if (!vm.running) e.stopPropagation();
+      if (!e.repeat) at.current = null;
+      setOn(true);
+    };
+    const up = (e: KeyboardEvent) => e.code === 'Space' && setOn(false);
+    const stop = () => setOn(false);
+    addEventListener('keydown', down, true);
+    addEventListener('keyup', up, true);
+    addEventListener('blur', stop);
+    return () => {
+      removeEventListener('keydown', down, true);
+      removeEventListener('keyup', up, true);
+      removeEventListener('blur', stop);
+    };
+  }, []);
+  if (!on) return null;
+  return (
+    <div
+      className="pan-layer"
+      onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); at.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerUp={() => (at.current = null)}
+      onPointerMove={(e) => {
+        const ws = ref.current;
+        if (!ws || !at.current) return;
+        ws.scroll(ws.scrollX + e.clientX - at.current.x, ws.scrollY + e.clientY - at.current.y);
+        at.current = { x: e.clientX, y: e.clientY };
+      }}
+    />
+  );
 }
 
 /** Pasted blocks can refer to things this sprite does not have yet. */

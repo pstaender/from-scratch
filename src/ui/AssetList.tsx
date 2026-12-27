@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { moveItem } from '../store/store';
 import { IconButton } from './Icon';
 
@@ -8,6 +9,7 @@ export function AssetList<T extends { id: string; name: string }>({ label, items
   onSelect: (i: number) => void; onReorder: (items: T[], index: number) => void;
   onCopy: (x: T) => void; onSave: (x: T) => void; onDelete: ((i: number) => void) | null; add: ReactNode;
 }) {
+  const { t } = useTranslation();
   const [from, setFrom] = useState<number | null>(null);
   const drop = (to: number) => {
     if (from === null || from === to) return;
@@ -24,9 +26,9 @@ export function AssetList<T extends { id: string; name: string }>({ label, items
             </button>
             {i === index && (
               <span className="tile-actions">
-                <IconButton icon="copy" label="Duplicate" onClick={() => onCopy(x)} />
-                <IconButton icon="download" label="Save to this computer" onClick={() => onSave(x)} />
-                {onDelete && <IconButton icon="trash" label="Delete" onClick={() => onDelete(i)} />}
+                <IconButton icon="copy" label={t('Duplicate')} onClick={() => onCopy(x)} />
+                <IconButton icon="download" label={t('Save to this computer')} onClick={() => onSave(x)} />
+                {onDelete && <IconButton icon="trash" label={t('Delete')} onClick={() => onDelete(i)} />}
               </span>
             )}
           </li>

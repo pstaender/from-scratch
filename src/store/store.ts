@@ -1,10 +1,12 @@
 import { create } from 'zustand';
 import { SPRITE_MENUS } from '../blocks/menus';
 import { SPEC_BY_OP } from '../blocks/spec';
+import { t as tr } from '../i18n';
 import { newProject } from '../model/factory';
 import { cloneBlocks, uid, uniqueName, walk, type Costume, type Monitor, type Project, type Sound, type Target } from '../model/types';
 import { VM } from '../vm/vm';
 import * as db from './db';
+import { useSettings } from './settings';
 
 export type Tab = 'code' | 'costumes' | 'sounds';
 /** How the code area is shown. */
@@ -20,8 +22,8 @@ interface AppState {
   /** Blocks and code side by side. */
   split: boolean;
   stageSize: StageSize;
-  /** `paused`: there are changes, but saving waits until the program stops. */
-  saved: 'saved' | 'saving' | 'paused' | 'error';
+  /** `quiet`: nothing to report, such as while a program runs. `unsaved`: autosave is off. */
+  saved: 'saved' | 'saving' | 'quiet' | 'unsaved' | 'error';
   /** Unfinished code that does not compile yet, so leaving would lose it. */
   brokenCode: boolean;
   /** Block to reveal in the code pane. */
@@ -47,7 +49,12 @@ export const useTarget = (): Target => useApp(currentTarget);
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 /** The project has changes that are not in storage yet. */
 let dirty = false;
-async function flush(): Promise<void> {
+let lastSave = 0;
+const autosave = (): boolean => useSettings.getState().autosave;
+/** Changes that would be lost now, because nobody saves them automatically. */
+export const unsaved = (): boolean => dirty && !autosave();
+
+async function flush(): Promise<boolean> {
   clearTimeout(saveTimer);
   saveTimer = undefined;
   const { project } = get();
@@ -55,18 +62,25 @@ async function flush(): Promise<void> {
   try {
     await db.saveProject(project);
     await db.setMeta('current', project.id);
-    if (get().project === project) set({ saved: 'saved' });
+    lastSave = Date.now();
+    if (get().project === project || vm.running) set({ saved: 'saved' });
+    return true;
   } catch (e) {
     console.error(e);
     dirty = true;
     set({ saved: 'error' });
+    return false;
   }
 }
-/** Saves shortly after the last change, but never while a program is running. */
+/** Saves shortly after the last change, but never while a program is running or autosave is off. */
 function scheduleSave(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  if (vm.running) return set({ saved: 'paused' });
+  if (!autosave() || vm.running) {
+    // While running, leave "Saved" up for a moment after saving by hand.
+    if (!vm.running || Date.now() - lastSave > 1500) set({ saved: autosave() ? 'quiet' : 'unsaved' });
+    return;
+  }
   set({ saved: 'saving' });
   saveTimer = setTimeout(() => void flush(), 600);
 }
@@ -84,6 +98,27 @@ function commit(project: Project): void {
   scheduleSave();
 }
 
+// ---- saving by hand ----
+
+const settlers = new Set<() => void>();
+/** Registers an editor that holds back changes for a moment, so that saving can ask for them. */
+export function onSettle(finish: () => void): () => void {
+  settlers.add(finish);
+  return () => void settlers.delete(finish);
+}
+/** Brings everything typed or moved so far into the project. */
+export function settle(): void {
+  const { activeElement } = document;
+  if (activeElement instanceof HTMLInputElement && activeElement.closest('.field')) activeElement.blur();
+  for (const finish of settlers) finish();
+  pullLive();
+}
+export async function saveNow(): Promise<void> {
+  settle();
+  await flush();
+  if (get().brokenCode) set({ notice: tr('Your code has errors, so the latest code changes are not saved.') });
+}
+
 /** Copies positions, variables and so on from the running project into the saved one. */
 function pullLive(): void {
   const live = vm.snapshot();
@@ -93,42 +128,61 @@ function pullLive(): void {
 export async function boot(): Promise<void> {
   let project: Project | undefined;
   try {
-    const id = await db.getMeta('current');
+    const id = useSettings.getState().remember ? await db.getMeta('current') : undefined;
     project = id ? await db.loadProject(id) : undefined;
     vm.username = (await db.getMeta('username')) ?? '';
   } catch (e) {
     console.error('Storage is not available', e);
   }
-  show(project ?? initial);
+  show(project ?? initial, project ? 'saved' : autosave() ? 'quiet' : 'unsaved');
   set({ ready: true });
   vm.onMonitor = (op, param, actor, visible) => setMonitor(op, param, actor.def.id, visible);
   vm.start();
   setInterval(pullLive, 250);
   vm.on('threads', onThreads);
   // Leaving the page is the one time a running project is stored.
-  addEventListener('pagehide', () => dirty && void flush());
-  document.addEventListener('visibilitychange', () => document.hidden && dirty && void flush());
+  const leave = () => dirty && autosave() && void flush();
+  addEventListener('pagehide', leave);
+  document.addEventListener('visibilitychange', () => document.hidden && leave());
+  addEventListener('beforeunload', (e) => unsaved() && e.preventDefault());
+  useSettings.subscribe((s, before) => s.autosave !== before.autosave && dirty && scheduleSave());
 }
 
-function show(project: Project): void {
+function show(project: Project, saved: AppState['saved']): void {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  dirty = false;
   vm.load(project);
-  set({ project, targetId: (project.targets[1] ?? project.targets[0]!).id, saved: 'saved', brokenCode: false, tab: 'code' });
+  set({ project, targetId: (project.targets[1] ?? project.targets[0]!).id, saved, brokenCode: false, tab: 'code' });
 }
 
 /** False when the user decides to stay with code that has errors. */
 export function mayLeaveCode(): boolean {
   if (!get().brokenCode) return true;
-  if (!confirm('Your code still has errors, so the blocks have not been updated. Leave and lose the latest code changes?')) return false;
+  if (!confirm(tr('Your code still has errors, so the blocks have not been updated. Leave and lose the latest code changes?'))) return false;
   set({ brokenCode: false });
   return true;
 }
 
-export async function openProject(project: Project): Promise<void> {
-  if (!mayLeaveCode()) return;
-  pullLive();
-  await flush();
-  show(project);
-  await flush();
+/** Replaces the open project. False when the user decides to stay. `discard`: they already agreed to lose changes. */
+export async function openProject(project: Project, from: 'new' | 'stored' | 'file', discard = false): Promise<boolean> {
+  settle();
+  if (!mayLeaveCode()) return false;
+  let safe = discard || !dirty;
+  if (!safe && autosave()) safe = await flush();
+  if (!safe && !confirm(tr('"{{name}}" has changes that are not saved. Continue and lose them?', { name: get().project.name }))) return false;
+  show(project, from === 'stored' ? 'saved' : 'unsaved');
+  if (autosave()) await flush();
+  else if (from === 'stored') await db.setMeta('current', project.id);
+  else dirty = from === 'file';
+  return true;
+}
+
+let sizeBefore: StageSize = 'large';
+export function toggleFullScreen(): void {
+  const { stageSize } = get();
+  if (stageSize !== 'full') sizeBefore = stageSize;
+  set({ stageSize: stageSize === 'full' ? sizeBefore : 'full' });
 }
 
 // ---- edits ----
@@ -251,9 +305,9 @@ export function createData(kind: 'variables' | 'lists', name: string, forAll: bo
   const { project } = get();
   const target = currentTarget(get());
   const clean = name.trim();
-  if (!clean) return 'Give it a name.';
+  if (!clean) return tr('Give it a name.');
   const visible = forAll ? project.targets : [target, project.targets[0]!];
-  if (visible.some((t) => t[kind].some((v) => v.name === clean))) return `"${clean}" already exists.`;
+  if (visible.some((t) => t[kind].some((v) => v.name === clean))) return tr('"{{name}}" already exists.', { name: clean });
   const owner = forAll ? project.targets[0]! : target;
   const id = uid();
   updateTarget(owner.id, (t) =>
@@ -267,8 +321,8 @@ export function renameData(kind: 'variables' | 'lists', id: string, name: string
   const { project } = get();
   const clean = name.trim();
   const owner = project.targets.find((t) => t[kind].some((v) => v.id === id));
-  if (!owner || !clean) return 'Give it a name.';
-  if (project.targets.some((t) => (t === owner || t.isStage || owner.isStage) && t[kind].some((v) => v.id !== id && v.name === clean))) return `"${clean}" already exists.`;
+  if (!owner || !clean) return tr('Give it a name.');
+  if (project.targets.some((t) => (t === owner || t.isStage || owner.isStage) && t[kind].some((v) => v.id !== id && v.name === clean))) return tr('"{{name}}" already exists.', { name: clean });
   updateTarget(owner.id, (t) =>
     kind === 'variables'
       ? { variables: t.variables.map((v) => (v.id === id ? { ...v, name: clean } : v)) }

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Text } from '../i18n';
 import type { Costume } from '../model/types';
 import { Icon, IconButton, type IconName } from '../ui/Icon';
 
@@ -27,6 +29,7 @@ export function usePaintStyle(): [PaintStyle, (p: Partial<PaintStyle>) => void] 
 const SWATCHES = ['#1d3b3a', '#ffffff', '#8a9490', '#7a4b1e', '#e4572e', '#f2a541', '#f7d774', '#6fae5a', '#2f8f83', '#6cc3dc', '#3a6fc8', '#8b62e6', '#ec7fa4', '#f3c9a5'];
 
 export function ColorPick({ label, value, onChange, allowNone = true }: { label: string; value: string; onChange: (c: string) => void; allowNone?: boolean }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
     <div className="color-pick" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -35,9 +38,9 @@ export function ColorPick({ label, value, onChange, allowNone = true }: { label:
       </button>
       {open && (
         <div className="swatches" tabIndex={-1}>
-          {allowNone && <button type="button" className="chip none" aria-label="No color" onClick={() => onChange(NONE)} />}
+          {allowNone && <button type="button" className="chip none" aria-label={t('No color')} onClick={() => onChange(NONE)} />}
           {SWATCHES.map((c) => <button type="button" key={c} className="chip" style={{ background: c }} aria-label={c} onClick={() => onChange(c)} />)}
-          <label>Any color<input type="color" value={value === NONE ? '#000000' : value} onChange={(e) => onChange(e.target.value)} /></label>
+          <label>{t('Any color')}<input type="color" value={value === NONE ? '#000000' : value} onChange={(e) => onChange(e.target.value)} /></label>
         </div>
       )}
     </div>
@@ -47,10 +50,11 @@ export const SizeField = ({ label, value, max, onChange }: { label: string; valu
   <label className="size-field">{label}<input type="number" min={0} max={max} value={value} onChange={(e) => onChange(Math.max(0, Math.min(max, Number(e.target.value) || 0)))} /></label>
 );
 
-export function ToolColumn<T extends string>({ tools, tool, onPick }: { tools: [T, IconName, string][]; tool: T; onPick: (t: T) => void }) {
+export function ToolColumn<T extends string>({ tools, tool, onPick }: { tools: [T, IconName, Text][]; tool: T; onPick: (t: T) => void }) {
+  const { t } = useTranslation();
   return (
-    <div className="tools" role="group" aria-label="Tools">
-      {tools.map(([id, icon, label]) => <button type="button" key={id} aria-pressed={tool === id} title={label} aria-label={label} onClick={() => onPick(id)}><Icon name={icon} size={22} /></button>)}
+    <div className="tools" role="group" aria-label={t('Tools')}>
+      {tools.map(([id, icon, label]) => <button type="button" key={id} aria-pressed={tool === id} title={t(label)} aria-label={t(label)} onClick={() => onPick(id)}><Icon name={icon} size={22} /></button>)}
     </div>
   );
 }
@@ -101,6 +105,7 @@ export function useShortcuts(actions: Shortcuts): void {
     return () => removeEventListener('keydown', key);
   });
 }
-export const UndoButtons = ({ undo, redo }: Shortcuts) => (
-  <><IconButton icon="undo" label="Undo" onClick={undo} /><IconButton icon="redo" label="Redo" onClick={redo} /></>
-);
+export function UndoButtons({ undo, redo }: Shortcuts) {
+  const { t } = useTranslation();
+  return <><IconButton icon="undo" label={t('Undo')} onClick={undo} /><IconButton icon="redo" label={t('Redo')} onClick={redo} /></>;
+}

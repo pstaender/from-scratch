@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { DEFAULT_BACKDROP, ROBOT_COSTUMES, spriteCostume } from '../assets/library';
 import { uid, type Costume, type Project, type Target } from './types';
 
@@ -10,7 +11,7 @@ export function newTarget(name: string, costumes: Costume[], extra: Partial<Targ
   };
 }
 
-export function newProject(name = 'Untitled'): Project {
+export function newProject(name: string = t('Untitled')): Project {
   const now = Date.now();
   return {
     id: uid(), name, createdAt: now, updatedAt: now, monitors: [], extensions: [],

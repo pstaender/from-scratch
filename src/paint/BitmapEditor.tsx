@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
@@ -7,7 +9,7 @@ import { BITMAP_SCALE, ColorPick, History, NONE, SizeField, ToolColumn, UndoButt
 import { Zoom } from './VectorEditor';
 
 type Tool = 'brush' | 'line' | 'circle' | 'rect' | 'text' | 'fill' | 'eraser' | 'marquee';
-const TOOLS: [Tool, IconName, string][] = [
+const TOOLS: [Tool, IconName, Text][] = [
   ['brush', 'brush', 'Brush'], ['line', 'line', 'Line'], ['circle', 'circle', 'Circle'], ['rect', 'rect', 'Rectangle'],
   ['text', 'text', 'Text'], ['fill', 'fill', 'Fill'], ['eraser', 'eraser', 'Eraser'], ['marquee', 'marquee', 'Select'],
 ];
@@ -81,6 +83,7 @@ function flood(ctx: CanvasRenderingContext2D, x: number, y: number, color: strin
 let clipboard: Floating | null = null;
 
 export function BitmapEditor({ costume, onChange }: EditorProps) {
+  const { t } = useTranslation();
   const view = useRef<HTMLCanvasElement>(null);
   const [art] = useState(() => sheet(W, H));
   const history = useRef(new History<ImageData>(25));
@@ -195,7 +198,7 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
       return commit();
     }
     if (tool === 'text') {
-      void askText('Text', 'Text to draw', '').then((text) => {
+      void askText(translate('Text'), translate('Text to draw'), '').then((text) => {
         if (!text) return;
         art.font = `${Math.max(24, size * 2)}px sans-serif`;
         art.fillStyle = ink;
@@ -305,20 +308,20 @@ export function BitmapEditor({ costume, onChange }: EditorProps) {
     <>
       <div className="paint-bar">
         <UndoButtons {...keys} />
-        <ColorPick label="Color" value={style.fill} onChange={(fill) => setStyle({ fill })} />
-        {tool !== 'fill' && tool !== 'marquee' && <SizeField label="Size" max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
-        {(tool === 'circle' || tool === 'rect') && <label className="check"><input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />Filled</label>}
+        <ColorPick label={t('Color')} value={style.fill} onChange={(fill) => setStyle({ fill })} />
+        {tool !== 'fill' && tool !== 'marquee' && <SizeField label={t('Size')} max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
+        {(tool === 'circle' || tool === 'rect') && <label className="check"><input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />{t('Filled')}</label>}
         <span className="divider" />
-        <IconButton icon="copy" label="Copy" onClick={keys.copy} />
-        <IconButton icon="paste" label="Paste" onClick={keys.paste} />
-        <IconButton icon="trash" label="Delete selection" onClick={keys.remove} />
-        <IconButton icon="flip" label="Flip left to right" onClick={() => flip(-1, 1)} />
-        <IconButton icon="flip" className="quarter" label="Flip top to bottom" onClick={() => flip(1, -1)} />
+        <IconButton icon="copy" label={t('Copy')} onClick={keys.copy} />
+        <IconButton icon="paste" label={t('Paste')} onClick={keys.paste} />
+        <IconButton icon="trash" label={t('Delete selection')} onClick={keys.remove} />
+        <IconButton icon="flip" label={t('Flip left to right')} onClick={() => flip(-1, 1)} />
+        <IconButton icon="flip" className="quarter" label={t('Flip top to bottom')} onClick={() => flip(1, -1)} />
       </div>
       <div className="paint-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={(t) => { if (t !== 'marquee') putDown(); setTool(t); }} />
         <div className="board scroll">
-          <canvas ref={view} width={W} height={H} style={{ width: `${zoom * 100}%` }} className="bitmap" aria-label="Drawing area" onPointerDown={down} onPointerMove={move} onPointerUp={up} />
+          <canvas ref={view} width={W} height={H} style={{ width: `${zoom * 100}%` }} className="bitmap" aria-label={t('Drawing area')} onPointerDown={down} onPointerMove={move} onPointerUp={up} />
         </div>
       </div>
       <Zoom zoom={zoom} onChange={setZoom} />

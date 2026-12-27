@@ -1,6 +1,7 @@
 import * as Blockly from 'blockly/core';
+import { t, tb } from '../../i18n';
 import type { MenuId } from '../spec';
-import { menuOptions } from '../menus';
+import { isBuiltIn, menuOptions } from '../menus';
 import { currentTarget, deleteData, renameData, set, useApp } from '../../store/store';
 import { askText } from '../../ui/dialogs';
 
@@ -28,14 +29,14 @@ export class FieldMenu extends OpenDropdown {
       const names = menuOptions(menu, s.project, currentTarget(s));
       const now = this.getValue?.() ?? null;
       if (now && !names.includes(now)) names.unshift(now);
-      const options: Blockly.MenuOption[] = names.map((n) => [n || ' ', n]);
-      if (menu === 'broadcast') options.push(['New message…', NEW_MESSAGE]);
+      const options: Blockly.MenuOption[] = names.map((n) => [(isBuiltIn(menu, n) ? tb(n) : n) || ' ', n]);
+      if (menu === 'broadcast') options.push([t('New message…'), NEW_MESSAGE]);
       return options.length ? options : [[' ', '']];
     });
     this.setValue(value || firstOption(menu));
     this.setValidator((v) => {
       if (v !== NEW_MESSAGE) return v;
-      void askText('New message', 'Message name', '').then((name) => name && this.setValue(name));
+      void askText(t('New message'), t('Message name'), '').then((name) => name && this.setValue(name));
       return null;
     });
   }
@@ -49,15 +50,15 @@ export class FieldData extends OpenDropdown {
       const owners = target.isStage ? [target] : [target, s.project.targets[0]!];
       const items = owners.flatMap((o): { id: string; name: string }[] => o[dataKind]).map((v): Blockly.MenuOption => [v.name || ' ', v.id]);
       const now = this.getValue?.();
-      if (now && !items.some((i) => i[1] === now)) items.unshift(['(missing)', now]);
+      if (now && !items.some((i) => i[1] === now)) items.unshift([t('(missing)'), now]);
       if (!items.length) return [[' ', '']];
-      const what = dataKind === 'variables' ? 'variable' : 'list';
-      return [...items, 'separator', [`Rename ${what}…`, RENAME], [`Delete ${what}`, DELETE]];
+      const isList = dataKind === 'lists';
+      return [...items, 'separator', [t(isList ? 'Rename list…' : 'Rename variable…'), RENAME], [t(isList ? 'Delete list' : 'Delete variable'), DELETE]];
     });
     this.setValidator((v) => {
       const id = this.getValue() ?? '';
       if (v === RENAME) {
-        void askText('Rename', 'New name', this.getText()).then((name) => {
+        void askText(t('Rename'), t('New name'), this.getText()).then((name) => {
           const error = name ? renameData(dataKind, id, name) : null;
           if (error) set({ notice: error });
         });
@@ -66,7 +67,7 @@ export class FieldData extends OpenDropdown {
       if (v === DELETE) {
         const name = this.getText();
         // Let the menu close first; deleting reloads the workspace.
-        setTimeout(() => confirm(`Delete "${name}" and every block that uses it?`) && deleteData(id));
+        setTimeout(() => confirm(t('Delete "{{name}}" and every block that uses it?', { name })) && deleteData(id));
         return null;
       }
       return v;

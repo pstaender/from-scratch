@@ -1,6 +1,7 @@
 import * as Blockly from 'blockly/core';
 import { ContinuousFlyout, registerContinuousToolbox } from '@blockly/continuous-toolbox';
 import { FieldColourHsvSliders } from '@blockly/field-colour-hsv-sliders';
+import { tb } from '../../i18n';
 import type { ProcDef } from '../../model/types';
 import { BLOCK_ICONS } from '../../ui/icons';
 import { CATEGORIES, type CategoryId } from '../palette';
@@ -16,23 +17,28 @@ export const SLOT_FIELD = 'V';
 
 const VALUE_TYPES = ['Number', 'String'];
 
-export const THEME = Blockly.Theme.defineTheme('from-scratch', {
-  name: 'from-scratch',
-  base: Blockly.Themes.Zelos,
-  startHats: false,
-  fontStyle: { family: '"Avenir Next", "Segoe UI", system-ui, sans-serif', weight: '600', size: 11 },
-  componentStyles: {
-    workspaceBackgroundColour: '#fafafa', toolboxBackgroundColour: '#ffffff', toolboxForegroundColour: '#3c4043',
-    flyoutBackgroundColour: '#f2f2f2', flyoutForegroundColour: '#3c4043', flyoutOpacity: 1, scrollbarColour: '#bdbdbd', scrollbarOpacity: 0.7,
-  },
-  blockStyles: Object.fromEntries(
-    Object.entries(CATEGORIES).flatMap(([id, c]) => [
-      [id, { colourPrimary: c.primary, colourSecondary: c.secondary, colourTertiary: c.tertiary }],
-      [`${id}_menu`, { colourPrimary: c.secondary, colourSecondary: c.secondary, colourTertiary: c.tertiary }],
-    ]),
-  ),
-  categoryStyles: Object.fromEntries(Object.entries(CATEGORIES).map(([id, c]) => [id, { colour: c.primary }])),
-});
+const theme = (name: string, c: { paper: string; card: string; ink: string; bar: string }) =>
+  Blockly.Theme.defineTheme(name, {
+    name,
+    base: Blockly.Themes.Zelos,
+    startHats: false,
+    fontStyle: { family: '"Inter Variable", system-ui, "Segoe UI", sans-serif', weight: '600', size: 11 },
+    componentStyles: {
+      workspaceBackgroundColour: c.paper, toolboxBackgroundColour: c.card, toolboxForegroundColour: c.ink,
+      flyoutBackgroundColour: c.card === '#ffffff' ? '#f2f2f2' : '#1f2123', flyoutForegroundColour: c.ink, flyoutOpacity: 1, scrollbarColour: c.bar, scrollbarOpacity: 0.7,
+    },
+    blockStyles: Object.fromEntries(
+      Object.entries(CATEGORIES).flatMap(([id, x]) => [
+        [id, { colourPrimary: x.primary, colourSecondary: x.secondary, colourTertiary: x.tertiary }],
+        [`${id}_menu`, { colourPrimary: x.secondary, colourSecondary: x.secondary, colourTertiary: x.tertiary }],
+      ]),
+    ),
+    categoryStyles: Object.fromEntries(Object.entries(CATEGORIES).map(([id, x]) => [id, { colour: x.primary }])),
+  });
+export const THEMES = {
+  light: theme('from-scratch', { paper: '#fafafa', card: '#ffffff', ink: '#3c4043', bar: '#bdbdbd' }),
+  dark: theme('from-scratch-dark', { paper: '#26282b', card: '#2d2f33', ink: '#e4e6e8', bar: '#6a6e74' }),
+};
 
 type Block = Blockly.Block;
 
@@ -57,7 +63,7 @@ const named = (field: Blockly.Field, name: string): Blockly.Field => {
 
 /** Lays out `text` with its arguments, one Blockly input per slot. */
 function layout(block: Block, spec: BlockSpec): void {
-  for (const row of spec.text.split('\n')) {
+  for (const row of tb(spec.text).split('\n')) {
     let pending: Blockly.Field[] = [];
     let align = Blockly.inputs.Align.LEFT;
     const fill = (input: Blockly.Input) => {
@@ -89,6 +95,9 @@ function layout(block: Block, spec: BlockSpec): void {
   }
 }
 
+/** Blockly stores x from the right edge of the view when writing goes right to left. */
+export const stateX = (ws: Blockly.WorkspaceSvg, x: number): number => (ws.RTL ? ws.getWidth() - x : x);
+
 /** Dragging an input out of a definition leaves the original and drags a copy. */
 class CopyOnDrag implements Blockly.IDragStrategy {
   private copy: Blockly.BlockSvg | null = null;
@@ -99,7 +108,7 @@ class CopyOnDrag implements Blockly.IDragStrategy {
   startDrag(e?: PointerEvent | KeyboardEvent): Blockly.IDraggable {
     const at = this.block.getRelativeToSurfaceXY();
     const copy = Blockly.serialization.blocks.append(
-      { type: this.block.type, fields: { NAME: this.block.getFieldValue('NAME') as string }, x: at.x, y: at.y },
+      { type: this.block.type, fields: { NAME: this.block.getFieldValue('NAME') as string }, x: stateX(this.block.workspace, at.x), y: at.y },
       this.block.workspace,
     ) as Blockly.BlockSvg;
     this.copy = copy;
@@ -124,7 +133,7 @@ export interface ProcBlock extends Block {
 const EMPTY_PROC: ProcDef = { id: '', parts: [{ kind: 'label', text: 'block' }], warp: false };
 
 function procShape(block: ProcBlock, isDef: boolean): void {
-  let labels: string[] = isDef ? ['define'] : [];
+  let labels: string[] = isDef ? [tb('define')] : [];
   const flush = (input: Blockly.Input) => {
     for (const l of labels) input.appendField(l);
     labels = [];
@@ -161,6 +170,11 @@ export class FixedScaleFlyout extends ContinuousFlyout {
     super.layout_(contents);
     this.getWorkspace().scale = BLOCK_SCALE;
     this.afterLayout?.();
+  }
+  /** Lines the blocks up a second time when writing goes right to left. */
+  protected override reflowInternal_(): void {
+    super.reflowInternal_();
+    if (this.RTL) this.afterLayout?.();
   }
 }
 

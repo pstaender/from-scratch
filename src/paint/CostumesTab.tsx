@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { uid, uniqueName } from '../model/types';
 import { addCostume, updateCostume, updateTarget, useTarget } from '../store/store';
 import { AssetList } from '../ui/AssetList';
@@ -9,6 +10,7 @@ import { BitmapEditor, toBitmap, toVector } from './BitmapEditor';
 import { VectorEditor } from './VectorEditor';
 
 export function CostumesTab() {
+  const { t: tr } = useTranslation();
   const t = useTarget();
   const c = t.costumes[t.costume] ?? t.costumes[0]!;
   const noun = t.isStage ? 'Backdrop' : 'Costume';
@@ -26,7 +28,7 @@ export function CostumesTab() {
   return (
     <div className="asset-tab">
       <AssetList
-        label={`${noun}s`} items={t.costumes} index={t.costume}
+        label={tr(`${noun}s`)} items={t.costumes} index={t.costume}
         preview={(x) => <img src={costumeUrl(x)} alt="" draggable={false} />}
         detail={(x) => `${Math.round(x.width)} × ${Math.round(x.height)}`}
         onSelect={(i) => updateTarget(t.id, { costume: i })}
@@ -36,19 +38,19 @@ export function CostumesTab() {
         onDelete={t.costumes.length > 1 ? (i) => updateTarget(t.id, { costumes: t.costumes.filter((_, j) => j !== i), costume: Math.max(0, i - 1) }) : null}
         add={
           <AddMenu
-            label={noun}
+            label={tr(noun)}
             items={[
-              { icon: 'shapes', label: `Choose a ${noun}`, run: () => openDialog({ kind: 'library', what: 'costumes' }) },
-              { icon: 'brush', label: 'Paint', run: () => addCostume(t.id, emptyCostume(`${noun.toLowerCase()}1`)) },
-              { icon: 'upload', label: `Upload a ${noun.toLowerCase()}`, run: () => void uploadCostumes(t.id) },
+              { icon: 'shapes', label: tr(`Choose a ${noun}`), run: () => openDialog({ kind: 'library', what: 'costumes' }) },
+              { icon: 'brush', label: tr('Paint'), run: () => addCostume(t.id, emptyCostume(`${noun.toLowerCase()}1`)) },
+              { icon: 'upload', label: tr(t.isStage ? 'Upload a backdrop' : 'Upload a costume'), run: () => void uploadCostumes(t.id) },
             ]}
           />
         }
       />
       <div className="paint">
         <div className="paint-head">
-          <Field label={noun} value={c.name} onCommit={(v) => v.trim() && updateCostume(t.id, c.id, { name: uniqueName(v.trim(), t.costumes.filter((x) => x.id !== c.id).map((x) => x.name)) })} />
-          <button className="secondary" onClick={() => void convert()}>{c.format === 'svg' ? 'Convert to Bitmap' : 'Convert to Vector'}</button>
+          <Field label={tr(noun)} value={c.name} onCommit={(v) => v.trim() && updateCostume(t.id, c.id, { name: uniqueName(v.trim(), t.costumes.filter((x) => x.id !== c.id).map((x) => x.name)) })} />
+          <button className="secondary" onClick={() => void convert()}>{tr(c.format === 'svg' ? 'Convert to Bitmap' : 'Convert to Vector')}</button>
         </div>
         <Editor key={`${c.id}:${c.format}`} costume={c} onChange={(p) => updateCostume(t.id, c.id, p)} />
       </div>

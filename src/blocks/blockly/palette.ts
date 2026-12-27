@@ -1,4 +1,5 @@
 import type * as Blockly from 'blockly/core';
+import { t, tb } from '../../i18n';
 import type { Project, Target } from '../../model/types';
 import { CATEGORIES, type CategoryId } from '../palette';
 import { SPECS } from '../spec';
@@ -24,20 +25,20 @@ export function buildPalette(project: Project, target: Target): Blockly.utils.to
   const contents = (cat: CategoryId): Item[] => {
     if (cat === 'variables')
       return [
-        button('Make a Variable', BUTTONS.variable),
+        button(t('Make a Variable'), BUTTONS.variable),
         ...vars.map((v) => block('data_variable', { VARIABLE: v.id })),
         ...(vars[0] ? plain('variables', { VARIABLE: vars[0].id }) : []),
-        button('Make a List', BUTTONS.list),
+        button(t('Make a List'), BUTTONS.list),
         ...lists.map((l) => block('data_list', { LIST: l.id })),
         ...(lists[0] ? plain('lists', { LIST: lists[0].id }) : []),
       ];
     if (cat === 'myblocks')
-      return [button('Make a Block', BUTTONS.proc), ...target.procs.map((p) => ({ kind: 'block', ...paletteCall(p) }) as Item)];
+      return [button(t('Make a Block'), BUTTONS.proc), ...target.procs.map((p) => ({ kind: 'block', ...paletteCall(p) }) as Item)];
     return plain(cat);
   };
   const cats = [...ORDER, ...(project.extensions.includes('pen') ? (['pen'] as const) : [])];
   return {
     kind: 'categoryToolbox',
-    contents: cats.map((cat) => ({ kind: 'category', name: CATEGORIES[cat].name, categorystyle: cat, contents: contents(cat) })),
+    contents: cats.map((cat) => ({ kind: 'category', name: tb(CATEGORIES[cat].name), categorystyle: cat, contents: contents(cat) })),
   } as Blockly.utils.toolbox.ToolboxInfo;
 }

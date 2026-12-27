@@ -1,19 +1,23 @@
 import { autocompletion, type Completion } from '@codemirror/autocomplete';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
-import { indentUnit } from '@codemirror/language';
+import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { setDiagnostics, type Diagnostic } from '@codemirror/lint';
-import { Annotation, StateEffect, StateField } from '@codemirror/state';
+import { Annotation, Compartment, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { t as translate, tb } from '../i18n';
 import { CATEGORIES } from '../blocks/palette';
 import { SPECS } from '../blocks/spec';
 import { compile, printTarget, type Lang, type Printed } from '../code';
 import { codeName } from '../code/names';
 import { usedProcs } from '../model/procs';
 import { walk, type Script, type Target } from '../model/types';
-import { currentTarget, set, updateTarget, useApp, useTarget } from '../store/store';
+import { useSettings } from '../store/settings';
+import { currentTarget, onSettle, set, updateTarget, useApp, useTarget } from '../store/store';
 
 /** Marks text we put in ourselves, so it is not compiled again. */
 const FromBlocks = Annotation.define<boolean>();
@@ -38,9 +42,30 @@ const completions = (lang: Lang, isStage: boolean): Completion[] =>
   SPECS.filter((s) => s.code && s.only !== (isStage ? 'sprite' : 'stage')).map((s) => ({
     label: codeName(s.code, lang),
     type: 'function',
-    detail: CATEGORIES[s.cat].name,
-    info: s.text.replace(/\{#(\w+)\}/g, '$1').replace(/\{(\w+)\}/g, (_, n: string) => `[${n.toLowerCase()}]`),
+    detail: tb(CATEGORIES[s.cat].name),
+    info: tb(s.text).replace(/\{#(\w+)\}/g, '$1').replace(/\{(\w+)\}/g, (_, n: string) => `[${n.toLowerCase()}]`),
   }));
+
+/** Colours for the dark theme; the light one uses CodeMirror's own. */
+const DARK = [
+  EditorView.theme({
+    '&': { color: '#dfe1e4', backgroundColor: '#26282b' },
+    '.cm-gutters': { color: '#85898f', backgroundColor: '#2d2f33', borderColor: '#404347' },
+    '.cm-activeLine, .cm-activeLineGutter': { backgroundColor: '#ffffff0d' },
+    '.cm-cursor': { borderLeftColor: '#ffffff' },
+    '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': { backgroundColor: '#4d5966' },
+    '.cm-tooltip, .cm-panels': { color: '#dfe1e4', backgroundColor: '#35383c', borderColor: '#4a4d52' },
+  }, { dark: true }),
+  syntaxHighlighting(HighlightStyle.define([
+    { tag: [tags.keyword, tags.operatorKeyword, tags.self], color: '#d7a4f2' },
+    { tag: [tags.string, tags.special(tags.string)], color: '#a5d6a0' },
+    { tag: [tags.number, tags.bool, tags.null], color: '#f5b07a' },
+    { tag: tags.comment, color: '#949aa1', fontStyle: 'italic' },
+    { tag: [tags.function(tags.variableName), tags.meta], color: '#8fc3f5' },
+    { tag: [tags.definition(tags.variableName), tags.propertyName], color: '#8bd3d8' },
+  ])),
+];
+const theme = new Compartment();
 
 /** Things typed names created along the way ("s", "sc", "sco"…) should not pile up. */
 function tidy(patch: Pick<Target, 'scripts' | 'variables' | 'lists' | 'procs' | 'notes'>, before: ReadonlySet<string>, now: Target): Partial<Target> {
@@ -52,6 +77,8 @@ function tidy(patch: Pick<Target, 'scripts' | 'variables' | 'lists' | 'procs' | 
 }
 
 export function CodePane({ lang }: { lang: Lang }) {
+  const { t } = useTranslation();
+  const dark = useSettings((s) => s.dark);
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const printed = useRef<Printed>({ code: '', lines: new Map() });
@@ -131,8 +158,9 @@ export function CodePane({ lang }: { lang: Lang }) {
             },
           ],
         }),
+        theme.of(useSettings.getState().dark ? DARK : []),
         highlightField,
-        EditorView.contentAttributes.of({ 'aria-label': lang === 'js' ? 'JavaScript code' : 'Python code' }),
+        EditorView.contentAttributes.of({ 'aria-label': translate(lang === 'js' ? 'JavaScript code' : 'Python code') }),
         EditorView.updateListener.of((u) => {
           if (!u.docChanged || u.transactions.some((t) => t.annotation(FromBlocks))) return;
           clearTimeout(timer);
@@ -145,13 +173,17 @@ export function CodePane({ lang }: { lang: Lang }) {
     });
     view.current = ed;
     reprint();
+    const off = onSettle(apply);
     return () => {
+      off();
       apply();
       view.current = null;
       ed.destroy();
     };
     // The parent gives this component a new key per sprite and language.
   }, []);
+
+  useEffect(() => view.current?.dispatch({ effects: theme.reconfigure(dark ? DARK : []) }), [dark]);
 
   useEffect(() => {
     if (matching.current !== target.scripts) reprint();
@@ -178,7 +210,7 @@ export function CodePane({ lang }: { lang: Lang }) {
 
   return (
     <div className="code-pane">
-      <div ref={host} className="code-host" />
+      <div ref={host} className="code-host" dir="ltr" />
       <footer className={errors.length ? 'code-status bad' : 'code-status'}>
         {errors.length ? (
           <ul>
@@ -191,17 +223,17 @@ export function CodePane({ lang }: { lang: Lang }) {
                     ed.focus();
                   }}
                 >
-                  Line {e.line}
+                  {t('Line {{n}}', { n: e.line })}
                 </button>
-                {e.message}
+                <span dir="ltr">{e.message}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <span>{pending ? 'Updating blocks…' : 'Code and blocks match'}</span>
+          <span>{pending ? t('Updating blocks…') : t('Code and blocks match')}</span>
         )}
-        <button className="quiet" onClick={reprint} title={errors.length ? 'Go back to the code that matches the blocks' : 'Rewrite the code in standard form'}>
-          {errors.length ? 'Undo to last working code' : 'Tidy up'}
+        <button className="quiet" onClick={reprint} title={errors.length ? t('Go back to the code that matches the blocks') : t('Rewrite the code in standard form')}>
+          {errors.length ? t('Undo to last working code') : t('Tidy up')}
         </button>
       </footer>
     </div>

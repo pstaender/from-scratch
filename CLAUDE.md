@@ -21,7 +21,8 @@ A block programming editor in the browser, where every script can also be read a
 | `src/blocks/blockly/` | Blockly definitions and tree ↔ workspace conversion |
 | `src/code/` | `parse-js` / `parse-py` → shared syntax tree (`syntax.ts`) → `lower.ts` → blocks; `print.ts` goes back |
 | `src/vm/` | Runtime: generator-based threads at 30 fps, Canvas 2D renderer, Web Audio |
-| `src/store/` | Zustand store and all project edits, IndexedDB, `.sb3` import |
+| `src/store/` | Zustand store and all project edits, IndexedDB, settings (localStorage), `.sb3` import (`sb3.ts`) and export (`sb3-write.ts`) |
+| `src/i18n/` | i18next setup and one JSON file per language |
 | `src/editor/`, `src/ui/`, `src/paint/`, `src/sound/` | React UI |
 
 ### Adding a block
@@ -29,7 +30,8 @@ A block programming editor in the browser, where every script can also be read a
 1. Add an entry to `spec.ts`.
 2. Implement it in `COMMANDS` or `REPORTERS` in `src/vm/primitives.ts`.
 3. If `code` is left empty the block has its own syntax: handle it in both `print.ts` and `lower.ts`.
-4. For `.sb3` files, map the opcode in `src/store/sb3.ts`.
+4. For `.sb3` files, map the opcode in `src/store/sb3.ts`; the exporter reads the same table.
+5. Add its text and any new dropdown entries to `blocks` in every file in `src/i18n/locales/`.
 
 The "every block in the vocabulary" test covers the round trip automatically.
 
@@ -41,7 +43,10 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Names with spaces map to identifiers through `code/names.ts`; the variable id is what counts, not the name.
 - Code with errors never touches the blocks. The store's `brokenCode` flag guards navigation.
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
-- No autosave while a program runs: `scheduleSave` waits for the VM to stop, then saves once. Leaving the page still saves.
+- No autosave while a program runs: `scheduleSave` waits for the VM to stop, then saves once. Leaving the page still saves. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
+- Editors that hold back changes for a moment register with `onSettle`, so saving and exporting include them.
+- Keys, dropdown values and names in the tree are always English; only what is shown goes through `t` / `tb`. The English text is the translation key. Compiler messages are English only.
+- In Arabic Blockly runs right to left. The x of a script counts in reading direction (`toWorkspace` / `fromWorkspace`), so stored projects do not depend on the language.
 - `BlocksPane` reloads the workspace only when the scripts did not come from itself (`own` ref). `CodePane` does the same with `matching`.
 - Lists count from 1 in blocks and in `item()`; `list[0]` in code is converted.
 - Cloud variables (`☁`) are ordinary variables here; they persist in this browser only.
@@ -51,6 +56,8 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - TypeScript strict, `verbatimModuleSyntax`, no `any`. Modern CSS (nesting, custom properties) in the single file `src/styles.css`.
 - No network requests at run time. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
+- The interface font is Inter, bundled through Fontsource.
+- Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with one accent colour (`--accent`); only blocks and the green flag are colourful.
 - Artwork and sounds are original to this project. Do not add Scratch's logo, characters or media library.
 - File names must not differ only in letter case (macOS).

@@ -1,12 +1,14 @@
 import paper from 'paper/dist/paper-core';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
 import { ColorPick, History, NONE, SizeField, ToolColumn, UndoButtons, usePaintStyle, useShortcuts, type EditorProps, type PaintStyle } from './shared';
 
 type Tool = 'select' | 'reshape' | 'brush' | 'eraser' | 'fill' | 'text' | 'line' | 'circle' | 'rect';
-const TOOLS: [Tool, IconName, string][] = [
+const TOOLS: [Tool, IconName, Text][] = [
   ['select', 'select', 'Select'], ['reshape', 'reshape', 'Reshape'], ['brush', 'brush', 'Brush'], ['eraser', 'eraser', 'Eraser'],
   ['fill', 'fill', 'Fill'], ['text', 'text', 'Text'], ['line', 'line', 'Line'], ['circle', 'circle', 'Circle'], ['rect', 'rect', 'Rectangle'],
 ];
@@ -212,7 +214,7 @@ class Board {
   }
 
   async type(old: paper.PointText | null, at: paper.Point): Promise<void> {
-    const text = await askText('Text', 'Text to draw', old?.content ?? '');
+    const text = await askText(translate('Text'), translate('Text to draw'), old?.content ?? '');
     if (text === null) return;
     this.use();
     if (old) old.content = text;
@@ -446,6 +448,7 @@ class Board {
 }
 
 export function VectorEditor({ costume, onChange }: EditorProps) {
+  const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const board = useRef<Board | null>(null);
@@ -508,34 +511,37 @@ export function VectorEditor({ costume, onChange }: EditorProps) {
     <>
       <div className="paint-bar">
         <UndoButtons {...keys} />
-        <ColorPick label="Fill" value={style.fill} onChange={(fill) => restyle({ fill })} />
-        {!brushy && <ColorPick label="Outline" value={style.stroke} onChange={(stroke) => restyle({ stroke })} />}
-        {!brushy && <SizeField label="Width" max={100} value={style.width} onChange={(width) => restyle({ width })} />}
-        {brushy && <SizeField label="Size" max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
+        <ColorPick label={t('Fill')} value={style.fill} onChange={(fill) => restyle({ fill })} />
+        {!brushy && <ColorPick label={t('Outline')} value={style.stroke} onChange={(stroke) => restyle({ stroke })} />}
+        {!brushy && <SizeField label={t('Width')} max={100} value={style.width} onChange={(width) => restyle({ width })} />}
+        {brushy && <SizeField label={t('Size')} max={100} value={style.brush} onChange={(brush) => setStyle({ brush: Math.max(1, brush) })} />}
         <span className="divider" />
-        <IconButton icon="copy" label="Copy" disabled={!chosen} onClick={keys.copy} />
-        <IconButton icon="paste" label="Paste" onClick={keys.paste} />
-        <IconButton icon="trash" label="Delete" onClick={keys.remove} />
-        <IconButton icon="group" label="Group" disabled={chosen < 2} onClick={() => b().group()} />
-        <IconButton icon="ungroup" label="Ungroup" disabled={!chosen} onClick={() => b().ungroup()} />
-        <IconButton icon="front" label="Bring to front" disabled={!chosen} onClick={() => b().arrange('front')} />
-        <IconButton icon="back" label="Send to back" disabled={!chosen} onClick={() => b().arrange('back')} />
-        <IconButton icon="flip" label="Flip left to right" onClick={() => b().flip(-1, 1)} />
-        <IconButton icon="flip" className="quarter" label="Flip top to bottom" onClick={() => b().flip(1, -1)} />
+        <IconButton icon="copy" label={t('Copy')} disabled={!chosen} onClick={keys.copy} />
+        <IconButton icon="paste" label={t('Paste')} onClick={keys.paste} />
+        <IconButton icon="trash" label={t('Delete')} onClick={keys.remove} />
+        <IconButton icon="group" label={t('Group')} disabled={chosen < 2} onClick={() => b().group()} />
+        <IconButton icon="ungroup" label={t('Ungroup')} disabled={!chosen} onClick={() => b().ungroup()} />
+        <IconButton icon="front" label={t('Bring to front')} disabled={!chosen} onClick={() => b().arrange('front')} />
+        <IconButton icon="back" label={t('Send to back')} disabled={!chosen} onClick={() => b().arrange('back')} />
+        <IconButton icon="flip" label={t('Flip left to right')} onClick={() => b().flip(-1, 1)} />
+        <IconButton icon="flip" className="quarter" label={t('Flip top to bottom')} onClick={() => b().flip(1, -1)} />
       </div>
       <div className="paint-body">
         <ToolColumn tools={TOOLS} tool={tool} onPick={pick} />
-        <div className="board" ref={wrap}><canvas ref={canvas} aria-label="Drawing area" /></div>
+        <div className="board" ref={wrap}><canvas ref={canvas} aria-label={t('Drawing area')} /></div>
       </div>
       <Zoom zoom={zoom} onChange={setZoom} />
     </>
   );
 }
 
-export const Zoom = ({ zoom, onChange }: { zoom: number; onChange: (z: number) => void }) => (
+export function Zoom({ zoom, onChange }: { zoom: number; onChange: (z: number) => void }) {
+  const { t } = useTranslation();
+  return (
   <div className="zoom">
-    <IconButton icon="zoomOut" label="Zoom out" disabled={zoom <= 0.5} onClick={() => onChange(zoom / 1.5)} />
+    <IconButton icon="zoomOut" label={t('Zoom out')} disabled={zoom <= 0.5} onClick={() => onChange(zoom / 1.5)} />
     <button type="button" onClick={() => onChange(1)}>{Math.round(zoom * 100)}%</button>
-    <IconButton icon="zoomIn" label="Zoom in" disabled={zoom >= 8} onClick={() => onChange(zoom * 1.5)} />
+    <IconButton icon="zoomIn" label={t('Zoom in')} disabled={zoom >= 8} onClick={() => onChange(zoom * 1.5)} />
   </div>
-);
+  );
+}

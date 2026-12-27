@@ -13,7 +13,7 @@ describe('.sb3 import', () => {
     expect(walker).toMatchObject({ name: 'Walker', x: 12, y: -8, size: 80, direction: 45, rotationStyle: 'left-right' });
     expect(walker.lists[0]).toMatchObject({ name: 'bag', value: ['a', 2] });
     expect(project.monitors[0]).toMatchObject({ op: 'data_variable', param: 'v1' });
-    expect(warnings).toEqual(['1 block could not be imported: music_playDrumForBeats.']);
+    expect(warnings).toEqual(['Blocks that could not be imported (1): music_playDrumForBeats.']);
     expect(printTarget(project, walker, 'js').code).toBe(`// free note
 
 whenFlagClicked(() => {

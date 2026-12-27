@@ -113,7 +113,7 @@ export class Renderer {
 
   private drawBubble(ctx: Ctx, a: Actor): void {
     const { text, think } = a.bubble!;
-    ctx.font = '500 14px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+    ctx.font = '500 14px "Inter Variable", system-ui, "Segoe UI", sans-serif';
     const lines: string[] = [];
     for (const para of text.slice(0, 330).split('\n')) {
       let line = '';

@@ -1,6 +1,6 @@
 // Drives the built app in a real browser. Needs `npm run build` first.
 // Each suite has its own browser profile, so they run side by side.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { sampleSb3 } from '../tests/sample-sb3.mjs';
@@ -291,6 +291,189 @@ try {
         await page.reload();
         await until(async () => (await field('x').inputValue()) === end, 'last position was not kept');
       });
+    }),
+    suite('settings', async ({ page, step, until, shot, view, text, type, field }) => {
+      const mod = 'ControlOrMeta';
+      const status = () => page.locator('.saved').innerText();
+      const writes = () => page.evaluate(() => window.projectWrites);
+      const settings = () => page.locator('.top-bar > .icon-button').click();
+      const close = () => page.locator('dialog header .icon-button').click();
+      const full = () => page.locator('.stage-pane.full').count();
+      const keyButton = (name) => page.getByRole('button', { name: `Change shortcut for "${name}"` });
+      await step('f, Escape and Space in full screen', async () => {
+        await page.keyboard.press('f');
+        await until(async () => await full(), 'f did not open full screen');
+        await page.keyboard.press('f');
+        await until(async () => !(await full()), 'f did not close full screen');
+        await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+        await page.keyboard.press('Space');
+        await page.getByRole('button', { name: 'Leave full screen' }).focus();
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(150);
+        expect(await full(), 'Space left full screen');
+        await page.keyboard.press('Escape');
+        await until(async () => !(await full()), 'Escape did not close full screen');
+      });
+      await step('typing an f in a text field stays text', async () => {
+        await page.getByLabel('Project name').fill('');
+        await page.getByLabel('Project name').press('f');
+        expect((await page.getByLabel('Project name').inputValue()) === 'f' && !(await full()), 'f was taken');
+        await page.getByLabel('Project name').press('Enter');
+      });
+      await step('Space moves the blocks view', async () => {
+        const block = page.locator('.blocklySvg > g .blocklyBlockCanvas').first();
+        const pane = await page.locator('.blocks-pane').boundingBox();
+        const [x, y] = [pane.x + 500, pane.y + 300];
+        const where = () => block.evaluate((e) => e.getAttribute('transform'));
+        await page.mouse.move(x, y);
+        const before = await where();
+        await page.keyboard.down('Space');
+        expect((await page.locator('.pan-layer').evaluate((e) => getComputedStyle(e).cursor)) === 'grab', 'no hand');
+        await page.mouse.down();
+        await page.mouse.move(x + 60, y + 40, { steps: 4 });
+        await page.mouse.up();
+        await page.keyboard.up('Space');
+        expect((await where()) !== before, 'view did not move');
+        expect(!(await page.locator('.pan-layer').count()), 'hand stayed');
+      });
+      await step('pinching zooms the blocks around the pointer', async () => {
+        const pane = await page.locator('.blocks-pane').boundingBox();
+        const canvas = page.locator('.blocklySvg > g .blocklyBlockCanvas').first();
+        const view = async () => (await canvas.getAttribute('transform')).match(/-?[\d.]+/g).map(Number);
+        const flyout = async () => (await page.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox()).width;
+        const width = await flyout();
+        await page.mouse.move(pane.x + 500, pane.y + 300);
+        const [x0, , s0] = await view();
+        await page.keyboard.down('Control');
+        for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -10);
+        await until(async () => (await view())[2] > s0 * 1.4, async () => `scale ${s0} → ${(await view())[2]}`);
+        const [x1, , s1] = await view();
+        expect(Math.abs((500 - x0) / s0 - (500 - x1) / s1) < 3, 'the point under the pointer moved');
+        await page.mouse.move(pane.x + 150, pane.y + 300);
+        await page.mouse.wheel(0, -20);
+        await page.waitForTimeout(100);
+        await page.keyboard.up('Control');
+        expect((await view())[2] === s1 && (await flyout()) === width, 'pinching over the palette did something');
+      });
+      await step('turns autosave off and saves with the shortcut', async () => {
+        await settings();
+        await shot('14-settings');
+        await page.getByLabel('Disable autosave').check();
+        await close();
+        await view('JavaScript');
+        const before = await writes();
+        await type('whenFlagClicked(() => {\n  move(7);\n});\n');
+        await until(async () => (await status()) === 'Not saved', status);
+        await page.waitForTimeout(900);
+        expect((await writes()) === before, 'saved by itself');
+        // Pressed right after typing, so the last letters must be included.
+        await type('whenFlagClicked(() => {\n  move(8);\n});\n');
+        await page.keyboard.press(`${mod}+s`);
+        await until(async () => (await status()) === 'Saved in this browser', status);
+        await page.reload();
+        await view('JavaScript');
+        await until(async () => (await text()).includes('move(8);'), text);
+      });
+      await step('downloads an .sb3 file that opens again', async () => {
+        const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(`${mod}+Shift+s`)]);
+        expect(file.suggestedFilename() === 'f.sb3', file.suggestedFilename());
+        const chooser = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: /Open a file/ }).click();
+        await (await chooser).setFiles({ name: 'back.sb3', mimeType: 'application/zip', buffer: readFileSync(await file.path()) });
+        await until(async () => (await page.getByLabel('Project name').inputValue()) === 'back', 'not opened');
+        await view('Blocks');
+        await view('JavaScript');
+        await until(async () => (await text()).includes('move(8);'), text);
+        await until(async () => (await status()) === 'Not saved', status);
+      });
+      await step('asks for a name and warns before a new project', async () => {
+        await page.keyboard.press(`${mod}+n`);
+        const dialog = page.getByRole('dialog');
+        await dialog.getByText('has changes that are not saved').waitFor();
+        await shot('15-new-project');
+        await dialog.getByLabel('Project name').fill('Second');
+        await dialog.getByRole('button', { name: 'Create' }).click();
+        await until(async () => (await page.getByLabel('Project name').inputValue()) === 'Second', 'no new project');
+        await page.getByRole('button', { name: 'File' }).click();
+        await page.getByRole('menuitem', { name: /My projects/ }).click();
+        await dialog.getByText('back').waitFor();
+        await close();
+      });
+      await step('records shortcuts, refuses doubles and loads the defaults', async () => {
+        await settings();
+        await page.getByRole('tab', { name: 'Shortcuts' }).click();
+        const button = keyButton('Full screen on / off');
+        await button.click();
+        await page.keyboard.press(`${mod}+s`);
+        await page.getByRole('alert').getByText('already used').waitFor();
+        await shot('16-shortcuts');
+        await page.keyboard.press('Escape');
+        expect(await page.getByRole('dialog').isVisible(), 'Escape closed the settings');
+        await button.click();
+        await page.keyboard.press('g');
+        await until(async () => (await button.innerText()) === 'G', () => button.innerText());
+        await close();
+        await page.keyboard.press('f');
+        expect(!(await full()), 'the old key still works');
+        await page.keyboard.press('g');
+        await until(async () => await full(), 'the new key does not work');
+        await page.keyboard.press('Escape');
+        await settings();
+        await page.getByRole('tab', { name: 'Shortcuts' }).click();
+        await page.getByRole('button', { name: 'Load default shortcuts' }).click();
+        await until(async () => (await button.innerText()) === 'F', () => button.innerText());
+        await page.getByRole('tab', { name: 'General' }).click();
+      });
+      await step('theme and language apply at once and survive a reload', async () => {
+        const selects = page.locator('dialog select');
+        await selects.nth(1).selectOption('dark');
+        await selects.nth(0).selectOption('de');
+        await page.getByRole('dialog').getByRole('heading', { name: 'Einstellungen' }).waitFor();
+        await shot('17-dark-settings');
+        await close();
+        await page.reload();
+        await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
+        expect((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'not dark');
+        await page.locator('.blocklyFlyout', { hasText: 'gehe' }).first().waitFor();
+        expect(await page.evaluate(() => document.fonts.check('600 11px "Inter Variable"', 'aя')), 'Inter is not loaded');
+      });
+      await step('blocks keep their place in Arabic', async () => {
+        await page.evaluate(() => localStorage.setItem('from-scratch-settings', JSON.stringify({ language: 'en' })));
+        await page.reload();
+        await view('JavaScript');
+        await type('// hello\nwhenFlagClicked(() => {\n  if (touching("edge")) {\n    say("Hi");\n  }\n});\n\nwhenKeyPressed("space", () => {\n  move(10);\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        const before = await text();
+        await settings();
+        await page.locator('dialog select').nth(0).selectOption('ar');
+        await close();
+        await page.locator('.segmented button').first().click();
+        await page.waitForTimeout(500);
+        // Move a script, so that the positions are read back from the right-to-left workspace.
+        const hat = await page.locator('.blocklySvg > g .blocklyBlockCanvas > .event_key').first().boundingBox();
+        await page.mouse.move(hat.x + hat.width - 10, hat.y + 24);
+        await page.mouse.down();
+        await page.mouse.move(hat.x + hat.width - 90, hat.y + 60, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(300);
+        await shot('18-arabic');
+        await page.locator('.blocklyToolboxCategory').nth(7).click();
+        await page.waitForTimeout(500);
+        await shot('19-arabic-variables');
+        const tick = await page.locator('.fsTick').first().boundingBox();
+        const palette = await page.locator('.blocklyFlyout').first().boundingBox();
+        expect(tick.x + tick.width <= palette.x + palette.width, 'tick box is cut off');
+        await page.locator('.segmented button').nth(1).click();
+        await until(async () => (await text()) === before, text);
+        await page.locator('.segmented button').first().click();
+      });
+      await step('forgets the last project when told to', async () => {
+        await page.evaluate(() => localStorage.setItem('from-scratch-settings', JSON.stringify({ language: 'en', remember: false })));
+        await page.reload();
+        await until(async () => (await page.getByLabel('Project name').inputValue()) === 'Untitled', 'old project came back');
+      });
+
     }),
     suite('storage', async ({ page, step, until, shot, view, text, type, goOffline }) => {
   await step('opens an .sb3 file', async () => {
