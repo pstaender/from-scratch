@@ -16,6 +16,7 @@ describe('settings', () => {
       autosave: true,
       remember: true,
       keep: 10,
+      smooth: false,
       shortcuts: DEFAULT_SHORTCUTS,
     });
   });

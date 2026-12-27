@@ -120,6 +120,8 @@
     "Auto": "تلقائي",
     "Light": "فاتح",
     "Dark": "داكن",
+    "Smooth enlarged images": "تنعيم الصور المكبّرة",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "تبدو الصور المعروضة بأكبر من حجمها أكثر نعومة. وإلا تبقى بكسلاتها حادة.",
     "Disable autosave": "تعطيل الحفظ التلقائي",
     "Changes are kept only when you save them yourself.": "لا تُحفظ التغييرات إلا إذا حفظتها بنفسك.",
     "Remember last opened project": "تذكّر آخر مشروع مفتوح",

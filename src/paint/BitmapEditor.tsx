@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { useTranslation } from 'react-i18next';
 import { t as translate, type Text } from '../i18n';
 import { STAGE_H, STAGE_W } from '../model/types';
+import { useSettings } from '../store/settings';
 import { onSettle } from '../store/store';
 import { askText } from '../ui/dialogs';
 import { IconButton, type IconName } from '../ui/Icon';
+import { staysSharp } from '../vm/images';
 import { parseColor } from '../vm/values';
 import {
   BITMAP_SCALE,
@@ -129,14 +131,15 @@ interface Rest {
 function lay(ctx: CanvasRenderingContext2D, img: HTMLImageElement, c: Picture, f: Frame): Rest | null {
   const { W, H, s, mx, my } = f;
   const [x, y, w, h] = [mx - c.cx * s, my - c.cy * s, c.width * s, c.height * s];
+  const smooth = !staysSharp(c, w / img.naturalWidth, useSettings.getState().smooth);
   ctx.clearRect(0, 0, W, H);
-  ctx.imageSmoothingEnabled = !c.pixel;
+  ctx.imageSmoothingEnabled = smooth;
   ctx.drawImage(img, x, y, w, h);
   if (f !== STAGE || (x > -1 && y > -1 && x + w < W + 1 && y + h < H + 1)) return null;
   const [x0, y0] = [Math.min(0, Math.round(x)), Math.min(0, Math.round(y))];
   const [x1, y1] = [Math.max(W, Math.round(x + w)), Math.max(H, Math.round(y + h))];
   const all = sheet(x1 - x0, y1 - y0);
-  all.imageSmoothingEnabled = !c.pixel;
+  all.imageSmoothingEnabled = smooth;
   all.drawImage(img, x - x0, y - y0, w, h);
   return { canvas: all.canvas, cx: W / 2 - x0, cy: H / 2 - y0 };
 }

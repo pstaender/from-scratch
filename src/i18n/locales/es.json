@@ -120,6 +120,8 @@
     "Auto": "Automático",
     "Light": "Claro",
     "Dark": "Oscuro",
+    "Smooth enlarged images": "Suavizar imágenes ampliadas",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "Las imágenes mostradas a mayor tamaño se ven más suaves. Si no, sus píxeles se mantienen nítidos.",
     "Disable autosave": "Desactivar el guardado automático",
     "Changes are kept only when you save them yourself.": "Los cambios solo se conservan si guardas tú.",
     "Remember last opened project": "Recordar el último proyecto abierto",

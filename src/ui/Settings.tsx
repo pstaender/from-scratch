@@ -74,6 +74,12 @@ function General() {
         </select>
       </label>
       <Check
+        label={t('Smooth enlarged images')}
+        hint={t('Pictures larger than they are look softer. Otherwise their pixels stay sharp.')}
+        checked={s.smooth}
+        onChange={(smooth) => changeSettings({ smooth })}
+      />
+      <Check
         label={t('Disable autosave')}
         hint={t('Changes are kept only when you save them yourself.')}
         checked={!s.autosave}

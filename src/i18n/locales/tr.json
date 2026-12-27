@@ -120,6 +120,8 @@
     "Auto": "Otomatik",
     "Light": "Açık",
     "Dark": "Koyu",
+    "Smooth enlarged images": "Büyütülen resimleri yumuşat",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "Gerçek boyutundan büyük gösterilen resimler daha yumuşak görünür. Aksi halde pikselleri keskin kalır.",
     "Disable autosave": "Otomatik kaydetmeyi kapat",
     "Changes are kept only when you save them yourself.": "Değişiklikler yalnızca siz kaydederseniz korunur.",
     "Remember last opened project": "Son açılan projeyi hatırla",

@@ -20,3 +20,10 @@ export function costumeImage(c: Costume, onReady?: () => void): HTMLImageElement
   if (onReady) img.addEventListener('load', onReady, { once: true });
   return null;
 }
+
+/**
+ * Whether the pixels of a picture stay sharp squares when it is drawn `times` as large as it is. Pixel art always
+ * does, other pictures when they are enlarged, unless the settings want them `smooth`. Drawings have no pixels.
+ */
+export const staysSharp = (c: Pick<Costume, 'format' | 'pixel'>, times: number, smooth: boolean): boolean =>
+  !!c.pixel || (!smooth && c.format !== 'svg' && times > 1.01);

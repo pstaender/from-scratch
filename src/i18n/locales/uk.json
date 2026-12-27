@@ -120,6 +120,8 @@
     "Auto": "Автоматично",
     "Light": "Світла",
     "Dark": "Темна",
+    "Smooth enlarged images": "Згладжувати збільшені зображення",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "Збільшені зображення мають м’якший вигляд. Інакше їхні пікселі залишаються чіткими.",
     "Disable autosave": "Вимкнути автозбереження",
     "Changes are kept only when you save them yourself.": "Зміни зберігаються, лише коли ви зберігаєте їх самі.",
     "Remember last opened project": "Запам'ятовувати останній відкритий проєкт",

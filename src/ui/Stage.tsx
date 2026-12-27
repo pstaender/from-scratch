@@ -4,6 +4,7 @@ import { dataName, tb } from '../i18n';
 import { CATEGORIES } from '../blocks/palette';
 import { SPEC_BY_OP } from '../blocks/spec';
 import { STAGE_H, STAGE_W, type Monitor, type Scalar } from '../model/types';
+import { useSettings } from '../store/settings';
 import { set, setMonitor, setVariable, toggleFullScreen, updateMonitor, useApp, vm } from '../store/store';
 import type { Actor } from '../vm/actor';
 import { toNum } from '../vm/values';
@@ -30,7 +31,11 @@ export function StagePane() {
   const [scale, setScale] = useState(1);
 
   useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setScale(e!.contentRect.width / STAGE_W));
+    const watch = new ResizeObserver(([e]) => {
+      const { width } = e!.contentRect;
+      setScale(width / STAGE_W);
+      vm.renderer.resize(width * devicePixelRatio);
+    });
     watch.observe(box.current!);
     return () => watch.disconnect();
   }, []);
@@ -152,6 +157,11 @@ function StageCanvas() {
     vm.renderer.attach(ref.current);
     return () => vm.renderer.attach(null);
   }, []);
+  const smooth = useSettings((s) => s.smooth);
+  useEffect(() => {
+    vm.renderer.smooth = smooth;
+    vm.redraw();
+  }, [smooth]);
 
   useEffect(() => {
     const move = (e: PointerEvent) => {

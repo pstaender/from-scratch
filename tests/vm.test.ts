@@ -330,6 +330,16 @@ describe('edits show at once', () => {
     expect(vm.actors[1]).toMatchObject(was);
     step(1);
   });
+  it('a deleted block takes all its runs with it', () => {
+    const { vm, sprite, step } = run(flag('move(10)\nturn_right(30)'));
+    vm.startScript(sprite.def.id, sprite.def.scripts[0]!.blocks);
+    step(3);
+    expect(sprite.direction).toBe(150);
+    const now = vm.snapshot();
+    const scripts = now.targets[1]!.scripts.map((s) => ({ ...s, blocks: s.blocks.slice(0, 2) }));
+    vm.sync({ ...now, targets: [now.targets[0]!, { ...now.targets[1]!, scripts }] });
+    expect(sprite.direction).toBe(90);
+  });
   it('and undo brings back what a deleted block did', () => {
     const { vm, sprite } = run(flag('set_x(10)\nhide()'));
     const before = vm.snapshot();

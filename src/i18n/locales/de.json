@@ -120,6 +120,8 @@
     "Auto": "Automatisch",
     "Light": "Hell",
     "Dark": "Dunkel",
+    "Smooth enlarged images": "Vergrößerte Bilder glätten",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "Bilder, die größer gezeigt werden als sie sind, wirken weicher. Sonst bleiben ihre Pixel scharf.",
     "Disable autosave": "Automatisches Speichern ausschalten",
     "Changes are kept only when you save them yourself.": "Änderungen bleiben nur erhalten, wenn du selbst speicherst.",
     "Remember last opened project": "Zuletzt geöffnetes Projekt merken",

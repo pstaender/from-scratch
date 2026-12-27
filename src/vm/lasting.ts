@@ -49,7 +49,7 @@ export interface Change {
 /** What blocks did to one slot, each block once, in the order of their last run. */
 export interface Chain {
   changes: Change[];
-  /** The value before any of them ran, also before the earlier passes of a loop. */
+  /** The value before any of them ran for the first time, in whichever run: selecting a block starts its script too. */
   base: unknown;
   /** All blocks are gone and the slot is back at `base`; this is what it was without their last pass. */
   empty: { value: unknown } | null;
@@ -172,11 +172,7 @@ export function end(m: Mark): void {
     if (changes.length && !Object.is(changes.at(-1)!.after, c.before)) changes.length = 0;
     if (!changes.length) chain.base = c.before;
     // In a loop only the last pass counts. This also keeps the chain short.
-    const earlier = changes.findIndex((x) => x.mark.block.id === m.block.id);
-    const another = earlier >= 0 && changes[earlier]!.mark.thread !== m.thread;
-    changes.splice(0, earlier + 1);
-    // Started once more: this run begins with what the one before has left.
-    if (another) chain.base = changes[0]?.before ?? c.before;
+    changes.splice(0, changes.findIndex((x) => x.mark.block.id === m.block.id) + 1);
     changes.push(c);
     chain.empty = null;
   }
@@ -285,6 +281,9 @@ function again(m: Mark): boolean {
   if (!now) {
     for (const { c, later } of old)
       if (later) {
+        const { changes, base } = chainOf(c.slot);
+        // Without the block that sets a value, there is nothing left of the runs before.
+        if (changes[0] === c && !ADDING.has(m.block.op)) c.before = base;
         c.after = c.before;
         follow(vm, c.slot, later, c.before);
       }

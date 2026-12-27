@@ -120,6 +120,8 @@
     "Auto": "Auto",
     "Light": "Light",
     "Dark": "Dark",
+    "Smooth enlarged images": "Smooth enlarged images",
+    "Pictures larger than they are look softer. Otherwise their pixels stay sharp.": "Pictures larger than they are look softer. Otherwise their pixels stay sharp.",
     "Disable autosave": "Disable autosave",
     "Changes are kept only when you save them yourself.": "Changes are kept only when you save them yourself.",
     "Remember last opened project": "Remember last opened project",

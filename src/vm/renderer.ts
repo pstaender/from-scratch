@@ -1,11 +1,11 @@
 import { STAGE_H, STAGE_W, type Costume } from '../model/types';
 import type { Actor, EffectName, ShownText } from './actor';
 import { cssFont } from './fonts';
-import { costumeImage } from './images';
+import { costumeImage, staysSharp } from './images';
 import { clamp, hsvToRgb, rgbToHsv, type Rgb } from './values';
 
 type Ctx = CanvasRenderingContext2D;
-/** Drawing resolution relative to stage units. */
+/** Drawing resolution relative to stage units, for the pen and at least for the stage. */
 const SCALE = 2;
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, Ctx] => {
@@ -52,14 +52,26 @@ export class Renderer {
   private readonly padB = canvas(STAGE_W, STAGE_H);
   private readonly effectCache = new WeakMap<Actor, { key: string; image: HTMLCanvasElement }>();
   private view: Ctx | null = null;
+  /** Pixels per stage unit on the screen, more than `SCALE` in full screen. */
+  private scale = SCALE;
+  /** Blur the pixels of enlarged pictures. Set by the app from the settings. */
+  smooth = false;
   dirty = true;
 
   attach(c: HTMLCanvasElement | null): void {
-    if (c) {
-      c.width = STAGE_W * SCALE;
-      c.height = STAGE_H * SCALE;
-      this.view = c.getContext('2d');
-    } else this.view = null;
+    this.view = c?.getContext('2d') ?? null;
+    this.resize(0);
+  }
+  /** Draws as many pixels as the stage has on the screen, so that the browser has nothing to enlarge. */
+  resize(width: number): void {
+    if (!this.view) return;
+    const { canvas: c } = this.view;
+    const w = Math.round(clamp(width, STAGE_W * SCALE, STAGE_W * 6));
+    if (c.width !== w) {
+      c.width = w;
+      c.height = Math.round((w * STAGE_H) / STAGE_W);
+    }
+    this.scale = w / STAGE_W;
     this.dirty = true;
   }
 
@@ -72,10 +84,10 @@ export class Renderer {
     if (!img) return null;
     const { ghost: _ghost, ...pixel } = a.effects;
     if (plain || Object.values(pixel).every((v) => !v)) return img;
-    const key = `${costume.id}:${costume.data.length}:${JSON.stringify(pixel)}`;
+    const key = `${costume.id}:${costume.data.length}:${JSON.stringify(pixel)}:${this.smooth}`;
     const hit = this.effectCache.get(a);
     if (hit?.key === key) return hit.image;
-    const image = applyEffects(img, costume, a.effects);
+    const image = applyEffects(img, costume, a.effects, this.smooth);
     this.effectCache.set(a, { key, image });
     return image;
   }
@@ -85,6 +97,8 @@ export class Renderer {
     const costume = a.currentCostume;
     const img = this.image(a, plain);
     if (!costume || !img || !costume.width || !costume.height) return;
+    const wide = costumeImage(costume)?.naturalWidth ?? 0;
+    const shown = costume.width * (a.def.isStage ? 1 : a.size / 100) * ctx.getTransform().a;
     ctx.save();
     ctx.translate(STAGE_W / 2 + a.x, STAGE_H / 2 - a.y);
     if (!a.def.isStage) {
@@ -93,7 +107,7 @@ export class Renderer {
       ctx.scale((flip * a.size) / 100, a.size / 100);
     }
     if (!plain) ctx.globalAlpha = clamp(1 - a.effects.ghost / 100, 0, 1);
-    ctx.imageSmoothingEnabled = !costume.pixel;
+    ctx.imageSmoothingEnabled = !staysSharp(costume, shown / wide, this.smooth);
     // Very fine pictures would flicker and look jagged when they are scaled down in one simple step.
     if (!plain && img instanceof HTMLImageElement && img.naturalWidth > costume.width * 4)
       ctx.imageSmoothingQuality = 'high';
@@ -129,7 +143,7 @@ export class Renderer {
   draw(actors: readonly Actor[]): void {
     const ctx = this.view;
     if (!ctx) return;
-    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     this.scene(ctx, actors);
     // Also for hidden sprites, so a sprite can be nothing but its text.
     for (const a of actors) if (a.text) this.drawText(ctx, a.text);
@@ -174,8 +188,8 @@ export class Renderer {
     } else if (effect === 'drop shadow') {
       // Shadows are measured in canvas pixels.
       ctx.shadowColor = '#00000080';
-      ctx.shadowBlur = size * 0.1 * SCALE;
-      ctx.shadowOffsetX = ctx.shadowOffsetY = Math.max(1, size * 0.06) * SCALE;
+      ctx.shadowBlur = size * 0.1 * this.scale;
+      ctx.shadowOffsetX = ctx.shadowOffsetY = Math.max(1, size * 0.06) * this.scale;
       paint(false);
       ctx.shadowColor = 'transparent';
     }
@@ -311,17 +325,19 @@ export class Renderer {
 
 /** Per-pixel graphic effects. Runs only when an effect changes; the result is cached by the caller. */
 function applyEffects(
-  img: CanvasImageSource,
-  { width: w, height: h, pixel: isPixelArt }: Costume,
+  img: HTMLImageElement,
+  costume: Costume,
   fx: Record<EffectName, number>,
+  smooth: boolean,
 ): HTMLCanvasElement {
+  const { width: w, height: h } = costume;
   // Backdrops can be far larger than the stage.
   const scale = Math.min(1.5, 1620 / Math.max(w, h));
   const width = Math.max(1, Math.round(w * scale));
   const height = Math.max(1, Math.round(h * scale));
   const [, srcCtx] = canvas(width, height);
   const [out, outCtx] = canvas(width, height);
-  srcCtx.imageSmoothingEnabled = !isPixelArt;
+  srcCtx.imageSmoothingEnabled = !staysSharp(costume, width / img.naturalWidth, smooth);
   srcCtx.drawImage(img, 0, 0, width, height);
   const src = srcCtx.getImageData(0, 0, width, height).data;
   const dst = outCtx.createImageData(width, height);

@@ -5,7 +5,8 @@ import { writeSb3 } from '../store/sb3-write';
 import { audioContext } from '../vm/audio';
 import type { Picture } from '../paint/shared';
 import { filling, sizesOf } from '../paint/placing';
-import { costumeUrl } from '../vm/images';
+import { costumeUrl, staysSharp } from '../vm/images';
+import { useSettings } from '../store/settings';
 import { encodeWav } from '../sound/wav';
 
 export const pickFiles = (accept: string, multiple = false): Promise<File[]> =>
@@ -101,7 +102,7 @@ export async function redraw(c: Picture, width: number, height: number, part: Pi
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  ctx.imageSmoothingEnabled = !c.pixel;
+  ctx.imageSmoothingEnabled = !staysSharp(c, w / img.naturalWidth, useSettings.getState().smooth);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, (part.cx - c.cx) * across, (part.cy - c.cy) * down, w, h);
   return {

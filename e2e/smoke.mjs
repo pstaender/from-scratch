@@ -1101,17 +1101,20 @@ try {
         const now = async () => `${await field('x').inputValue()} ${await field('Direction').inputValue()}`;
         await until(async () => (await now()) === '45 120', now);
         const undo = () => page.getByRole('button', { name: 'Undo', exact: true }).click();
+        // Selecting a block runs its script once more. Undo goes back to right before the block was deleted.
         await pick('turn');
+        await until(async () => (await now()) === '45 150', now);
         await page.keyboard.press('Delete');
         await until(async () => (await now()) === '45 90', now);
         await undo();
-        await until(async () => (await now()) === '45 120', now);
+        await until(async () => (await now()) === '45 150', now);
         await page.waitForTimeout(400);
         await pick('set x');
+        await until(async () => (await now()) === '45 180', now);
         await page.keyboard.press('Delete');
-        await until(async () => (await now()) === '5 120', now);
+        await until(async () => (await now()) === '5 180', now);
         await undo();
-        await until(async () => (await now()) === '45 120', now);
+        await until(async () => (await now()) === '45 180', now);
         await page.waitForTimeout(400);
         // Dragged out of the script it no longer counts either.
         const b = await blocks('turn').last().boundingBox();
@@ -1591,11 +1594,12 @@ try {
         await until(async () => (await text()).includes('move(50)'), text);
         await page.getByRole('button', { name: 'Green flag' }).click();
         await until(async () => (await field('x').inputValue()) === '50', () => field('x').inputValue());
-        // The program moved the sprite; undo takes back the code only.
+        // With the block goes what it did, and both come back.
         await undo.click();
         await until(async () => !(await text()).includes('move'), text);
-        expect((await field('x').inputValue()) === '50', await field('x').inputValue());
+        await until(async () => (await field('x').inputValue()) === '0', () => field('x').inputValue());
         await redo.click();
+        await until(async () => (await field('x').inputValue()) === '50', () => field('x').inputValue());
       });
       await step('blocks: deleting with the keyboard, undo with the shortcut', async () => {
         await view('Blocks');
@@ -1694,6 +1698,50 @@ try {
         await page.getByRole('menuitem', { name: 'New project…' }).click();
         await page.locator('dialog .primary').click();
         await until(() => undo.isDisabled(), 'history of the old project');
+      });
+    }),
+    suite('enlarging', async ({ page, step, until, shot }) => {
+      // Shades of red in the middle row: black meets red in the picture and white outside. Blurring adds more.
+      const colors = () => page.locator('.stage canvas').first().evaluate((c) => {
+        const y = c.height / 2;
+        const row = c.getContext('2d').getImageData(0, y, c.width, 1).data;
+        return new Set(Array.from({ length: c.width }, (_, x) => row[x * 4])).size;
+      });
+      await step('pixels of enlarged pictures stay sharp', async () => {
+        const png = await page.evaluate(() => {
+          const c = document.createElement('canvas');
+          c.width = c.height = 200;
+          const ctx = c.getContext('2d');
+          // Many colours, so that it is no pixel art.
+          for (let x = 0; x < 200; x++) for (let y = 0; y < 200; y++) {
+            ctx.fillStyle = x < 100 ? '#000' : `rgb(255 ${x} ${y})`;
+            ctx.fillRect(x, y, 1, 1);
+          }
+          return c.toDataURL().split(',')[1];
+        });
+        const chooser = page.waitForEvent('filechooser');
+        await page.locator('.sprites .add-menu').hover();
+        await page.getByRole('button', { name: 'Upload a sprite picture' }).click();
+        await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+        await page.locator('.sprite-list .tile', { hasText: 'photo' }).waitFor();
+        const size = page.locator('.sprite-info').getByLabel('Size', { exact: true });
+        await size.fill('300');
+        await size.press('Enter');
+        await until(async () => (await colors()) === 2, async () => `${await colors()} shades of red`);
+        await shot('80-enlarged-sharp');
+      });
+      await step('in full screen the stage has as many pixels as the screen', async () => {
+        await page.getByRole('button', { name: 'Full screen' }).click();
+        await until(() => page.locator('.stage canvas').first().evaluate((c) => c.width > 960 && Math.abs(c.width - c.getBoundingClientRect().width * devicePixelRatio) < 2), 'enlarged by the browser');
+        await until(async () => (await colors()) <= 3, async () => `${await colors()} shades of red`);
+        await page.getByRole('button', { name: 'Leave full screen' }).click();
+        await until(() => page.locator('.stage canvas').first().evaluate((c) => c.width === 960), 'did not go back');
+      });
+      await step('unless the settings want them smooth', async () => {
+        await page.getByRole('button', { name: 'Settings' }).click();
+        await page.getByLabel('Smooth enlarged images').check();
+        await until(async () => (await colors()) > 3, async () => `${await colors()} shades of red`);
+        await shot('81-setting-smooth');
       });
     }),
     suite('settings', async ({ page, step, until, shot, view, text, type, field }) => {
