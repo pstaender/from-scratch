@@ -62,7 +62,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource.
 - TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
-- The UI is neutral grey with one accent colour (`--accent`); only blocks and the green flag are colourful.
+- The UI is neutral grey with the logo's blue for the top bar (`--bar`) and its orange as the accent (`--accent`); otherwise only blocks and the green flag are colourful.
 - The code is MIT. `logo/` holds the project's logo; the top bar shows `logo/logo-text.svg`.
 - Our own artwork and sounds are original. Everything from Scratch stays unchanged in `public/scratch/` under CC BY-SA 2.0 (`LICENSE.txt` there); do not use Scratch's logo or characters for the app itself. The green flag and stop icons are from an old BSD-licensed scratch-gui; its current version is AGPL, so copy nothing from there.
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.

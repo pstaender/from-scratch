@@ -1,12 +1,13 @@
 :root {
   --ink: #2b2d30;
   --ink-soft: #66696d;
-  --bar: #4a4d51;
+  /* Blue and orange from the logo. */
+  --bar: #029ae5;
   --paper: #f2f2f2;
   --card: #ffffff;
   --line: #dcdcdc;
-  --accent: #ff7a59;
-  --accent-deep: #c8432a;
+  --accent: #fa9907;
+  --accent-deep: #a35a00;
   /* Text on the accent colour. */
   --on-accent: #ffffff;
   /* Pressed buttons and other strong marks. */
@@ -15,7 +16,7 @@
   --hover: #00000012;
   --veil: #fafafad9;
   --float: #ffffffe6;
-  --bad: #fff1ec;
+  --bad: #fff3e0;
   --wave: #f7f7f7;
   --radius: 8px;
   /* Inter has no Arabic letters; those come from the system. */
@@ -30,18 +31,17 @@
   color-scheme: dark;
   --ink: #e4e6e8;
   --ink-soft: #a3a7ac;
-  --bar: #2d2f33;
   --paper: #1f2123;
   --card: #2d2f33;
   --line: #44474c;
-  --accent-deep: #ff9b80;
+  --accent-deep: #ffb84d;
   --on-accent: #000000;
   --strong: #676b72;
   --strong-hover: #7b8087;
   --hover: #ffffff17;
   --veil: #26282be6;
   --float: #2d2f33e6;
-  --bad: #40292a;
+  --bad: #403018;
   --wave: #26282b;
 }
 *,
@@ -194,20 +194,18 @@ button {
   }
   & .field input {
     width: 220px;
-    background: #ffffff1a;
-    border-color: #ffffff33;
+    background: #ffffff26;
+    border-color: #ffffff66;
     color: #fff;
   }
   & .icon-button:hover {
-    background: #ffffff1f;
+    background: #ffffff33;
   }
   & .saved {
     margin-inline-start: auto;
-    opacity: 0.8;
     font-size: 13px;
     &.error {
-      color: #ffd1c4;
-      opacity: 1;
+      font-weight: 700;
     }
   }
 }
@@ -221,7 +219,7 @@ button {
     border-radius: 6px;
     &:hover,
     &[aria-expanded='true'] {
-      background: #ffffff1f;
+      background: #ffffff33;
     }
   }
   & ul {
@@ -333,7 +331,7 @@ main {
   border-radius: 6px;
   color: var(--ink-soft);
   &[aria-pressed='true'] {
-    background: #ff7a5926;
+    background: #fa990726;
     color: var(--accent-deep);
   }
 }
@@ -486,7 +484,7 @@ main {
     font-family: 'Fira Code Variable', Menlo, Consolas, monospace;
   }
   & .cm-block {
-    background: #ff7a5922;
+    background: #fa990722;
   }
   & .cm-focused {
     outline: none;
@@ -1065,7 +1063,7 @@ main {
   & .selection {
     position: absolute;
     inset-block: 0;
-    background: #ff7a5933;
+    background: #fa990733;
     border-inline: 2px solid var(--accent);
   }
   & .playhead {
