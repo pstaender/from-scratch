@@ -56,7 +56,9 @@ export const RUN: Record<Action, () => void> = {
 /** Whether somebody is moving through the editor with the keyboard, where Enter presses what has the focus. */
 let byKeyboard = false;
 const enterBelongsTo = (el: EventTarget | null): boolean => {
-  if (!(el instanceof Element) || useApp.getState().stageSize === 'full') return false;
+  // In full screen it is a key of the game, like all the others.
+  if (useApp.getState().stageSize === 'full') return true;
+  if (!(el instanceof Element)) return false;
   // Open menus always take it. After a mouse click the focus stays behind on a button or block; that does not count.
   if (el.closest('[role="menu"], .blocklyDropDownDiv, .blocklyWidgetDiv')) return true;
   return byKeyboard && el !== document.body;

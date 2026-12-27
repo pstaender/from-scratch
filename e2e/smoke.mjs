@@ -644,6 +644,26 @@ try {
         expect(!(await running()), 'started instead of pressing the tab');
         await page.getByRole('tab', { name: 'Code' }).click();
       });
+      await step('in full screen Enter belongs to the game', async () => {
+        const running = () => page.locator('.halt.active').count();
+        const x = () => page.locator('.field', { hasText: /^x/ }).locator('input').inputValue();
+        await view('JavaScript');
+        await type('whenKeyPressed("enter", () => {\n  setX(42);\n});\n\nwhenFlagClicked(() => {\n  setX(0);\n  while (true) {\n    turnRight(1);\n  }\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        await page.getByRole('button', { name: 'Full screen', exact: true }).click();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        expect(!(await running()), 'Enter started the project');
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        await until(async () => await running(), 'the flag did not start it');
+        await page.waitForTimeout(150);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(300);
+        expect(await running(), 'Enter stopped the project');
+        await page.keyboard.press('Escape');
+        await until(async () => (await x()) === '42', async () => `the game did not get the key, x is ${await x()}`);
+        await page.getByRole('button', { name: 'Stop all' }).click();
+      });
       await step('Tab indents in the code editor', async () => {
         await view('Python');
         await type('');
