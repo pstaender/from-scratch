@@ -46,7 +46,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Names with spaces map to identifiers through `code/names.ts`; the variable id is what counts, not the name.
 - Code with errors never touches the blocks. The store's `brokenCode` flag guards navigation.
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
-- No autosave while a program runs: `scheduleSave` waits for the VM to stop, then saves once. Leaving the page still saves. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
+- Only edits are autosaved, never what a program changed (`commit(…, byProgram)`): neither while it runs, nor when it stops or the page closes. Edits made while it runs are saved once it stops. Saving by hand, and the next edit, store the whole project as it is then. With autosave turned off in the settings only `saveNow` writes, and `unsaved()` guards against losing changes.
 - Editors that hold back changes for a moment register with `onSettle`, so saving and exporting include them.
 - Keys, dropdown values and names in the tree are always English; only what is shown goes through `t` / `tb`. The English text is the translation key. Compiler messages are English only.
 - In Arabic Blockly runs right to left. The x of a script counts in reading direction (`toWorkspace` / `fromWorkspace`), so stored projects do not depend on the language.

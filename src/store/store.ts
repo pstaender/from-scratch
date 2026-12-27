@@ -32,7 +32,7 @@ interface AppState {
   /** Blocks and code side by side. */
   split: boolean;
   stageSize: StageSize;
-  /** `quiet`: nothing to report, such as while a program runs. `unsaved`: autosave is off. */
+  /** `quiet`: nothing to report, such as while or after a program runs. `unsaved`: autosave is off. */
   saved: 'saved' | 'saving' | 'quiet' | 'unsaved' | 'error';
   /** Unfinished code that does not compile yet, so leaving would lose it. */
   brokenCode: boolean;
@@ -67,7 +67,7 @@ export const useTarget = (): Target => useApp(currentTarget);
 // ---- saving ----
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
-/** The project has changes that are not in storage yet. */
+/** There are edits that are not in storage yet. What a program changes while it runs does not count. */
 let dirty = false;
 let lastSave = 0;
 const autosave = (): boolean => useSettings.getState().autosave;
@@ -92,28 +92,33 @@ async function flush(): Promise<boolean> {
     return false;
   }
 }
-/** Saves shortly after the last change, but never while a program is running or autosave is off. */
+/** Saves shortly after the last edit, but never while a program is running or autosave is off. */
 function scheduleSave(): void {
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  if (!autosave() || vm.running) {
+  if (!dirty || !autosave() || vm.running) {
     // While running, leave "Saved" up for a moment after saving by hand.
-    if (!vm.running || Date.now() - lastSave > 1500) set({ saved: autosave() ? 'quiet' : 'unsaved' });
+    if (!vm.running || Date.now() - lastSave > 1500) set({ saved: dirty && !autosave() ? 'unsaved' : 'quiet' });
     return;
   }
   set({ saved: 'saving' });
   saveTimer = setTimeout(() => void flush(), 600);
 }
+let wasRunning = false;
 function onThreads(): void {
-  // Edits made just before the start are stored once, up front.
+  if (vm.running === wasRunning) return;
+  wasRunning = vm.running;
+  // At the start this picks up a sprite dragged a moment ago, at the end the last steps of the program.
+  pullLive(!vm.running);
   if (vm.running) {
-    if (saveTimer !== undefined) void flush();
-  } else if (dirty) scheduleSave();
+    // Edits made just before the start are stored once, up front.
+    if (dirty && autosave()) void flush();
+  } else if (dirty) scheduleSave(); // Edits made while it was running.
 }
-function commit(project: Project): void {
+function commit(project: Project, byProgram = false): void {
   const next = { ...project, updatedAt: Date.now() };
   vm.sync(next);
-  dirty = true;
+  if (!byProgram) dirty = true;
   set({ project: next });
   scheduleSave();
 }
@@ -140,9 +145,9 @@ export async function saveNow(): Promise<void> {
 }
 
 /** Copies positions, variables and so on from the running project into the saved one. */
-function pullLive(): void {
+function pullLive(byProgram = vm.running): void {
   const live = vm.snapshot();
-  if (live !== get().project) commit(live);
+  if (live !== get().project) commit(live, byProgram);
 }
 
 export async function boot(): Promise<void> {
@@ -156,11 +161,11 @@ export async function boot(): Promise<void> {
   }
   show(project ?? initial, project ? 'saved' : autosave() ? 'quiet' : 'unsaved');
   set({ ready: true });
-  vm.onMonitor = (op, param, actor, visible) => setMonitor(op, param, actor.def.id, visible);
+  vm.onMonitor = (op, param, actor, visible) => setMonitor(op, param, actor.def.id, visible, true);
   vm.start();
-  setInterval(pullLive, 250);
+  setInterval(() => pullLive(), 250);
   vm.on('threads', onThreads);
-  // Leaving the page is the one time a running project is stored.
+  // Leaving the page is the one time a running project is stored, and only when it has been edited.
   const leave = () => dirty && autosave() && void flush();
   addEventListener('pagehide', leave);
   document.addEventListener('visibilitychange', () => document.hidden && leave());
@@ -220,7 +225,8 @@ export function toggleFullScreen(): void {
 
 // ---- edits ----
 
-export const update = (patch: Partial<Project>): void => commit({ ...get().project, ...patch });
+export const update = (patch: Partial<Project>, byProgram = false): void =>
+  commit({ ...get().project, ...patch }, byProgram);
 
 export function updateTarget(id: string, patch: Partial<Target> | ((t: Target) => Partial<Target>)): void {
   // Take running values first, so an edit never rolls them back.
@@ -453,23 +459,26 @@ export function findMonitor(project: Project, op: string, param: string, targetI
       (isData(op) || SPEC_BY_OP.get(op)?.only !== 'sprite' || m.targetId === targetId),
   );
 }
-export function setMonitor(op: string, param: string, targetId: string, visible: boolean): void {
+export function setMonitor(op: string, param: string, targetId: string, visible: boolean, byProgram = false): void {
   const { project } = get();
   const found = findMonitor(project, op, param, targetId);
   if (!!found === visible) return;
-  if (found) return update({ monitors: project.monitors.filter((m) => m !== found) });
+  if (found) return update({ monitors: project.monitors.filter((m) => m !== found) }, byProgram);
   const owner = isData(op)
     ? (project.targets.find((t) => [...t.variables, ...t.lists].some((v) => v.id === param))?.id ?? targetId)
     : targetId;
   // First free spot down the left side.
   let y = 5;
   while (project.monitors.some((m) => m.x < 80 && Math.abs(m.y - y) < 24)) y += 27;
-  update({
-    monitors: [
-      ...project.monitors,
-      { id: uid(), op, param, targetId: owner, mode: 'normal', min: 0, max: 100, x: 5, y: y > 330 ? 5 : y },
-    ],
-  });
+  update(
+    {
+      monitors: [
+        ...project.monitors,
+        { id: uid(), op, param, targetId: owner, mode: 'normal', min: 0, max: 100, x: 5, y: y > 330 ? 5 : y },
+      ],
+    },
+    byProgram,
+  );
 }
 export const updateMonitor = (id: string, patch: Partial<Monitor>): void =>
   update({ monitors: get().project.monitors.map((m) => (m.id === id ? { ...m, ...patch } : m)) });

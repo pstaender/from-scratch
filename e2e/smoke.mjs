@@ -344,24 +344,65 @@ try {
     suite('autosave', async ({ page, step, until, view, type, field }) => {
       const writes = () => page.evaluate(() => window.projectWrites);
       const status = () => page.locator('.saved').innerText();
-      await step('does not save while a program runs, then saves once', async () => {
-        await view('JavaScript');
-        await type('whenFlagClicked(() => {\n  while (true) {\n    changeX(1);\n    count += 1;\n  }\n});\n\ncount = 0;\n');
-        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+      const code = (x) => `whenFlagClicked(() => {\n  while (true) {\n    changeX(${x});\n    count += 1;\n  }\n});\n\ncount = 0;\n`;
+      const start = async () => {
         await page.getByRole('button', { name: 'Green flag' }).click();
         await until(async () => (await status()) === '', status);
+      };
+      const stop = () => page.getByRole('button', { name: 'Stop all' }).click();
+      await step('a program that runs and stops is never saved', async () => {
+        await view('JavaScript');
+        await type(code(1));
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        await start();
         const before = await writes();
         const x = await field('x').inputValue();
-        await page.waitForTimeout(2000);
+        await page.waitForTimeout(1500);
         expect((await field('x').inputValue()) !== x, 'program is not running');
-        expect((await writes()) === before, `${(await writes()) - before} saves while running`);
-        await page.getByRole('button', { name: 'Stop all' }).click();
+        await stop();
+        await page.waitForTimeout(1500);
+        expect((await writes()) === before, `${(await writes()) - before} saves`);
+        expect((await status()) === '', await status());
+        await page.reload();
+        await until(async () => (await field('x').inputValue()) === '0', 'the end of the program was kept');
+      });
+      await step('saving by hand keeps what the program did', async () => {
+        await start();
+        await page.waitForTimeout(500);
+        await stop();
+        const end = await field('x').inputValue();
+        await page.keyboard.press('ControlOrMeta+s');
+        await until(async () => (await status()) === 'Saved in this browser', status);
+        await page.reload();
+        await until(async () => (await field('x').inputValue()) === end && end !== '0', 'last position was not kept');
+      });
+      await step('edits made while it runs are saved once it stops', async () => {
+        await view('JavaScript');
+        await start();
+        const before = await writes();
+        await type(code(2));
+        await page.waitForTimeout(1200);
+        expect((await writes()) === before, 'saved while running');
+        await stop();
         await until(async () => (await status()) === 'Saved in this browser', status);
         await page.waitForTimeout(900);
-        expect((await writes()) === before + 1, `${(await writes()) - before} saves after stopping`);
-        const end = await field('x').inputValue();
+        expect((await writes()) === before + 1, `${(await writes()) - before} saves`);
         await page.reload();
-        await until(async () => (await field('x').inputValue()) === end, 'last position was not kept');
+        await view('JavaScript');
+        await until(async () => (await page.locator('.cm-content').innerText()).includes('changeX(2)'), 'edit lost');
+      });
+      await step('a sprite dragged on the stage is saved', async () => {
+        const s = await page.locator('.stage canvas').boundingBox();
+        await field('x').fill('0');
+        await field('x').press('Enter');
+        await until(async () => (await status()) === 'Saved in this browser', status);
+        const before = await writes();
+        const [x, y] = [s.x + s.width / 2, s.y + s.height / 2];
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 60, y, { steps: 5 });
+        await page.mouse.up();
+        await until(async () => (await writes()) === before + 1, 'drag not saved');
       });
     }),
     suite('settings', async ({ page, step, until, shot, view, text, type, field }) => {
