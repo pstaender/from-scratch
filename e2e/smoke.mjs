@@ -48,6 +48,15 @@ async function suite(title, run) {
   const type = (code) => page.locator('.cm-content').fill(code);
   const field = (label) => page.locator('.sprite-info').getByLabel(label, { exact: true });
   const goOffline = async (on) => { offline = on; await context.setOffline(on); };
+  // Counts writes of whole projects to IndexedDB.
+  await page.addInitScript(() => {
+    window.projectWrites = 0;
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'projects') window.projectWrites++;
+      return put.apply(this, args);
+    };
+  });
   await page.goto(URL);
   await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
   await run({ page, step, until, shot, view, text, type, field, goOffline });
@@ -235,6 +244,29 @@ try {
         await page.mouse.move(c.x + c.width / 2 + 90, c.y + c.height / 2 + 40, { steps: 5 });
         await page.mouse.up();
         await until(async () => Number(await field('x').inputValue()) > 80, 'sprite did not move');
+      });
+    }),
+    suite('autosave', async ({ page, step, until, view, type, field }) => {
+      const writes = () => page.evaluate(() => window.projectWrites);
+      const status = () => page.locator('.saved').innerText();
+      await step('does not save while a program runs, then saves once', async () => {
+        await view('JavaScript');
+        await type('whenFlagClicked(() => {\n  while (true) {\n    changeX(1);\n    count += 1;\n  }\n});\n\ncount = 0;\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), 'code not applied');
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        await until(async () => (await status()) === 'Saves when the program stops', status);
+        const before = await writes();
+        const x = await field('x').inputValue();
+        await page.waitForTimeout(2000);
+        expect((await field('x').inputValue()) !== x, 'program is not running');
+        expect((await writes()) === before, `${(await writes()) - before} saves while running`);
+        await page.getByRole('button', { name: 'Stop all' }).click();
+        await until(async () => (await status()) === 'Saved in this browser', status);
+        await page.waitForTimeout(900);
+        expect((await writes()) === before + 1, `${(await writes()) - before} saves after stopping`);
+        const end = await field('x').inputValue();
+        await page.reload();
+        await until(async () => (await field('x').inputValue()) === end, 'last position was not kept');
       });
     }),
     suite('storage', async ({ page, step, until, shot, view, text, type, goOffline }) => {

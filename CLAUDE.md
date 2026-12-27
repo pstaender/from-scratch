@@ -40,6 +40,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Names with spaces map to identifiers through `code/names.ts`; the variable id is what counts, not the name.
 - Code with errors never touches the blocks. The store's `brokenCode` flag guards navigation.
 - While a project runs the VM owns positions and variables. Edit through `updateTarget`, which merges the live values first.
+- No autosave while a program runs: `scheduleSave` waits for the VM to stop, then saves once. Leaving the page still saves.
 - `BlocksPane` reloads the workspace only when the scripts did not come from itself (`own` ref). `CodePane` does the same with `matching`.
 - Lists count from 1 in blocks and in `item()`; `list[0]` in code is converted.
 

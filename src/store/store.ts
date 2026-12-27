@@ -20,7 +20,8 @@ interface AppState {
   /** Blocks and code side by side. */
   split: boolean;
   stageSize: StageSize;
-  saved: 'saved' | 'saving' | 'error';
+  /** `paused`: there are changes, but saving waits until the program stops. */
+  saved: 'saved' | 'saving' | 'paused' | 'error';
   /** Unfinished code that does not compile yet, so leaving would lose it. */
   brokenCode: boolean;
   /** Block to reveal in the code pane. */
@@ -44,25 +45,43 @@ export const useTarget = (): Target => useApp(currentTarget);
 // ---- saving ----
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** The project has changes that are not in storage yet. */
+let dirty = false;
 async function flush(): Promise<void> {
   clearTimeout(saveTimer);
   saveTimer = undefined;
   const { project } = get();
+  dirty = false;
   try {
     await db.saveProject(project);
     await db.setMeta('current', project.id);
     if (get().project === project) set({ saved: 'saved' });
   } catch (e) {
     console.error(e);
+    dirty = true;
     set({ saved: 'error' });
   }
+}
+/** Saves shortly after the last change, but never while a program is running. */
+function scheduleSave(): void {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  if (vm.running) return set({ saved: 'paused' });
+  set({ saved: 'saving' });
+  saveTimer = setTimeout(() => void flush(), 600);
+}
+function onThreads(): void {
+  // Edits made just before the start are stored once, up front.
+  if (vm.running) {
+    if (saveTimer !== undefined) void flush();
+  } else if (dirty) scheduleSave();
 }
 function commit(project: Project): void {
   const next = { ...project, updatedAt: Date.now() };
   vm.sync(next);
-  set({ project: next, saved: 'saving' });
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void flush(), 600);
+  dirty = true;
+  set({ project: next });
+  scheduleSave();
 }
 
 /** Copies positions, variables and so on from the running project into the saved one. */
@@ -85,8 +104,10 @@ export async function boot(): Promise<void> {
   vm.onMonitor = (op, param, actor, visible) => setMonitor(op, param, actor.def.id, visible);
   vm.start();
   setInterval(pullLive, 250);
-  addEventListener('pagehide', () => void flush());
-  document.addEventListener('visibilitychange', () => document.hidden && saveTimer && void flush());
+  vm.on('threads', onThreads);
+  // Leaving the page is the one time a running project is stored.
+  addEventListener('pagehide', () => dirty && void flush());
+  document.addEventListener('visibilitychange', () => document.hidden && dirty && void flush());
 }
 
 function show(project: Project): void {
