@@ -221,8 +221,24 @@ try {
         await close();
       });
       await step('backdrops fill the stage', async () => {
-        await page.getByRole('button', { name: 'Choose a Backdrop' }).click();
+        await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
         await compare('backdrops', 85);
+        expect(own.backdrops === 4, `${own.backdrops} default backdrops`);
+        await group().selectOption('default');
+        await until(async () => (await page.locator('.library .card').allInnerTexts()).map((x) => x.trim()).join() === 'Plain,Graph Paper,Bushes,Waterfall', 'other default backdrops');
+        await shot('21-default-backdrops');
+        for (const name of ['Bushes', 'Waterfall']) {
+          if (name === 'Waterfall') {
+            await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
+            await group().selectOption('default');
+          }
+          await page.getByRole('button', { name, exact: true }).click();
+          await until(async () => (await page.locator('.assets li.selected').innerText()).includes(name), `${name} not added`);
+          expect((await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', `${name} does not fill the stage`);
+          await page.waitForTimeout(400);
+          await shot(`21-${name.toLowerCase()}`);
+        }
+        await page.getByRole('button', { name: 'Choose a Backdrop' }).first().click();
         await group().selectOption('scratch');
         await page.getByRole('button', { name: 'Arctic', exact: true }).click();
         await until(async () => (await page.locator('.assets li.selected small').innerText()).replace(/\s/g, '') === '480×360', () => page.locator('.assets li.selected small').innerText());

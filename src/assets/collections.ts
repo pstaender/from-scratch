@@ -1,5 +1,7 @@
+import bushes from './backdrops/bushes.png?inline';
+import waterfall from './backdrops/waterfall.png?inline';
 import { newTarget } from '../model/factory';
-import { uid, type Costume, type Sound, type Target } from '../model/types';
+import { STAGE_H, STAGE_W, uid, type Costume, type Sound, type Target } from '../model/types';
 import { SOUND_LIBRARY, SOUND_RATE } from '../sound/library';
 import { asDataUrl, cleanSvg, makeSound, measure } from '../ui/files';
 import { svgUrl } from '../vm/images';
@@ -36,6 +38,33 @@ const drawing = (a: Art): Item<Costume> => ({
   make: () => Promise.resolve(spriteCostume(a)),
 });
 
+/** Pixel art in its original size. It is enlarged without smoothing to two pixels per stage unit, so it stays sharp. */
+const pixelBackdrop = (name: string, data: string): Item<Costume> => ({
+  name,
+  preview: data,
+  make: async () => {
+    const img = new Image();
+    img.src = data;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = STAGE_W * 2;
+    canvas.height = STAGE_H * 2;
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return {
+      id: uid(),
+      name,
+      format: 'png',
+      data: canvas.toDataURL('image/png'),
+      width: STAGE_W,
+      height: STAGE_H,
+      cx: STAGE_W / 2,
+      cy: STAGE_H / 2,
+    };
+  },
+});
+
 const own = (): Assets => ({
   sprites: SPRITE_LIBRARY.map((s) => ({
     name: s.name,
@@ -43,7 +72,7 @@ const own = (): Assets => ({
     make: () => Promise.resolve(newTarget(s.name, s.costumes.map(spriteCostume), somewhere())),
   })),
   costumes: SPRITE_LIBRARY.flatMap((s) => s.costumes).map(drawing),
-  backdrops: BACKDROP_LIBRARY.map(drawing),
+  backdrops: [...BACKDROP_LIBRARY.map(drawing), pixelBackdrop('Bushes', bushes), pixelBackdrop('Waterfall', waterfall)],
   sounds: SOUND_LIBRARY.map((s) => ({
     name: s.name,
     preview: '',

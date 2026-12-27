@@ -126,37 +126,13 @@ export const SPRITE_LIBRARY: SpriteArt[] = [
 ];
 
 const backdrop = (name: string, body: string): Art => ({ name, width: STAGE_W, height: STAGE_H, body });
-const dots = (count: number, color: string) =>
-  Array.from(
-    { length: count },
-    (_, i) => `<circle cx="${(i * 137) % 480}" cy="${(i * 71) % 250}" r="${1 + (i % 3) * 0.7}" fill="${color}"/>`,
-  ).join('');
 
-export const DEFAULT_BACKDROP: Art = backdrop(
-  'backdrop1',
-  `<rect width="${STAGE_W}" height="${STAGE_H}" fill="#ffffff"/>`,
-);
+export const DEFAULT_BACKDROP: Art = backdrop('Plain', `<rect width="${STAGE_W}" height="${STAGE_H}" fill="#ffffff"/>`);
 
 export const BACKDROP_LIBRARY: Art[] = [
   DEFAULT_BACKDROP,
   backdrop(
-    'Dunes',
-    '<rect width="480" height="360" fill="#fbe3bd"/><circle cx="370" cy="90" r="38" fill="#f28f5c"/><path d="M0 240Q120 170 260 230T480 200V360H0Z" fill="#e8b36a"/><path d="M0 300Q160 230 300 290T480 270V360H0Z" fill="#cf8d4a"/>',
-  ),
-  backdrop(
-    'Night Hills',
-    `<rect width="480" height="360" fill="#1b2347"/>${dots(46, '#f4ede0')}<circle cx="90" cy="80" r="26" fill="#f6e7b0"/><path d="M0 270L110 190L210 265L320 175L480 275V360H0Z" fill="#2c3a6b"/><path d="M0 315Q240 260 480 315V360H0Z" fill="#17203f"/>`,
-  ),
-  backdrop(
-    'Reef',
-    '<rect width="480" height="360" fill="#2a8fa8"/><path d="M0 0H480V70Q360 110 240 70T0 70Z" fill="#48b3c4"/><path d="M0 310Q120 280 240 310T480 305V360H0Z" fill="#e6cf9a"/><path d="M70 315V240M70 280L45 255M70 270L95 245" stroke="#f07a6a" stroke-width="12" stroke-linecap="round"/><path d="M400 312C380 280 420 260 400 225" stroke="#2f7d5b" stroke-width="10" fill="none" stroke-linecap="round"/>',
-  ),
-  backdrop(
     'Graph Paper',
     `<rect width="480" height="360" fill="#fdfcf8"/><path d="${Array.from({ length: 23 }, (_, i) => `M${(i + 1) * 20} 0V360`).join('')}${Array.from({ length: 17 }, (_, i) => `M0 ${(i + 1) * 20}H480`).join('')}" stroke="#d5e2ea"/><path d="M240 0V360M0 180H480" stroke="#7a99ab" stroke-width="2"/>`,
-  ),
-  backdrop(
-    'Workshop',
-    '<rect width="480" height="360" fill="#e9dcc6"/><rect y="270" width="480" height="90" fill="#a9744f"/><rect x="40" y="60" width="150" height="100" rx="8" fill="#9fd0d6" stroke="#7a5230" stroke-width="8"/><path d="M115 60V160" stroke="#7a5230" stroke-width="6"/><rect x="270" y="110" width="170" height="10" fill="#7a5230"/><rect x="290" y="70" width="26" height="40" fill="#e4572e"/><rect x="322" y="80" width="22" height="30" fill="#f2c14e"/><rect x="350" y="64" width="30" height="46" fill="#2f8f83"/>',
   ),
 ];
