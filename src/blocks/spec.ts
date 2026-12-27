@@ -34,7 +34,10 @@ export type MenuId =
   | 'ofProperty'
   | 'current'
   | 'mathop'
-  | 'penParam';
+  | 'penParam'
+  | 'font'
+  | 'textStyle'
+  | 'textEffect';
 
 export type Arg =
   | { kind: 'num' | 'str' | 'color'; def: string }
@@ -385,6 +388,22 @@ def(
 );
 def('stack', 'pen_changesize', 'changePenSize', 'change pen size by {SIZE}', { SIZE: n(1) }, sprite);
 def('stack', 'pen_setsize', 'setPenSize', 'set pen size to {SIZE}', { SIZE: n(1) }, sprite);
+
+cat = 'text';
+def(
+  'stack',
+  'text_show',
+  'showText',
+  'show text {TEXT} with font {FONT}\nin {STYLE} with size {SIZE}\nin color {COLOR} with {EFFECT}',
+  {
+    TEXT: s('Hello!'),
+    FONT: f('font', 'Arial'),
+    STYLE: f('textStyle', 'regular'),
+    SIZE: n(40),
+    COLOR: c('#029ae5'),
+    EFFECT: f('textEffect', 'no effect'),
+  },
+);
 
 export const SPECS: readonly BlockSpec[] = list;
 export const SPEC_BY_OP: ReadonlyMap<string, BlockSpec> = new Map(list.map((b) => [b.op, b]));

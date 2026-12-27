@@ -65,7 +65,7 @@ describe('.sb3 export', () => {
     const [stage, sprite] = [p.targets[0]!, p.targets[1]!];
     const v = stage.variables[0]!.id;
     stage.lists.push({ id: 'list1', name: 'things', value: [1, 'two'] });
-    for (const spec of SPECS) {
+    for (const spec of SPECS.filter((s) => s.op !== 'text_show')) {
       const b: BlockNode = { id: spec.op, op: spec.op };
       for (const [name, a] of Object.entries(spec.args)) {
         if (a.kind === 'var') (b.fields ??= {})[name] = v;
@@ -123,6 +123,16 @@ describe('.sb3 export', () => {
     expect(warnings).toEqual([]);
     const scripts = (q: Project) => (plain(q) as Project).targets[1]!.scripts;
     expect(scripts(back)).toEqual(scripts(p));
+  });
+  it('writes shown text as a speech bubble', async () => {
+    const p = newProject('Text');
+    const fields = { FONT: 'Arial', STYLE: 'bold', EFFECT: 'no effect' };
+    const inputs = { TEXT: 'Hi', SIZE: '40', COLOR: '#ff0000' };
+    for (const t of p.targets) t.scripts = [{ x: 40, y: 40, blocks: [{ id: 'a', op: 'text_show', fields, inputs }] }];
+    const { project: back, warnings } = await again(p);
+    expect(warnings).toEqual([]);
+    for (const t of back.targets)
+      expect(t.scripts[0]!.blocks).toMatchObject([{ op: 'looks_say', inputs: { MESSAGE: 'Hi' } }]);
   });
   it.each(files)('%s stays the same through export and import', async (file) => {
     const { project } = await importSb3(new Uint8Array(readFileSync(`${DIR}/${file}`)), file, measure);

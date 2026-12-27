@@ -21,6 +21,16 @@ export interface Pen {
   size: number;
 }
 
+/** What "show text" writes at the place of a sprite, or in the middle of the stage. */
+export interface ShownText {
+  text: string;
+  font: string;
+  style: string;
+  size: number;
+  color: string;
+  effect: string;
+}
+
 /** The properties that are written back to the project while it runs. */
 export const LIVE_PROPS = [
   'x',
@@ -49,6 +59,7 @@ export class Actor {
   effects = noEffects();
   soundEffects = { pitch: 0, pan: 0 };
   bubble: { text: string; think: boolean } | null = null;
+  text: ShownText | null = null;
   pen: Pen = { down: false, color: 58, saturation: 78, brightness: 84, transparency: 0, size: 1 };
   vars = new Map<string, Scalar>();
   lists = new Map<string, Scalar[]>();

@@ -250,6 +250,12 @@ class TargetWriter {
       return;
     }
 
+    // Scratch cannot write on the stage; a speech bubble at least shows what is meant.
+    if (b.op === 'text_show') {
+      inputs.MESSAGE = this.input({ kind: 'str', def: '' }, b.inputs?.TEXT, id);
+      return put('looks_say');
+    }
+
     const voice = VOICE_BLOCKS[b.op];
     if (voice) {
       const [slot, opcode, field] = voice;

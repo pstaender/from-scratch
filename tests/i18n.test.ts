@@ -27,7 +27,7 @@ describe('translations', () => {
       ...Object.values(CATEGORIES).map((c) => c.name),
       ...SPECS.map((s) => s.text).filter((x) => /[a-z]{2}/.test(x.replace(/\{.*?\}/g, ''))),
       ...SPECS.flatMap((s) => Object.values(s.args))
-        .flatMap((a) => ('menu' in a ? (closedMenu(a.menu) ?? []) : []))
+        .flatMap((a) => ('menu' in a && a.menu !== 'font' ? (closedMenu(a.menu) ?? []) : []))
         .filter((w) => w.length > 1 && !/^(a?(sin|cos|tan)|ln|log|e \^|10 \^)$/.test(w)),
     ];
     expect(words.filter((w) => !Object.hasOwn(en.blocks, w))).toEqual([]);

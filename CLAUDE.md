@@ -1,6 +1,6 @@
 # From Scratch
 
-A block programming editor in the browser, where every script can also be read and edited as JavaScript or Python. Offline first: projects live in IndexedDB and there is no server. Alpha, so breaking changes to the data model and APIs are fine.
+A block programming editor in the browser, where every script can also be read and edited as JavaScript or Python. Offline first: projects live in IndexedDB and there is no server. Beta; the version in `package.json` is shown next to the logo. It is early, so breaking changes to the data model and APIs are fine.
 
 ## Commands
 
@@ -68,7 +68,8 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - TypeScript strict, `verbatimModuleSyntax`, no `any`. Modern CSS (nesting, custom properties) in the single file `src/styles.css`.
 - No network requests at run time, with one exception: the first use of a voice downloads it from our own site (`src/speech/voices.ts`), which the stage shows with progress and a cancel button (`VoiceStatus`). It then stays in a cache of its own, which the service worker leaves alone. Blockly's media files are copied to `public/blockly-media/`.
 - Icons are Material Symbols: add the name in `scripts/icons.mjs`, then `npm run icons`.
-- The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource.
+- The interface font is Inter, the code editor uses Fira Code; both are bundled through Fontsource. "show text" bundles none: it offers common system fonts with fallbacks (`font` in `menus.ts`, `src/vm/fonts.ts`).
+- "show text" writes in front of everything, at the sprite's place even while it is hidden, or in the middle of the stage. An empty text removes it; it stays when the program stops and goes at the next green flag. In `.sb3` files it becomes "say".
 - TypeScript and CSS are formatted by Prettier. The pre-commit hook does it for staged files, and GitHub Actions checks it.
 - Every colour must work in both themes: use the custom properties at the top of `src/styles.css`.
 - The UI is neutral grey with the logo's blue for the top bar (`--bar`) and its orange as the accent (`--accent`); otherwise only blocks and the green flag are colourful.

@@ -12,7 +12,8 @@ export type CategoryId =
   | 'variables'
   | 'lists'
   | 'myblocks'
-  | 'pen';
+  | 'pen'
+  | 'text';
 
 export interface CategoryStyle {
   name: string;
@@ -36,7 +37,11 @@ export const CATEGORIES: Record<CategoryId, CategoryStyle> = {
   lists: { name: 'Lists', primary: '#e85d2f', secondary: '#d04b1f', tertiary: '#ab3a14' },
   myblocks: { name: 'My Blocks', primary: '#ec5a78', secondary: '#d64564', tertiary: '#b2324e' },
   pen: { name: 'Pen', primary: '#1fa384', secondary: '#158d71', tertiary: '#0d725b' },
+  text: { name: 'Text', primary: '#64748b', secondary: '#526077', tertiary: '#3d485b' },
 };
 
 /** Categories a project shows only when they are switched on, in this order. */
-export const EXTRAS: { id: CategoryId; hint: Text }[] = [{ id: 'pen', hint: 'Pen blocks draw on the stage' }];
+export const EXTRAS: { id: CategoryId; hint: Text }[] = [
+  { id: 'pen', hint: 'Pen blocks draw on the stage' },
+  { id: 'text', hint: 'Text blocks write on the stage' },
+];

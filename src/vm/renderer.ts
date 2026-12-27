@@ -1,5 +1,6 @@
 import { STAGE_H, STAGE_W, type Costume } from '../model/types';
-import type { Actor, EffectName } from './actor';
+import type { Actor, EffectName, ShownText } from './actor';
+import { cssFont } from './fonts';
 import { costumeImage } from './images';
 import { clamp, hsvToRgb, rgbToHsv, type Rgb } from './values';
 
@@ -19,6 +20,29 @@ export interface Box {
   right: number;
   top: number;
   bottom: number;
+}
+
+/** Breaks a text into lines, between words where possible. */
+function wrap(ctx: Ctx, text: string, max: number): string[] {
+  const lines: string[] = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (const word of para.split(/(?<=\s)/)) {
+      if (line && ctx.measureText(line + word.trimEnd()).width > max) {
+        lines.push(line);
+        line = '';
+      }
+      line += word;
+      while (ctx.measureText(line).width > max) {
+        let n = line.length;
+        while (n > 1 && ctx.measureText(line.slice(0, n)).width > max) n--;
+        lines.push(line.slice(0, n));
+        line = line.slice(n);
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 export class Renderer {
@@ -107,6 +131,8 @@ export class Renderer {
     if (!ctx) return;
     ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     this.scene(ctx, actors);
+    // Also for hidden sprites, so a sprite can be nothing but its text.
+    for (const a of actors) if (a.text) this.drawText(ctx, a, a.text);
     for (const a of actors) if (a.bubble && a.visible) this.drawBubble(ctx, a);
     this.dirty = false;
   }
@@ -120,27 +146,47 @@ export class Renderer {
     });
   }
 
+  private drawText(ctx: Ctx, a: Actor, { text, font, style, size, color, effect }: ShownText): void {
+    ctx.save();
+    ctx.font = cssFont(font, style, size);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    const lines = wrap(ctx, text.slice(0, 1000), STAGE_W - 16).map((l) => l.trimEnd());
+    const height = size * 1.25;
+    const [x, y] = a.def.isStage ? [STAGE_W / 2, STAGE_H / 2] : [STAGE_W / 2 + a.x, STAGE_H / 2 - a.y];
+    const paint = (outline: boolean) =>
+      lines.forEach((l, i) => {
+        const at = y + (i - (lines.length - 1) / 2) * height;
+        if (outline) ctx.strokeText(l, x, at);
+        else ctx.fillText(l, x, at);
+        if (style !== 'strikethrough') return;
+        const w = ctx.measureText(l).width;
+        const bar = [x - w / 2, at - size * 0.03, w, size * 0.07] as const;
+        if (outline) ctx.strokeRect(...bar);
+        else ctx.fillRect(...bar);
+      });
+    ctx.fillStyle = color;
+    if (effect === 'white border') {
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = Math.max(3, size * 0.18);
+      paint(true);
+    } else if (effect === 'drop shadow') {
+      // Shadows are measured in canvas pixels.
+      ctx.shadowColor = '#00000080';
+      ctx.shadowBlur = size * 0.1 * SCALE;
+      ctx.shadowOffsetX = ctx.shadowOffsetY = Math.max(1, size * 0.06) * SCALE;
+      paint(false);
+      ctx.shadowColor = 'transparent';
+    }
+    paint(false);
+    ctx.restore();
+  }
+
   private drawBubble(ctx: Ctx, a: Actor): void {
     const { text, think } = a.bubble!;
     ctx.font = '500 14px "Inter Variable", system-ui, "Segoe UI", sans-serif';
-    const lines: string[] = [];
-    for (const para of text.slice(0, 330).split('\n')) {
-      let line = '';
-      for (const word of para.split(/(?<=\s)/)) {
-        if (line && ctx.measureText(line + word.trimEnd()).width > 170) {
-          lines.push(line);
-          line = '';
-        }
-        line += word;
-        while (ctx.measureText(line).width > 170) {
-          let n = line.length;
-          while (n > 1 && ctx.measureText(line.slice(0, n)).width > 170) n--;
-          lines.push(line.slice(0, n));
-          line = line.slice(n);
-        }
-      }
-      lines.push(line);
-    }
+    const lines = wrap(ctx, text.slice(0, 330), 170);
     const w = Math.max(44, ...lines.map((l) => ctx.measureText(l).width)) + 20;
     const h = lines.length * 18 + 16;
     const b = this.bounds(a);

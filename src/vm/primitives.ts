@@ -395,6 +395,22 @@ export const COMMANDS: Record<string, Command> = {
   pen_changesize: (t, b) => void (t.actor.pen.size = clamp(t.actor.pen.size + t.num(b, 'SIZE'), 1, 1200)),
   pen_setsize: (t, b) => void (t.actor.pen.size = clamp(t.num(b, 'SIZE'), 1, 1200)),
 
+  // Text
+  text_show: (t, b) => {
+    const text = spoken(t.value(b, 'TEXT'));
+    t.actor.text = text
+      ? {
+          text,
+          font: t.field(b, 'FONT'),
+          style: t.field(b, 'STYLE'),
+          size: clamp(t.num(b, 'SIZE'), 1, 1000),
+          color: `rgb(${parseColor(t.value(b, 'COLOR')).join(' ')})`,
+          effect: t.field(b, 'EFFECT'),
+        }
+      : null;
+    t.vm.redraw();
+  },
+
   // My Blocks
   *[PROC_CALL](t, b) {
     const id = t.field(b, 'PROC');

@@ -222,3 +222,18 @@ if 9 in bag:
     });
   });
 });
+
+describe('show text', () => {
+  const show = (text: string) => `show_text("${text}", "Arial", "bold", 40, "#ff0000", "white border")`;
+  it('stays when the program stops and goes at the next start', () => {
+    const { vm, sprite } = run(flag(show('Hi')));
+    expect(sprite.text).toMatchObject({ text: 'Hi', style: 'bold', size: 40, color: 'rgb(255 0 0)' });
+    vm.stopAll();
+    expect(sprite.text?.text).toBe('Hi');
+    vm.greenFlag();
+    expect(sprite.text).toBeNull();
+  });
+  it('is removed by an empty text', () => {
+    expect(run(flag(`${show('Hi')}\n${show('')}`)).sprite.text).toBeNull();
+  });
+});

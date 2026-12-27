@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import logo from '../logo/logo-text.svg';
+import { version } from '../package.json';
 import { BlocksPane } from './editor/BlocksPane';
 import { CodePane } from './editor/CodePane';
 import type { Text } from './i18n';
@@ -171,6 +172,7 @@ export function App() {
       <header className="top-bar">
         <span className="brand">
           <img src={logo} alt="From Scratch" />
+          <small>{version.replace('-', ' ')}</small>
         </span>
         <FileMenu />
         <span className="undo-buttons">

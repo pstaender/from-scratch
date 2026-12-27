@@ -206,9 +206,18 @@ button {
   padding-inline: 14px;
   background: var(--bar);
   color: #ffffff;
-  & .brand img {
-    display: block;
-    height: 36px;
+  & .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    & img {
+      display: block;
+      height: 36px;
+    }
+    & small {
+      font-size: 11px;
+      white-space: nowrap;
+    }
   }
   & .field span {
     display: none;

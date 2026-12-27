@@ -28,6 +28,10 @@ const STATIC: Partial<Record<MenuId, readonly string[]>> = {
   current: ['year', 'month', 'date', 'day of week', 'hour', 'minute', 'second'],
   mathop: ['abs', 'floor', 'ceiling', 'sqrt', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', 'e ^', '10 ^'],
   penParam: ['color', 'saturation', 'brightness', 'transparency'],
+  // What to use where one is missing: src/vm/fonts.ts.
+  font: ['Arial', 'Verdana', 'Trebuchet MS', 'Times New Roman', 'Georgia', 'Courier New', 'Comic Sans MS', 'Impact'],
+  textStyle: ['regular', 'bold', 'italic', 'strikethrough'],
+  textEffect: ['no effect', 'drop shadow', 'white border'],
 };
 
 /** Choices that must match exactly; anything else is a mistake worth reporting in code. */

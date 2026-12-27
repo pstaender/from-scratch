@@ -87,7 +87,10 @@ const named = (field: Blockly.Field, name: string): Blockly.Field => {
 
 /** Lays out `text` with its arguments, one Blockly input per slot. */
 function layout(block: Block, spec: BlockSpec): void {
-  for (const row of tb(spec.text).split('\n')) {
+  const rows = tb(spec.text).split('\n');
+  // A mouth starts a row by itself; without one, rows have to be ended.
+  const mouths = Object.values(spec.args).some((a) => a.kind === 'stack');
+  rows.forEach((row, i) => {
     let pending: Blockly.Field[] = [];
     let align = Blockly.inputs.Align.LEFT;
     const fill = (input: Blockly.Input) => {
@@ -116,8 +119,9 @@ function layout(block: Block, spec: BlockSpec): void {
         }
       }
     }
-    if (pending.length) fill(block.appendDummyInput());
-  }
+    if (!mouths && i < rows.length - 1) fill(block.appendEndRowInput());
+    else if (pending.length) fill(block.appendDummyInput());
+  });
 }
 
 /** Blockly stores x from the right edge of the view when writing goes right to left. */

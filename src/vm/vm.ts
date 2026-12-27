@@ -283,6 +283,7 @@ export class VM {
     for (const a of this.actors) {
       a.effects = noEffects();
       a.bubble = null;
+      a.text = null;
     }
     this.fire('event_flag');
   }

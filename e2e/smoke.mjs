@@ -233,7 +233,7 @@ try {
   });
   await step('adds a sprite', async () => {
     await page.getByRole('button', { name: 'Choose a Sprite' }).click();
-    await page.getByRole('button', { name: 'Submarine' }).click();
+    await page.getByRole('button', { name: 'Gem' }).click();
     await until(async () => (await page.locator('.sprite-list li').count()) === 2, 'no second sprite');
   });
   await step('draws a vector costume', async () => {
@@ -314,7 +314,7 @@ try {
     // The other sprite has none, but shows the way.
     await page.locator('.sprite-list .tile').first().click();
     await shot('13-no-sounds');
-    await page.locator('.other-sounds').getByRole('button', { name: /Submarine/ }).click();
+    await page.locator('.other-sounds').getByRole('button', { name: /Gem/ }).click();
     await until(async () => (await length()) === '0.96 s', 'did not jump to the sprite with sounds');
   });
     }),
@@ -1195,6 +1195,57 @@ try {
         await page.mouse.move(c.x + c.width / 2 + 90, c.y + c.height / 2 + 40, { steps: 5 });
         await page.mouse.up();
         await until(async () => Number(await field('x').inputValue()) > 80, 'sprite did not move');
+      });
+    }),
+    suite('text', async ({ page, step, until, shot, view, type }) => {
+      // How many pixels of the stage are close to a colour.
+      const count = (rgb) => page.locator('.stage canvas').first().evaluate((c, rgb) => {
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (rgb.every((v, k) => Math.abs(d[i + k] - v) < 12)) n++;
+        return n;
+      }, rgb);
+      const RED = [255, 0, 0];
+      const run = async (code) => {
+        await type(`whenFlagClicked(() => {\n  hide();\n  ${code}\n});\n`);
+        await page.waitForTimeout(500);
+        await page.getByRole('button', { name: 'Green flag' }).click();
+      };
+      await step('shows its version next to the logo', async () => {
+        const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
+        expect((await page.locator('.brand').innerText()).trim() === version.replace('-', ' '), 'wrong version');
+      });
+      await step('the category Text is offered below the +', async () => {
+        await page.getByRole('button', { name: 'More categories' }).click();
+        await page.getByRole('menuitemcheckbox', { name: /^Text/ }).click();
+        await page.keyboard.press('Escape');
+        await until(async () => (await page.locator('.blocklyToolboxCategoryLabel').allInnerTexts()).at(-1) === 'Text', 'no category');
+        await page.waitForTimeout(700);
+        await shot('70-text-palette');
+      });
+      await step('writes on the stage, also for a hidden sprite and after the program', async () => {
+        await view('JavaScript');
+        await run('showText("Game over", "Impact", "regular", 60, "#ff0000", "drop shadow");');
+        await until(async () => (await count(RED)) > 3000, async () => `${await count(RED)} red pixels`);
+        await page.waitForTimeout(300);
+        expect((await count(RED)) > 3000, 'gone after the program');
+        await shot('71-text-shadow');
+      });
+      await step('has styles, a border and several lines', async () => {
+        await run('show();\n  setSize(300);\n  showText("A longer text that needs more than one line", "Georgia", "strikethrough", 48, "#ff0000", "white border");');
+        await page.waitForTimeout(500);
+        expect((await count(RED)) > 3000, 'no text');
+        await shot('72-text-border');
+      });
+      await step('an empty text removes it', async () => {
+        await run('showText("Hi", "Arial", "bold", 80, "#ff0000", "no effect");\n  wait(0.5);\n  showText("", "Arial", "bold", 80, "#ff0000", "no effect");');
+        await until(async () => (await count(RED)) > 1000, 'no text');
+        await until(async () => (await count(RED)) === 0, 'still there');
+      });
+      await step('becomes blocks', async () => {
+        await view('Blocks');
+        await page.waitForTimeout(500);
+        await shot('73-text-block');
       });
     }),
     suite('speech', async ({ page, step, until, shot, view, type, goOffline }) => {
