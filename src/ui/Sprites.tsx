@@ -10,6 +10,7 @@ import {
   deleteSprite,
   duplicateSprite,
   renameSprite,
+  setLayer,
   reorderSprites,
   selectCostume,
   selectTarget,
@@ -46,12 +47,14 @@ export function Field({
   onCommit,
   number,
   disabled,
+  hint,
 }: {
   label: string;
   value: string;
   onCommit: (v: string) => void;
   number?: boolean;
   disabled?: boolean;
+  hint?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
@@ -60,7 +63,7 @@ export function Field({
     setDraft(null);
   };
   return (
-    <label className={number ? 'field number' : 'field'}>
+    <label className={number ? 'field number' : 'field'} title={hint}>
       <span>{label}</span>
       <input
         value={draft ?? value}
@@ -81,6 +84,7 @@ function SpriteInfo({ t }: { t: Target }) {
   const { t: tr } = useTranslation();
   // One field changed in quick succession is one step to undo.
   const change = (patch: Partial<Target>) => updateTarget(t.id, patch, { key: `info ${t.id} ${Object.keys(patch)}` });
+  const layer = useApp((s) => s.project.targets.indexOf(t));
   const styles: [RotationStyle, string][] = [
     ['all around', tr('All around')],
     ['left-right', tr('Left / right')],
@@ -111,6 +115,15 @@ function SpriteInfo({ t }: { t: Target }) {
         number
         value={String(Math.round(t.direction))}
         onCommit={(v) => change({ direction: ((((Number(v) + 179) % 360) + 360) % 360) - 179 })}
+      />
+      <Field
+        label={tr('Layer')}
+        hint={tr(
+          '1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.',
+        )}
+        number
+        value={String(layer)}
+        onCommit={(v) => setLayer(t.id, Number(v))}
       />
       <label className="field">
         <span>{tr('Turning')}</span>

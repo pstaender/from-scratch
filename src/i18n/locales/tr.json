@@ -158,6 +158,8 @@
     "Hide sprite": "Kuklayı gizle",
     "Size": "Boyut",
     "Direction": "Yön",
+    "Layer": "Katman",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 en arkadadır. Listede daha sonra gelen kuklalar diğerlerini örter; değiştirmek için orada sürükle.",
     "Turning": "Dönüş",
     "All around": "Her yöne",
     "Left / right": "Sol / sağ",

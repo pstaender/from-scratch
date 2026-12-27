@@ -1778,6 +1778,55 @@ try {
         expect(!(await page.locator('body > div[inert]').count()), 'the hidden workspace is still there');
       });
     }),
+    suite('layers', async ({ page, step, until, shot, view, type }) => {
+      const layer = page.locator('.sprite-info').getByLabel('Layer', { exact: true });
+      const tile = (name) => page.locator('.sprite-list li', { hasText: name });
+      const names = async () => (await page.locator('.sprite-list .tile').allInnerTexts()).join();
+      const middle = () => page.locator('.stage canvas').first().evaluate((c) => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3).join());
+      const RED = '255,0,0';
+      const BLUE = '0,0,255';
+      const add = async (name, color) => {
+        const chooser = page.waitForEvent('filechooser');
+        await page.locator('.sprites .add-menu').hover();
+        await page.getByRole('button', { name: 'Upload a sprite picture' }).click();
+        await (await chooser).setFiles({ name: `${name}.svg`, mimeType: 'image/svg+xml', buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="${color}"/></svg>`) });
+        await tile(name).waitFor();
+      };
+      await step('later sprites cover earlier ones', async () => {
+        await add('red', '#ff0000');
+        await add('blue', '#0000ff');
+        await until(async () => (await middle()) === BLUE, middle);
+        expect((await layer.inputValue()) === '3', await layer.inputValue());
+      });
+      await step('dragging in the overview changes it at once', async () => {
+        await tile('blue').dragTo(tile('red'));
+        await until(async () => (await names()) === 'Sprite1,blue,red', names);
+        await until(async () => (await middle()) === RED, middle);
+        await until(async () => (await layer.inputValue()) === '2', () => layer.inputValue());
+      });
+      await step('so does the layer, and undo', async () => {
+        await layer.fill('99');
+        await layer.press('Enter');
+        await until(async () => (await middle()) === BLUE, middle);
+        expect((await layer.inputValue()) === '3', await layer.inputValue());
+        await shot('86-layers');
+        await page.getByRole('button', { name: 'Undo' }).click();
+        await until(async () => (await middle()) === RED, middle);
+        await page.getByRole('button', { name: 'Redo' }).click();
+        await until(async () => (await middle()) === BLUE, middle);
+      });
+      await step('a program can change layers, each start begins with the overview', async () => {
+        await tile('red').locator('.tile').click();
+        await view('JavaScript');
+        await type('whenKeyPressed("a", () => {\n  goToLayer("front");\n});\n');
+        await until(async () => (await page.locator('.code-status').innerText()).includes('match'), () => page.locator('.code-status').innerText());
+        await tile('red').locator('.tile').click();
+        await page.keyboard.press('a');
+        await until(async () => (await middle()) === RED, middle);
+        await page.getByRole('button', { name: 'Green flag' }).click();
+        await until(async () => (await middle()) === BLUE, middle);
+      });
+    }),
     suite('flicker', async ({ page, step, until, view, type }) => {
       await step('changing costumes does not flicker right after opening', async () => {
         await view('JavaScript');

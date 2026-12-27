@@ -95,6 +95,7 @@ The "every block in the vocabulary" test covers the round trip automatically.
 - Speech is Kyutai's Pocket TTS, run by `phonon-tts` (WebAssembly in a worker). Models and speakers are chosen in `scripts/voices.mjs`; use only speakers whose licence allows it (not Expresso, EARS or "juergen"). The models stumble over digits, so `src/speech/numbers.ts` writes numbers out; a new language needs that too. In `.sb3` files a speech block becomes Scratch's three: set voice, set language, speak.
 - "Download project" writes `.fscratch`, the project exactly as it is. `.sb3` is an export for Scratch ("Export") and loses what Scratch does not know, such as `pixel`.
 - Blocks are exported as SVG by `src/blocks/blockly/svg.ts`: a hidden workspace draws them, and the copy carries its colours, fonts and icons with it. Dropdowns ask `withTarget` whose blocks they belong to.
+- The order of the sprites in the overview is their layer, the last one in front. Changing it shows at once (`VM.arrange`). Layer blocks only change it for the running program: the next green flag starts with the order of the overview again, unlike in Scratch.
 - The stage can be renamed, but that is only shown (`targetName`). Blocks, code and `.sb3` files always say "Stage".
 - Asset groups for the library dialog are listed in `COLLECTIONS` in `src/assets/collections.ts`.
 - File names must not differ only in letter case (macOS).

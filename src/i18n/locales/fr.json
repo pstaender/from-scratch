@@ -158,6 +158,8 @@
     "Hide sprite": "Cacher le sprite",
     "Size": "Taille",
     "Direction": "Direction",
+    "Layer": "Plan",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 est tout au fond. Les lutins placés plus loin dans la liste couvrent les autres ; faites-les glisser pour changer l’ordre.",
     "Turning": "Rotation",
     "All around": "À 360°",
     "Left / right": "Gauche / droite",

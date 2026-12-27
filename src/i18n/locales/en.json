@@ -158,6 +158,8 @@
     "Hide sprite": "Hide sprite",
     "Size": "Size",
     "Direction": "Direction",
+    "Layer": "Layer",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.",
     "Turning": "Turning",
     "All around": "All around",
     "Left / right": "Left / right",

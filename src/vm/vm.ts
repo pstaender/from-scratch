@@ -218,6 +218,10 @@ export class VM {
       kept.splice(at < 0 ? kept.length : at, 0, new Actor(t));
     });
     this.actors = kept;
+    // Sprites given another place in the overview: only those that were there before tell.
+    const order = (p: Project, other: Project) =>
+      p.targets.map((t) => t.id).filter((id) => other.targets.some((t) => t.id === id));
+    if (order(next, prev).join() !== order(prev, next).join()) this.arrange();
     for (const a of kept) {
       const old = a.def;
       const def = next.targets.find((t) => t.id === old.id)!;
@@ -309,6 +313,8 @@ export class VM {
     this.stopAll();
     allowVoices();
     this.timerStart = this.now();
+    // Every run starts with the layers of the overview, whatever the last one did to them.
+    this.arrange();
     for (const a of this.actors) {
       a.effects = noEffects();
       a.bubble = null;
@@ -502,6 +508,12 @@ export class VM {
       this.question = null;
       this.emit('ask');
     }
+    this.redraw();
+  }
+  /** Layers follow the order of the sprites in the project, the last one in front. Clones stay with their sprite. */
+  private arrange(): void {
+    const rank = new Map(this.project.targets.map((t, i) => [t.id, i]));
+    this.actors = [...this.actors].sort((a, b) => rank.get(a.def.id)! - rank.get(b.def.id)!);
     this.redraw();
   }
   setLayer(a: Actor, index: number): void {

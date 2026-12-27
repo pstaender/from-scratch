@@ -158,6 +158,8 @@
     "Hide sprite": "Сховати спрайт",
     "Size": "Розмір",
     "Direction": "Напрямок",
+    "Layer": "Шар",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 — найзадніший. Спрайти далі у списку закривають інші; перетягніть їх там, щоб змінити порядок.",
     "Turning": "Обертання",
     "All around": "Навколо",
     "Left / right": "Ліворуч / праворуч",

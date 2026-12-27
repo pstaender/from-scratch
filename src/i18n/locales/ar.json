@@ -158,6 +158,8 @@
     "Hide sprite": "إخفاء الكائن",
     "Size": "الحجم",
     "Direction": "الاتجاه",
+    "Layer": "الطبقة",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 هي الأبعد في الخلف. الكائنات اللاحقة في القائمة تغطي غيرها؛ اسحبها هناك لتغيير الترتيب.",
     "Turning": "الدوران",
     "All around": "كل الاتجاهات",
     "Left / right": "يسار / يمين",

@@ -158,6 +158,8 @@
     "Hide sprite": "Figur verstecken",
     "Size": "Größe",
     "Direction": "Richtung",
+    "Layer": "Ebene",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 ist ganz hinten. Figuren weiter hinten in der Übersicht verdecken die anderen; zum Ändern dort verschieben.",
     "Turning": "Drehung",
     "All around": "Rundherum",
     "Left / right": "Links / rechts",

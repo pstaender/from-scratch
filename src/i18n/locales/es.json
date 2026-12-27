@@ -158,6 +158,8 @@
     "Hide sprite": "Esconder objeto",
     "Size": "Tamaño",
     "Direction": "Dirección",
+    "Layer": "Capa",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 es el fondo. Los objetos que están más adelante en la lista tapan a los demás; arrástralos ahí para cambiarlo.",
     "Turning": "Rotación",
     "All around": "En todas direcciones",
     "Left / right": "Izquierda / derecha",

@@ -158,6 +158,8 @@
     "Hide sprite": "Скрыть спрайт",
     "Size": "Размер",
     "Direction": "Направление",
+    "Layer": "Слой",
+    "1 is at the back. Sprites further along in the overview cover the others; drag them there to change it.": "1 — самый задний. Спрайты дальше в списке закрывают остальные; перетащите их там, чтобы изменить порядок.",
     "Turning": "Вращение",
     "All around": "Кругом",
     "Left / right": "Влево / вправо",

@@ -426,14 +426,22 @@ export function renameSprite(id: string, name: string): void {
   commit({ ...project, targets });
 }
 
-export function reorderSprites(from: string, to: string): void {
+/** The order of the sprites is also their layer: each one covers those before it. */
+export function reorderSprites(from: string, to: string, key?: string): void {
   const project = live();
   const [stage, ...rest] = project.targets;
   const a = rest.findIndex((t) => t.id === from);
   const b = rest.findIndex((t) => t.id === to);
   if (a < 0 || b < 0 || a === b) return;
   rest.splice(b, 0, ...rest.splice(a, 1));
-  commit({ ...project, targets: [stage!, ...rest] });
+  commit({ ...project, targets: [stage!, ...rest] }, { key });
+}
+
+/** Puts a sprite on a layer, counted from 1 at the back. */
+export function setLayer(id: string, layer: number): void {
+  const sprites = get().project.targets.slice(1);
+  const at = Math.max(1, Math.min(sprites.length, Math.round(layer)));
+  reorderSprites(id, sprites[at - 1]!.id, `layer ${id}`);
 }
 
 // ---- costumes and sounds ----
