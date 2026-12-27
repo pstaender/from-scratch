@@ -1,4 +1,5 @@
 import { STAGE_H, STAGE_W, uid, type Costume } from '../model/types';
+import { ROBBI_COSTUMES } from './robbi';
 
 /** From Scratch's own artwork. Every picture here was drawn for this project. */
 export interface Art {
@@ -39,7 +40,7 @@ const robot = (name: string, legs: string, arms: string): Art => ({
 const limb = (d: string) =>
   `<path d="${d}" fill="none" stroke="#1d3b3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>`;
 
-export const ROBOT_COSTUMES: Art[] = [
+const ROBOT_COSTUMES: Art[] = [
   robot('bolt-a', limb('M40 90V106H34') + limb('M57 90V106H51'), limb('M30 70L16 80') + limb('M66 70L80 80')),
   robot('bolt-b', limb('M40 90L30 104H24') + limb('M57 90L68 104H62'), limb('M30 70L14 66') + limb('M66 70L82 88')),
 ];
@@ -51,7 +52,11 @@ const kite = (name: string, tail: string): Art => ({
   body: `<path d="M8 12L66 6L58 62Z" fill="#f2c14e" stroke="#7a4b1e" stroke-width="4" stroke-linejoin="round"/><path d="M8 12L58 62L52 28Z" fill="#e4572e"/><path d="${tail}" fill="none" stroke="#7a4b1e" stroke-width="4" stroke-linecap="round"/>`,
 });
 
+/** What a new project starts with. */
+export const DEFAULT_COSTUMES = ROBBI_COSTUMES;
+
 export const SPRITE_LIBRARY: SpriteArt[] = [
+  { name: 'Robbi', costumes: ROBBI_COSTUMES },
   { name: 'Bolt', costumes: ROBOT_COSTUMES },
   {
     name: 'Kite',

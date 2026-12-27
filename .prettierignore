@@ -1,4 +1,5 @@
-# Written by scripts/icons.mjs
+# Written by scripts/icons.mjs and scripts/robbi.mjs
 src/ui/icon-paths.ts
+src/assets/robbi.ts
 dist
 public

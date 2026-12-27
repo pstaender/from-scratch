@@ -116,6 +116,14 @@ try {
   });
     }),
     suite('assets', async ({ page, step, until, shot }) => {
+  await step('starts with Robbi', async () => {
+    await page.getByRole('tab', { name: 'Costumes' }).click();
+    const names = await page.locator('.assets li').allInnerTexts();
+    expect(names.length === 5 && names[0].includes('robbi-stand'), names.join());
+    await page.waitForTimeout(400);
+    await shot('24-robbi');
+    await page.getByRole('tab', { name: 'Code' }).click();
+  });
   await step('adds a sprite', async () => {
     await page.getByRole('button', { name: 'Choose a Sprite' }).click();
     await page.getByRole('button', { name: 'Submarine' }).click();

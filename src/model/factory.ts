@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { DEFAULT_BACKDROP, ROBOT_COSTUMES, spriteCostume } from '../assets/library';
+import { DEFAULT_BACKDROP, DEFAULT_COSTUMES, spriteCostume } from '../assets/library';
 import { uid, type Costume, type Project, type Target } from './types';
 
 export function newTarget(name: string, costumes: Costume[], extra: Partial<Target> = {}): Target {
@@ -41,7 +41,7 @@ export function newProject(name: string = t('Untitled')): Project {
         isStage: true,
         variables: [{ id: uid(), name: 'my variable', value: 0 }],
       }),
-      newTarget('Sprite1', ROBOT_COSTUMES.map(spriteCostume)),
+      newTarget('Sprite1', DEFAULT_COSTUMES.map(spriteCostume)),
     ],
   };
 }

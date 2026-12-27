@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "node e2e/smoke.mjs",
     "icons": "node scripts/icons.mjs",
+    "robbi": "node scripts/robbi.mjs",
     "scratch-assets": "node scripts/scratch-assets.mjs",
     "format": "prettier --write \"{src,tests}/**/*.{ts,tsx,css}\" vite.config.ts",
     "format:check": "prettier --check \"{src,tests}/**/*.{ts,tsx,css}\" vite.config.ts",
