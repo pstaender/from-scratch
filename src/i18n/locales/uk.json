@@ -43,7 +43,6 @@
     "Blocks": "Блоки",
     "Show scripts as": "Показувати скрипти як",
     "Side by side": "Поруч",
-    "Pen blocks": "Блоки олівця",
     "Pen blocks draw on the stage": "Блоки олівця малюють на сцені",
     "JavaScript code": "Код JavaScript",
     "Python code": "Код Python",
@@ -289,7 +288,8 @@
     "1 is the finest. With larger pixels it becomes pixel art.": "1 — найдрібніший. З більшими пікселями вийде піксельна графіка.",
     "Or pixels across, up to {{n}}": "Або пікселів завширшки, до {{n}}",
     "Convert all images": "Перетворити всі зображення",
-    "This Piskel file cannot be read.": "Не вдається прочитати цей файл Piskel."
+    "This Piskel file cannot be read.": "Не вдається прочитати цей файл Piskel.",
+    "More categories": "Інші категорії"
   },
   "blocks": {
     "Motion": "Рух",

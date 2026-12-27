@@ -1,7 +1,7 @@
 import type * as Blockly from 'blockly/core';
 import { t, tb } from '../../i18n';
 import type { Project, Target } from '../../model/types';
-import { CATEGORIES, type CategoryId } from '../palette';
+import { CATEGORIES, EXTRAS, type CategoryId } from '../palette';
 import { SPECS } from '../spec';
 import { paletteCall, paletteState } from './convert';
 
@@ -50,7 +50,7 @@ export function buildPalette(project: Project, target: Target): Blockly.utils.to
       ];
     return plain(cat);
   };
-  const cats = [...ORDER, ...(project.extensions.includes('pen') ? (['pen'] as const) : [])];
+  const cats = [...ORDER, ...EXTRAS.map((x) => x.id).filter((id) => project.extensions.includes(id))];
   return {
     kind: 'categoryToolbox',
     contents: cats.map((cat) => ({

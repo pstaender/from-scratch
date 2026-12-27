@@ -16,6 +16,7 @@ import { Icon, IconButton } from './ui/Icon';
 import { showCombo } from './ui/keys';
 import { Field, SpritesPane } from './ui/Sprites';
 import { StagePane } from './ui/Stage';
+import { costumeUrl } from './vm/images';
 
 function FileMenu() {
   const { t } = useTranslation();
@@ -84,7 +85,6 @@ function CodeTab() {
   const locale = useSettings((s) => s.locale);
   const view = useApp((s) => s.view);
   const split = useApp((s) => s.split);
-  const pen = useApp((s) => s.project.extensions.includes('pen'));
   const target = useTarget();
   const views: [CodeView, string][] = [
     ['blocks', t('Blocks')],
@@ -108,15 +108,10 @@ function CodeTab() {
           </button>
         )}
         <span className="spacer" />
-        <button
-          className="toggle"
-          aria-pressed={pen}
-          title={t('Pen blocks draw on the stage')}
-          onClick={() => update({ extensions: pen ? [] : ['pen'] })}
-        >
-          <Icon name="brush" />
-          {t('Pen blocks')}
-        </button>
+        <span className="coding" title={target.isStage ? t('Stage') : target.name}>
+          <img src={costumeUrl(target.costumes[target.costume] ?? target.costumes[0]!)} alt="" draggable={false} />
+          <strong>{target.isStage ? t('Stage') : target.name}</strong>
+        </span>
       </div>
       <div className={split ? 'panes split' : 'panes'}>
         {/* Blockly fixes texts and writing direction when it starts, so a new language needs a new workspace. */}

@@ -1,3 +1,5 @@
+import type { Text } from '../i18n';
+
 /** From Scratch's own block palette. Change a category here and blocks, palette and monitors all follow. */
 export type CategoryId =
   | 'motion'
@@ -35,3 +37,6 @@ export const CATEGORIES: Record<CategoryId, CategoryStyle> = {
   myblocks: { name: 'My Blocks', primary: '#ec5a78', secondary: '#d64564', tertiary: '#b2324e' },
   pen: { name: 'Pen', primary: '#1fa384', secondary: '#158d71', tertiary: '#0d725b' },
 };
+
+/** Categories a project shows only when they are switched on, in this order. */
+export const EXTRAS: { id: CategoryId; hint: Text }[] = [{ id: 'pen', hint: 'Pen blocks draw on the stage' }];

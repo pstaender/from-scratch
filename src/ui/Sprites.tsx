@@ -218,9 +218,17 @@ export function SpritesPane() {
     <section className="sprites-pane" aria-label={tr('Sprites')}>
       <div className="sprites">
         {target.isStage ? (
-          <p className="sprite-info hint">
-            {tr('The stage is selected. It has backdrops instead of costumes, and no motion blocks.')}
-          </p>
+          <div className="stage-info">
+            <p className="hint">
+              {tr('The stage is selected. It has backdrops instead of costumes, and no motion blocks.')}
+            </p>
+            {/* Keeps the height, or the sprites would move away between the two clicks of a double click. */}
+            {targets[1] && (
+              <div inert aria-hidden="true">
+                <SpriteInfo t={targets[1]} />
+              </div>
+            )}
+          </div>
         ) : (
           <SpriteInfo t={target} />
         )}
@@ -234,7 +242,12 @@ export function SpritesPane() {
               onDragOver={(e) => dragging && e.preventDefault()}
               onDrop={() => dragging && reorderSprites(dragging, t.id)}
             >
-              <button className="tile" aria-pressed={t.id === target.id} onClick={() => selectTarget(t.id)}>
+              <button
+                className="tile"
+                aria-pressed={t.id === target.id}
+                onClick={() => selectTarget(t.id)}
+                onDoubleClick={() => setTab('costumes')}
+              >
                 <img src={costumeUrl(t.costumes[t.costume] ?? t.costumes[0]!)} alt="" draggable={false} />
                 <span>{t.name}</span>
               </button>
@@ -278,7 +291,11 @@ export function SpritesPane() {
         />
       </div>
       <div className={target.isStage ? 'stage-tile selected' : 'stage-tile'}>
-        <button aria-pressed={target.isStage} onClick={() => selectTarget(stage.id)}>
+        <button
+          aria-pressed={target.isStage}
+          onClick={() => selectTarget(stage.id)}
+          onDoubleClick={() => setTab('costumes')}
+        >
           <strong>{tr('Stage')}</strong>
           <span>{tr('Backdrops')}</span>
         </button>

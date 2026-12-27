@@ -36,6 +36,8 @@ A block programming editor in the browser, where every script can also be read a
 4. For `.sb3` files, map the opcode in `src/store/sb3.ts`; the exporter reads the same table.
 5. Add its text and any new dropdown entries to `blocks` in every file in `src/i18n/locales/`.
 
+A category that is not always shown goes into `EXTRAS` in `palette.ts`; the + below the categories switches it on per project (`extensions`).
+
 The "every block in the vocabulary" test covers the round trip automatically.
 
 ## Rules worth knowing

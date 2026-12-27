@@ -43,7 +43,6 @@
     "Blocks": "Blocks",
     "Show scripts as": "Show scripts as",
     "Side by side": "Side by side",
-    "Pen blocks": "Pen blocks",
     "Pen blocks draw on the stage": "Pen blocks draw on the stage",
     "JavaScript code": "JavaScript code",
     "Python code": "Python code",
@@ -289,7 +288,8 @@
     "1 is the finest. With larger pixels it becomes pixel art.": "1 is the finest. With larger pixels it becomes pixel art.",
     "Or pixels across, up to {{n}}": "Or pixels across, up to {{n}}",
     "Convert all images": "Convert all images",
-    "This Piskel file cannot be read.": "This Piskel file cannot be read."
+    "This Piskel file cannot be read.": "This Piskel file cannot be read.",
+    "More categories": "More categories"
   },
   "blocks": {
     "Motion": "Motion",

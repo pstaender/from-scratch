@@ -43,7 +43,6 @@
     "Blocks": "اللبنات",
     "Show scripts as": "عرض المقاطع بصيغة",
     "Side by side": "جنبًا إلى جنب",
-    "Pen blocks": "لبنات القلم",
     "Pen blocks draw on the stage": "لبنات القلم ترسم على المنصة",
     "JavaScript code": "كود JavaScript",
     "Python code": "كود Python",
@@ -289,7 +288,8 @@
     "1 is the finest. With larger pixels it becomes pixel art.": "1 هو الأدق. مع بكسلات أكبر تصبح الصورة فن بكسل.",
     "Or pixels across, up to {{n}}": "أو عدد البكسلات عرضًا، حتى {{n}}",
     "Convert all images": "تحويل كل الصور",
-    "This Piskel file cannot be read.": "لا يمكن قراءة ملف Piskel هذا."
+    "This Piskel file cannot be read.": "لا يمكن قراءة ملف Piskel هذا.",
+    "More categories": "فئات أخرى"
   },
   "blocks": {
     "Motion": "الحركة",

@@ -1,3 +1,4 @@
+import type { ContinuousToolbox } from '@blockly/continuous-toolbox';
 import * as Blockly from 'blockly/core';
 import * as Ar from 'blockly/msg/ar';
 import * as De from 'blockly/msg/de';
@@ -8,12 +9,14 @@ import * as Ru from 'blockly/msg/ru';
 import * as Tr from 'blockly/msg/tr';
 import * as Uk from 'blockly/msg/uk';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { listenForPinch } from '../ui/pinch';
 import { useTranslation } from 'react-i18next';
-import { isRtl, t, type Locale } from '../i18n';
+import { isRtl, t, tb, type Locale } from '../i18n';
 import { BUTTONS, buildPalette } from '../blocks/blockly/palette';
 import { fromWorkspace, readStack, toWorkspace } from '../blocks/blockly/convert';
 import { BLOCK_SCALE, type FixedScaleFlyout, THEMES, defineBlocks } from '../blocks/blockly/define';
+import { CATEGORIES, type CategoryId } from '../blocks/palette';
 import { SPEC_BY_OP, isReporterOp } from '../blocks/spec';
 import { usedProcs } from '../model/procs';
 import { walk, type ProcDef, type Script, type Target } from '../model/types';
@@ -31,6 +34,7 @@ import {
 } from '../store/store';
 import { listenForDoubleClick, wholeStackSelected } from '../blocks/blockly/selection';
 import { openDialog } from '../ui/dialogs';
+import { MoreCategories } from './MoreCategories';
 import { editing } from '../ui/keys';
 
 const MESSAGES: Record<Locale, object> = { ar: Ar, de: De, en: En, es: Es, fr: Fr, ru: Ru, tr: Tr, uk: Uk };
@@ -122,6 +126,9 @@ export function BlocksPane() {
   const target = useTarget();
   const project = useApp((s) => s.project);
   const locked = useApp((s) => s.brokenCode);
+  /** Room for the + at the end of Blockly's list of categories. */
+  const [more, setMore] = useState<HTMLElement | null>(null);
+  const jumpTo = useRef<CategoryId | null>(null);
   const [value, setValue] = useState<{ text: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -157,6 +164,12 @@ export function BlocksPane() {
       sounds: false,
     });
     wsRef.current = ws;
+    const plus = document.createElement('div');
+    plus.className = 'more-categories';
+    // Blockly takes every click in here as one on a category.
+    for (const type of ['pointerdown', 'click', 'keydown']) plus.addEventListener(type, (e) => e.stopPropagation());
+    (ws.getToolbox() as Blockly.Toolbox).HtmlDiv!.append(plus);
+    setMore(plus);
     ws.registerButtonCallback(BUTTONS.variable, () => openDialog({ kind: 'data', what: 'variables' }));
     ws.registerButtonCallback(BUTTONS.list, () => openDialog({ kind: 'data', what: 'lists' }));
     ws.registerButtonCallback(BUTTONS.proc, () => openDialog({ kind: 'proc', proc: null }));
@@ -290,11 +303,21 @@ export function BlocksPane() {
     const s = useApp.getState();
     ws.updateToolbox(buildPalette(s.project, currentTarget(s)));
     ws.getToolbox()?.refreshSelection();
+    const name = jumpTo.current && tb(CATEGORIES[jumpTo.current].name);
+    jumpTo.current = null;
+    if (!name) return;
+    // The new blocks appear after a short delay.
+    const timer = setTimeout(() => {
+      const toolbox = ws.getToolbox() as ContinuousToolbox | null;
+      toolbox?.setSelectedItem(toolbox.getCategoryByName(name));
+    }, 150);
+    return () => clearTimeout(timer);
   }, [palette]);
 
   return (
     <div className="blocks-pane">
       <div ref={host} className="blockly-host" />
+      {more && createPortal(<MoreCategories onShow={(id) => (jumpTo.current = id)} />, more)}
       <PanWithSpace ws={wsRef} />
       {locked && <div className="blocks-locked">{tr('Fix the errors in your code to update the blocks.')}</div>}
       {value && (

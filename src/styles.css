@@ -335,6 +335,22 @@ main {
     color: var(--accent-deep);
   }
 }
+.coding {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  & img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+  }
+  & strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 .panes {
   flex: 1;
   min-height: 0;
@@ -404,6 +420,84 @@ main {
 .blocklyToolboxCategoryLabel {
   font: 600 11px var(--font) !important;
   color: var(--ink) !important;
+}
+.more-categories {
+  position: sticky;
+  bottom: -8px;
+  display: grid;
+  justify-items: center;
+  padding: 6px 0 8px;
+  background: var(--card);
+}
+.more-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ink-soft);
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--paper);
+    color: var(--ink);
+  }
+}
+.more-menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 270px;
+  padding: 6px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 30px #0003;
+  & button {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    text-align: start;
+    font-size: 13px;
+    &:hover {
+      background: var(--paper);
+    }
+    & > :nth-child(2) {
+      flex: 1;
+      display: grid;
+    }
+  }
+  & small {
+    color: var(--ink-soft);
+  }
+  & .dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+  }
+  & .switch {
+    width: 34px;
+    height: 20px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--line);
+    &::before {
+      content: '';
+      display: block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+    }
+  }
+  & [aria-checked='true'] .switch {
+    background: var(--accent);
+    &::before {
+      margin-inline-start: auto;
+    }
+  }
 }
 .categoryBubble {
   width: 20px !important;
@@ -728,6 +822,21 @@ main {
   }
   & .field:first-child input {
     width: 110px;
+  }
+}
+.stage-info {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+  & > * {
+    grid-area: 1 / 1;
+  }
+  & > p {
+    margin: 0;
+    padding: 9px;
+    font-size: 13px;
+  }
+  & > div {
+    visibility: hidden;
   }
 }
 .stage-small .sprite-info .field:last-child,

@@ -43,7 +43,6 @@
     "Blocks": "Bloklar",
     "Show scripts as": "Dizileri şöyle göster",
     "Side by side": "Yan yana",
-    "Pen blocks": "Kalem blokları",
     "Pen blocks draw on the stage": "Kalem blokları sahneye çizer",
     "JavaScript code": "JavaScript kodu",
     "Python code": "Python kodu",
@@ -289,7 +288,8 @@
     "1 is the finest. With larger pixels it becomes pixel art.": "1 en ince olanıdır. Daha büyük piksellerle piksel sanatına dönüşür.",
     "Or pixels across, up to {{n}}": "Ya da yatay piksel, en çok {{n}}",
     "Convert all images": "Tüm resimleri dönüştür",
-    "This Piskel file cannot be read.": "Bu Piskel dosyası okunamıyor."
+    "This Piskel file cannot be read.": "Bu Piskel dosyası okunamıyor.",
+    "More categories": "Diğer kategoriler"
   },
   "blocks": {
     "Motion": "Hareket",

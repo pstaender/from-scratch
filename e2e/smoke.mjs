@@ -90,6 +90,39 @@ try {
     expect((await page.locator('.blocklyToolboxCategory').count()) === 9, 'expected 9 categories');
     await shot('1-blocks');
   });
+  await step('the + below the categories shows and hides more', async () => {
+    const names = () => page.locator('.blocklyToolboxCategoryLabel').allInnerTexts();
+    const plus = page.getByRole('button', { name: 'More categories' });
+    const pen = page.getByRole('menuitemcheckbox', { name: /^Pen/ });
+    const [last, button] = [await page.locator('.blocklyToolboxCategory').last().boundingBox(), await plus.boundingBox()];
+    expect(button.y >= last.y + last.height, 'not below My Blocks');
+    await plus.click();
+    await pen.click();
+    await until(async () => (await names()).at(-1) === 'Pen', names);
+    // It jumps to the new blocks.
+    await until(async () => (await page.locator('.blocklyToolboxSelected').innerText()).includes('Pen'), 'Pen is not selected');
+    await until(() => page.locator('.blocklyFlyout .blocklyFlyoutLabelText', { hasText: /^Pen$/ }).evaluate((l) => { const y = l.getBoundingClientRect().y; return y > 0 && y < innerHeight; }), 'Pen is not in view');
+    expect((await pen.getAttribute('aria-checked')) === 'true', 'not checked');
+    await shot('41-more-categories');
+    await pen.click();
+    await until(async () => !(await names()).includes('Pen'), names);
+    await page.keyboard.press('Escape');
+    await pen.waitFor({ state: 'detached' });
+    await page.locator('.blocklyToolboxCategory').first().click();
+    await page.waitForTimeout(600);
+  });
+  await step('the code tab names the sprite, a double click opens its costumes', async () => {
+    const coding = page.locator('.view-bar .coding');
+    const tab = (name) => page.getByRole('tab', { name });
+    expect((await coding.innerText()) === 'Sprite1', await coding.innerText());
+    await page.locator('.stage-tile > button').click();
+    await until(async () => (await coding.innerText()) === 'Stage', () => coding.innerText());
+    await page.locator('.sprite-list .tile').first().dblclick();
+    await until(async () => (await tab('Costumes').getAttribute('aria-selected')) === 'true', 'costumes not open');
+    await tab('Code').click();
+    await until(async () => (await coding.innerText()) === 'Sprite1', () => coding.innerText());
+    await page.locator('.blocklyFlyout .blocklyDraggable').first().waitFor();
+  });
   await step('drags a block out of the palette', async () => {
     const box = await page.locator('.blocklyFlyout .blocklyDraggable').first().boundingBox();
     await page.mouse.move(box.x + 12, box.y + 12);
