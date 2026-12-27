@@ -23,6 +23,7 @@ import { useSettings, type Action } from './store/settings';
 import { CostumesTab } from './paint/CostumesTab';
 import { SoundsTab } from './sound/SoundsTab';
 import { RUN, listenForShortcuts, openFile } from './ui/actions';
+import { listenForScrub } from './ui/scrub';
 import { Dialogs } from './ui/DialogHost';
 import { askText, openDialog } from './ui/dialogs';
 import { Icon, IconButton } from './ui/Icon';
@@ -144,6 +145,7 @@ export function App() {
     document.title = `${name} – From Scratch`;
   }, [name]);
   useEffect(() => (ready ? listenForShortcuts() : undefined), [ready]);
+  useEffect(() => listenForScrub(), []);
   if (!ready) return <div className="loading">{t('Loading…')}</div>;
   const tabs: [Tab, string, 'blocks' | 'brush' | 'sound'][] = [
     ['code', t('Code'), 'blocks'],

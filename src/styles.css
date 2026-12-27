@@ -193,6 +193,20 @@ button {
   }
 }
 
+/* Numbers change when pressed and moved up or down, see ui/scrub.ts. */
+input[type='number'],
+input[inputmode='decimal'] {
+  touch-action: none;
+  &:not(:focus, :disabled) {
+    cursor: ns-resize;
+  }
+}
+.scrubbing,
+.scrubbing * {
+  cursor: ns-resize !important;
+  user-select: none;
+}
+
 /* Frame */
 .app {
   display: grid;
@@ -215,8 +229,9 @@ button {
       height: 36px;
     }
     & small {
-      font-size: 11px;
+      font-size: 9px;
       white-space: nowrap;
+      transform: translateY(0.55rem) translateX(-0.5rem);
     }
   }
   & .field span {
@@ -1781,7 +1796,9 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 14px;
+  .modal > & {
+    padding-bottom: 0;
+  }
   & button {
     display: flex;
     align-items: center;
@@ -1792,7 +1809,6 @@ kbd {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 0;
   & select {
     min-width: 160px;
     padding: 6px 10px;

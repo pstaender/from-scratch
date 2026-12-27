@@ -985,6 +985,62 @@ try {
         await page.keyboard.press('Enter');
         expect(await page.locator('.halt.active').count(), 'the program stopped');
       });
+      /** Presses in the middle of something and moves, up counting positive. */
+      const pull = async (locator, up, side = 0) => {
+        const b = await locator.boundingBox();
+        const [cx, cy] = [b.x + b.width / 2, b.y + b.height / 2];
+        await page.mouse.move(cx, cy);
+        await page.mouse.down();
+        await page.mouse.move(cx + side, cy - up, { steps: 10 });
+        await page.mouse.up();
+      };
+      await step('moving up or down on a number changes it', async () => {
+        const x = () => field('x').inputValue();
+        const slot = on('slot_num').first();
+        // The program sets x to 77 over and over.
+        await until(async () => (await x()) === '77', x);
+        // Quick edits of one field are a single step to undo.
+        await page.waitForTimeout(1600);
+        await pull(slot, 40);
+        await until(async () => (await x()) === '97', x);
+        expect((await blocks().count()) === 3 && !(await page.locator('.blocklyHtmlInput').count()), 'dragged or opened');
+        await page.waitForTimeout(600);
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await until(async () => (await x()) === '77', async () => `not one step: ${await x()}`);
+        // Also while it is being edited.
+        const b = await slot.boundingBox();
+        await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+        await page.locator('.blocklyHtmlInput').waitFor();
+        await pull(page.locator('.blocklyHtmlInput'), -40);
+        await until(async () => (await x()) === '57', x);
+        await page.keyboard.press('Enter');
+        // Sideways it is still the block that moves.
+        const home = await slot.boundingBox();
+        await pull(slot, 0, 200);
+        await page.waitForTimeout(300);
+        expect((await slot.boundingBox()).x > home.x + 100, 'the block did not move');
+        await page.getByRole('button', { name: 'Stop all' }).click();
+      });
+      await step('in the interface as well', async () => {
+        await field('y').fill('0');
+        await field('y').press('Enter');
+        const y = () => field('y').inputValue();
+        await pull(field('y'), 60);
+        await until(async () => (await y()) === '30', y);
+        await page.waitForTimeout(400);
+        await page.getByRole('button', { name: 'Undo', exact: true }).click();
+        await until(async () => (await y()) === '0', async () => `not one step: ${await y()}`);
+        await page.getByRole('button', { name: 'Settings' }).click();
+        const keep = page.getByLabel('Number of stored projects');
+        await keep.scrollIntoViewIfNeeded();
+        const before = Number(await keep.inputValue());
+        await pull(keep, 10);
+        await until(async () => Number(await keep.inputValue()) === before + 5, () => keep.inputValue());
+        expect(await keep.isVisible(), 'the window closed');
+        await page.locator('dialog header .icon-button').click();
+        await load('whenFlagClicked(() => {\n  while (true) {\n    setX(77);\n  }\n});\n');
+        await page.getByRole('button', { name: 'Green flag' }).click();
+      });
       await step('so does editing the code', async () => {
         await view('JavaScript');
         await type('whenFlagClicked(() => {\n  while (true) {\n    setX(5);\n    setY(33);\n  }\n});\n');

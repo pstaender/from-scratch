@@ -26,6 +26,7 @@ import { readCostumes } from '../paint/import-frames';
 import { pickFiles, stem } from './files';
 import { decimalPoint } from '../vm/values';
 import { Icon, IconButton } from './Icon';
+import { isScrubbing } from './scrub';
 
 export const emptyCostume = (name: string): Costume => ({
   id: uid(),
@@ -65,7 +66,7 @@ export function Field({
         value={draft ?? value}
         disabled={disabled}
         inputMode={number ? 'decimal' : undefined}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => (number && isScrubbing() ? onCommit(e.target.value) : setDraft(e.target.value))}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
@@ -78,7 +79,8 @@ export function Field({
 
 function SpriteInfo({ t }: { t: Target }) {
   const { t: tr } = useTranslation();
-  const change = (patch: Partial<Target>) => updateTarget(t.id, patch);
+  // One field changed in quick succession is one step to undo.
+  const change = (patch: Partial<Target>) => updateTarget(t.id, patch, { key: `info ${t.id} ${Object.keys(patch)}` });
   const styles: [RotationStyle, string][] = [
     ['all around', tr('All around')],
     ['left-right', tr('Left / right')],
