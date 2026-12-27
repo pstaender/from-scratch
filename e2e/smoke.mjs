@@ -381,6 +381,10 @@ try {
         await page.keyboard.press('Escape');
         await until(async () => !(await full()), 'Escape did not close full screen');
       });
+      await step('shows the logo', async () => {
+        const width = await page.getByRole('img', { name: 'From Scratch' }).evaluate((e) => e.naturalWidth && e.clientWidth);
+        expect(width > 60, `logo is ${width} wide`);
+      });
       await step('Enter starts and stops the project', async () => {
         const running = () => page.locator('.halt.active').count();
         await view('JavaScript');

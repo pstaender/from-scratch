@@ -11,6 +11,11 @@ Opens `.sb3` projects through **File → Open a file**. From Scratch is an indep
 
 Every push to `main` is tested and published on GitHub Pages (`.github/workflows/pages.yml`).
 
-## Credits
+## License
 
-The "Scratch" collection of sprites, backdrops and sounds in `public/scratch/` comes from [Scratch](https://scratch.mit.edu), a project of the Scratch Foundation in collaboration with the Lifelong Kindergarten Group at the MIT Media Lab. The green flag and stop icons come from scratch-gui (BSD 3-Clause, `public/licenses/scratch-gui.txt`). The collection is used under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The Scratch Cat, Gobo, Pico, Nano, Tera and Giga are trademarks of the Scratch Foundation.
+The code is under the [MIT License](LICENSE). These parts are not:
+
+- **`public/scratch/`**, the "Scratch" collection of sprites, backdrops and sounds: [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). It comes from [Scratch](https://scratch.mit.edu), a project of the Scratch Foundation in collaboration with the Lifelong Kindergarten Group at the MIT Media Lab. The Scratch Cat, Gobo, Pico, Nano, Tera and Giga are trademarks of the Scratch Foundation.
+- **The green flag and stop icons**, from scratch-gui: BSD 3-Clause (`public/licenses/scratch-gui.txt`).
+- **`logo/`**, the fscratch logo and robot.
+- **`sb3-examples/`**, which belong to their authors.

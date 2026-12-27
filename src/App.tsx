@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import logo from '../logo/logo-text.svg';
 import { BlocksPane } from './editor/BlocksPane';
 import { CodePane } from './editor/CodePane';
 import type { Text } from './i18n';
@@ -163,7 +164,7 @@ export function App() {
     >
       <header className="top-bar">
         <span className="brand">
-          <img src="./icon.svg" alt="" />
+          <img src={logo} alt="From Scratch" />
         </span>
         <FileMenu />
         <Field label={t('Project name')} value={name} onCommit={(v) => update({ name: v.trim() || t('Untitled') })} />
